@@ -262,10 +262,32 @@ test("new learners can choose Studio, select a pack, and see completion only whe
   const fixture = await installCredits(page, "local_prefer");
   await page.goto("/");
   const setup = page.getByRole("dialog");
+  await expect(setup.getByRole("button", { name: "Studio AI" })).toBeVisible();
   await expect(
-    setup.getByRole("button", { name: "Use Practice Credits" }),
+    setup.getByRole("button", { name: "Custom setup" }),
   ).toBeVisible();
-  await setup.getByRole("button", { name: "Use Practice Credits" }).click();
+  await expect(
+    setup.getByText("Use the Studio’s AI with prepaid credits from US$5."),
+  ).toBeVisible();
+  if (process.env.AI_SETUP_PREVIEW_DIR) {
+    await setup.screenshot({
+      path: path.join(
+        process.env.AI_SETUP_PREVIEW_DIR,
+        "choose-studio-desktop.png",
+      ),
+      animations: "disabled",
+    });
+    await page.setViewportSize({ width: 360, height: 740 });
+    await setup.screenshot({
+      path: path.join(
+        process.env.AI_SETUP_PREVIEW_DIR,
+        "choose-studio-mobile.png",
+      ),
+      animations: "disabled",
+    });
+    await page.setViewportSize({ width: 1280, height: 900 });
+  }
+  await setup.getByRole("button", { name: "Studio AI" }).click();
   await expect(
     page.getByRole("heading", { name: "Practice Credits" }),
   ).toBeVisible();

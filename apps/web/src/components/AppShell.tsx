@@ -229,6 +229,10 @@ export const AppShell = () => {
         <AiSetupModal
           key={sessionId}
           settings={settingsData}
+          resumeLocal={
+            settingsData.aiMode === "local_only" &&
+            requestedSetupSession !== sessionId
+          }
           onClose={closeAiSetup}
           onComplete={completeAiSetup}
         />

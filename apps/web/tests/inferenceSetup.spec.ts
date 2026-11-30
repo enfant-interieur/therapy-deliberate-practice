@@ -1,3 +1,4 @@
+import path from "node:path";
 import { test, type Page } from "@playwright/test";
 import type { UserSettings } from "../src/store/api";
 import {
@@ -93,7 +94,7 @@ test("signup explains the choice and verified sign-in can activate Studio OpenAI
 
   await page.goto("/signup");
   await expect(
-    page.getByText(/after signing in, choose OpenAI/i),
+    page.getByText(/after signing in, choose Studio AI/i),
   ).toBeVisible();
   await expect(setup(page)).toHaveCount(0);
   await page.getByLabel("Email", { exact: true }).fill("learner@example.test");
@@ -120,16 +121,17 @@ test("signup explains the choice and verified sign-in can activate Studio OpenAI
   const dialog = setup(page);
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole("heading")).toBeFocused();
+  await expect(dialog.getByRole("button", { name: "Studio AI" })).toBeVisible();
   await expect(
-    dialog.getByRole("button", { name: "Use OpenAI through Therapy Studio" }),
+    dialog.getByRole("button", { name: "Custom setup" }),
   ).toBeVisible();
   await expect(dialog.getByText("Use my computer")).toHaveCount(0);
   await expectNoSeriousAccessibilityViolations(page);
-  await dialog
-    .getByRole("button", { name: "Use OpenAI through Therapy Studio" })
-    .click();
+  await dialog.getByRole("button", { name: "Studio AI" }).click();
   await expect(dialog).toHaveCount(0);
-  expect(inference.savedModes).toEqual([{ aiMode: "openai_only" }]);
+  expect(inference.savedModes).toEqual([
+    { aiMode: "openai_only", openAiKeySource: "studio" },
+  ]);
 
   await page.reload();
   await expect(
@@ -202,11 +204,37 @@ test("French mobile setup recovers from key rejection and saves only a successfu
       (element) => element.scrollWidth <= element.clientWidth + 1,
     ),
   ).toBe(true);
-  await choice.getByRole("button", { name: "Configurer OpenAI" }).click();
+  await expect(
+    choice.getByRole("button", { name: "IA du Studio" }),
+  ).toHaveCount(0);
+  await expect(choice.getByText("IA du Studio", { exact: true })).toBeVisible();
+  await choice
+    .getByRole("button", { name: "Configuration personnalisée" })
+    .click();
 
   const keyDialog = page.getByRole("dialog", {
     name: "Connectez une clé OpenAI",
   });
+  await expect(
+    keyDialog.getByRole("button", { name: "Utiliser mon ordinateur" }),
+  ).toBeVisible();
+  await expect(
+    keyDialog.getByText("Puis-je utiliser mon abonnement ChatGPT ?"),
+  ).toBeVisible();
+  await expect(
+    keyDialog.getByRole("link", {
+      name: "Vérifier l’éligibilité aux crédits API OpenAI",
+    }),
+  ).toBeHidden();
+  if (process.env.AI_SETUP_PREVIEW_DIR) {
+    await keyDialog.screenshot({
+      path: path.join(
+        process.env.AI_SETUP_PREVIEW_DIR,
+        "custom-setup-fr-mobile.png",
+      ),
+      animations: "disabled",
+    });
+  }
   const key = keyDialog.getByLabel("Clé API OpenAI");
   const connect = keyDialog.getByRole("button", {
     name: "Tester et connecter",
@@ -247,10 +275,8 @@ test("local pairing verifies the gateway and keeps its credential out of hosted 
   });
 
   await page.goto("/");
-  await setup(page)
-    .getByRole("button", { name: "Pair the desktop app" })
-    .click();
   const dialog = page.getByRole("dialog", { name: "Pair your computer" });
+  await expect(dialog).toBeVisible();
   await expect(dialog.getByLabel("Local runtime address")).toBeHidden();
   await dialog.getByLabel("Local pairing key").fill(pairingKey);
   await dialog.getByRole("button", { name: "Test and pair" }).click();
@@ -284,4 +310,43 @@ test("an existing personal key in local-preferred mode keeps its setup", async (
   await expect(setup(page)).toHaveCount(0);
   await expect(page.getByLabel("AI mode")).toHaveValue("local_prefer");
   expect(inference.savedModes).toEqual([]);
+});
+
+test("custom setup reuses a personal key without presenting it as Studio AI", async ({
+  page,
+}) => {
+  await installManagedBrowser(page);
+  const inference = await installInference(page, {
+    ...unconfigured,
+    aiMode: "openai_only",
+    hasOpenAiKey: true,
+    hasPersonalOpenAiKey: true,
+    hasServerOpenAiKey: true,
+  });
+  await page.goto("/settings");
+  await expect(setup(page)).toHaveCount(0);
+  await page.getByRole("button", { name: "Change how practice runs" }).click();
+  const choice = setup(page);
+  await expect(
+    choice.getByRole("button", { name: "Studio AI", exact: true }),
+  ).toHaveCount(0);
+  await choice.getByRole("button", { name: "Custom setup" }).click();
+  const custom = page.getByRole("dialog", { name: "Connect an OpenAI key" });
+  await custom.getByRole("button", { name: "Use a different key" }).click();
+  await expect(
+    custom.getByLabel("OpenAI API key", { exact: true }),
+  ).toBeFocused();
+  await custom.getByRole("button", { name: "Use my computer" }).click();
+  await expect(
+    page.getByRole("dialog", { name: "Pair your computer" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Back" }).click();
+  await expect(custom).toBeVisible();
+  await custom.getByRole("button", { name: "Back" }).click();
+  await choice.getByRole("button", { name: "Custom setup" }).click();
+  await custom.getByRole("button", { name: "Use saved OpenAI key" }).click();
+  await expect(custom).toBeHidden();
+  expect(inference.savedModes).toEqual([
+    { aiMode: "openai_only", openAiKeySource: "personal" },
+  ]);
 });

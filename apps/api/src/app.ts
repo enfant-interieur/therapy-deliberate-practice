@@ -3587,6 +3587,7 @@ export const createApiApp = ({
         "local_only",
         STUDIO_CREDITS_MODE,
       ]),
+      openAiKeySource: z.enum(["studio", "personal"]).optional(),
       localAiBaseUrl: nullableUrl,
       localSttUrl: nullableUrl,
       localLlmUrl: nullableUrl,
@@ -3603,6 +3604,12 @@ export const createApiApp = ({
     const data = parsed.data;
     if (data.aiMode === STUDIO_CREDITS_MODE && !studioProvidersReady) {
       return c.json({ code: "STUDIO_CREDITS_UNAVAILABLE" }, 503);
+    }
+    if (data.openAiKeySource && data.aiMode !== "openai_only") {
+      return c.json({ code: "OPENAI_SOURCE_INVALID" }, 400);
+    }
+    if (data.openAiKeySource === "studio" && !sharedLearnerKeyAvailable()) {
+      return c.json({ code: "OPENAI_SOURCE_CHANGED" }, 409);
     }
     const submittedUrls = [
       normalizeUrl(data.localAiBaseUrl),
@@ -3634,7 +3641,21 @@ export const createApiApp = ({
       data.localAiBaseUrl !== undefined ||
       data.localSttUrl !== undefined ||
       data.localLlmUrl !== undefined;
-    await db
+    // Bind guided activation to the confirmed source even if another tab
+    // changed the stored credential after the dialog loaded.
+    const credentialState =
+      data.openAiKeySource === "studio"
+        ? or(
+            isNull(userSettings.openai_key_ciphertext),
+            isNull(userSettings.openai_key_iv),
+          )
+        : data.openAiKeySource === "personal"
+          ? and(
+              isNotNull(userSettings.openai_key_ciphertext),
+              isNotNull(userSettings.openai_key_iv),
+            )
+          : undefined;
+    const [settings] = await db
       .update(userSettings)
       .set({
         ai_mode: data.aiMode,
@@ -3648,9 +3669,11 @@ export const createApiApp = ({
         store_audio: false,
         updated_at: Date.now(),
       })
-      .where(eq(userSettings.user_id, user.id));
-    const settings = await getUserSettingsRow(user.id);
+      .where(and(eq(userSettings.user_id, user.id), credentialState))
+      .returning();
     if (!settings) {
+      if (data.openAiKeySource)
+        return c.json({ code: "OPENAI_SOURCE_CHANGED" }, 409);
       log.warn("Settings not found after update", { userId: user.id });
       return c.json({ error: "Settings not found" }, 404);
     }

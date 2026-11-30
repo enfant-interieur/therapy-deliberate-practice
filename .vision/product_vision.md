@@ -8,6 +8,8 @@ The application supports English and French. Loading, empty, offline, permission
 
 Accounts are owned by the application through Better Auth, backed by Cloudflare D1 in the hosted Worker and SQLite locally. The clean-start account database contains no imported Supabase identities or previous practice history. The existing exercise catalogue remains available. A learner creates a new account with verified email, or uses a social provider when its credentials are configured. Registration and recovery availability must reflect actual email delivery, and unavailable sign-in methods are omitted from the learner-facing forms. Login, signup and password recovery each have their own focused page with one primary action. Confirmation resend appears only when it is relevant. Authentication uses a compact warm-porcelain form on mobile and an adjacent geometric illustration on desktop; decorative content never pushes the mobile form down the page.
 
+After sign-in, learners who need an AI connection choose Studio AI or Custom setup in one dialog. Studio AI uses the Studio’s hosted connection and offers prepaid Practice Credits when payments are enabled. Custom setup opens the OpenAI API key form and also offers desktop pairing.
+
 Practice Credits are an optional prepaid way to use the Studio’s individual feedback. Learners approve a maximum for each response and use only the measured inference price plus a five percent Studio markup. Stripe Checkout collects payments and the account shows balance and activity. Local practice and personal provider users use their own connections.
 
 ## Main product surfaces

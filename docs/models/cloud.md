@@ -3,12 +3,12 @@
 The backend selects models by workload. Learner credentials stay on the server;
 request and result metadata identify the actual model used.
 
-| Work | Model | Policy |
-| --- | --- | --- |
-| Ratings, rubrics, original content and clinically meaningful translation | `gpt-6.2-sol` | Extra-high reasoning; no silent evaluator downgrade |
-| Ordinary translation and bounded extraction | `gpt-6-luna` | No reasoning; ambiguous clinical content escalates to Sol |
-| Recorded speech | `gpt-transcribe` | File transcription with JSON output and optional language/context hints |
-| Generated patient voice | `gpt-realtime-2.1-mini` | Backend-only Realtime connection, Marin voice, 24 kHz mono PCM wrapped in WAV |
+| Work                                                                     | Model                   | Policy                                                                        |
+| ------------------------------------------------------------------------ | ----------------------- | ----------------------------------------------------------------------------- |
+| Ratings, rubrics, original content and clinically meaningful translation | `gpt-6.2-sol`           | Extra-high reasoning; no silent evaluator downgrade                           |
+| Ordinary translation and bounded extraction                              | `gpt-6-luna`            | No reasoning; ambiguous clinical content escalates to Sol                     |
+| Recorded speech                                                          | `gpt-transcribe`        | File transcription with JSON output and optional language/context hints       |
+| Generated patient voice                                                  | `gpt-realtime-2.1-mini` | Backend-only Realtime connection, Marin voice, 24 kHz mono PCM wrapped in WAV |
 
 GPT-6 Luna is the available routine model in the official catalogue. GPT-6.2
 Sol requires a supported reasoning level. Routine translation keeps Luna's
@@ -24,34 +24,44 @@ than a live conversational agent or phoneme-aligned lip synchronization.
 
 ## Configure inference
 
-When the Studio has a server-provided key, the new-account dialog can select
-OpenAI with one action. A learner can instead verify and save a personal project
-key. The server encrypts that key and returns only availability metadata. The
-model check verifies the project can see the three practice models. Billing and
-endpoint permissions also affect whether a request completes. Local Runtime
-Suite lets learners pair the browser for local transcription and evaluation.
-Optional generated patient narration uses hosted speech.
+New learners see two choices after sign-in. Studio AI uses the Studio’s
+hosted connection. Where prepaid payments are enabled, it opens the Practice
+Credits wallet. Custom setup opens the OpenAI API key form and also offers
+Local Runtime Suite. The server encrypts saved keys and returns availability
+metadata. It checks models when connecting a key. Billing and endpoint
+permissions affect which requests a project can complete. Local pairing keeps
+transcription and evaluation on the learner’s computer. Optional generated
+patient narration uses hosted speech.
 
 ## Link provider accounts
 
-Hosted Sign in with ChatGPT requires an OpenAI-registered client, exact HTTPS
-callback and approval for ChatGPT plan usage. The documented open-source
-authorization uses a loopback callback and grants eligible Responses requests.
-Voice requires a separate OpenAI API credential or an explicitly selected
-speech path. Enable website account linking after OpenAI has approved the
-integration and both text and voice have passed end-to-end checks.
-[OpenAI website registration](https://developers.openai.com/siwc/website) ·
-[ChatGPT plan limits](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations) ·
-[Partner interest form](https://openai.com/form/sign-in-with-chatgpt-interest/)
+OpenAI’s website sign-in guide grants verified identity. Hosted registration
+is currently limited to selected partners. ChatGPT plan usage requires
+separate approval and has a Responses API contract. The published preview
+excludes audio input and transcription. The supported inference route does
+not cover the Studio’s speech generation endpoint. A single linked ChatGPT
+account therefore cannot run the documented full Studio workflow.
+[OpenAI website sign-in](https://developers.openai.com/siwc/website) ·
+[Partner registration](https://developers.openai.com/siwc/request-client-id) ·
+[Plan-usage preview](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations)
 
-Claude Linked Billing is available in beta for eligible Claude Platform
-organizations. It requires a registered OAuth app, a verified identity provider
-for backend assertions, an operator service account and its workspace.
-A Studio rollout would need a Claude text adapter and a separate speech
-provider. [Claude Linked Billing](https://platform.claude.com/docs/en/manage-claude/oauth-apps/linked-billing/set-up-your-app)
+Eligible ChatGPT Pro and Business subscribers can claim developer API
+credits for an API organization they own. Use a project key from that
+organization. This route uses developer API billing and covers eligible
+Responses and voice usage under the project’s permissions.
+[OpenAI API credits](https://developers.openai.com/api/docs/guides/chatgpt-api-credits)
 
-Mistral offers text inference, transcription and speech through its Studio API.
-The published authentication instructions cover developer API keys and service
-identity. A consumer Vibe sign-in path for these requests would need separate
-provider support. [Mistral API keys](https://docs.mistral.ai/admin/identity-access/api-keys) ·
-[Mistral voice](https://docs.mistral.ai/studio/audio)
+Claude Platform supports structured text feedback. Its Linked Billing beta
+covers Messages requests billed to an eligible Claude Platform organization.
+Claude’s documented model API does not supply the Studio’s transcription or
+speech synthesis. A Claude connection would need a separate speech provider.
+[Claude model capabilities](https://platform.claude.com/docs/en/models/overview) ·
+[Claude Linked Billing](https://platform.claude.com/docs/en/manage-claude/oauth-apps/linked-billing)
+
+Mistral documents schema-based text output and Voxtral transcription and
+speech generation via developer API keys. Before offering a Mistral connection,
+the Studio would need an adapter for each capability and verified evaluation,
+transcription, and patient voice in English and French under one project key.
+[Structured output](https://docs.mistral.ai/inference/conversations/structured-output) ·
+[Voxtral audio](https://docs.mistral.ai/studio/audio) ·
+[Mistral API keys](https://docs.mistral.ai/admin/identity-access/api-keys)

@@ -65,6 +65,7 @@ export type StudioCreditWallet = {
 
 export type UserSettingsInput = {
   aiMode: UserSettings["aiMode"];
+  openAiKeySource?: "studio" | "personal";
   localAiBaseUrl?: string | null;
   localSttUrl?: string | null;
   localLlmUrl?: string | null;

@@ -853,35 +853,27 @@
   },
   "aiSetup": {
     "choose": {
-      "creditsDescription": "Prépayez dès 5 USD pour transcrire vos enregistrements et recevoir un feedback.",
       "title": "Choisissez comment pratiquer",
-      "cloudDescription": "OpenAI transcrit vos enregistrements et évalue vos réponses.",
-      "keyDescription": "Connectez un projet OpenAI pour transcrire vos enregistrements et recevoir des retours.",
-      "localDescription": "Associez l’application de bureau à ce navigateur pour transcrire et évaluer vos réponses sur votre ordinateur.",
-      "studio": "Utiliser OpenAI via le Studio",
-      "savedKey": "Utiliser ma clé OpenAI enregistrée",
-      "key": "Configurer OpenAI",
-      "local": "Associer l’application de bureau",
-      "otherOptions": "Autres options"
-    },
-    "options": {
-      "title": "Autres modes de connexion",
-      "description": "Vous pourrez modifier ce choix dans les réglages.",
-      "key": "Utiliser ma clé API OpenAI",
-      "keyDetail": "Avancé · Utilisez votre propre projet OpenAI.",
-      "local": "Utiliser mon ordinateur",
-      "localDetail": "Très avancé · Nécessite Local Runtime Suite et ses modèles.",
-      "accountLinking": "J’ai un compte ChatGPT, Claude ou Mistral",
-      "chatgpt": "ChatGPT. Sur un site hébergé, associer un abonnement demande l’accord d’OpenAI.",
-      "claude": "Claude. La facturation liée est proposée aux organisations Claude Platform éligibles pour les demandes de texte.",
-      "mistral": "Mistral. Son API propose l’analyse et la voix. La connexion à un compte Vibe n’est pas disponible dans le Studio."
+      "description": "Choisissez une connexion pour transcrire et évaluer vos réponses.",
+      "studio": "IA du Studio",
+      "prepaid": "Utilisez l’IA du Studio avec des crédits prépayés dès 5 USD.",
+      "shared": "Pratiquez avec la connexion mise à disposition par le Studio.",
+      "unavailable": "L’IA du Studio est indisponible ici pour le moment.",
+      "custom": "Configuration personnalisée",
+      "customDetail": "Connectez une clé API OpenAI ou utilisez votre ordinateur."
     },
     "key": {
       "title": "Connectez une clé OpenAI",
-      "description": "Utilisez une clé d’un projet qui a accès aux modèles d’analyse et de voix du Studio.",
+      "description": "Utilisez un projet API qui prend en charge l’évaluation, la transcription et la voix du patient.",
       "label": "Clé API OpenAI",
       "connect": "Tester et connecter",
-      "create": "Obtenir une clé OpenAI"
+      "create": "Obtenir une clé",
+      "saved": "Utiliser ma clé OpenAI enregistrée",
+      "replace": "Utiliser une autre clé",
+      "desktop": "Utiliser mon ordinateur",
+      "chatgpt": "Puis-je utiliser mon abonnement ChatGPT ?",
+      "chatgptDetail": "La connexion à ChatGPT seule ne donne pas accès aux fonctions vocales du Studio. Certains abonnements Pro et Business incluent des crédits pour une organisation API OpenAI. Utilisez une clé de projet de cette organisation ici.",
+      "creditEligibility": "Vérifier l’éligibilité aux crédits API OpenAI"
     },
     "local": {
       "title": "Associez votre ordinateur",
@@ -894,6 +886,7 @@
       "patientVoice": "La voix facultative du patient utilise le service de synthèse vocale hébergé du Studio."
     },
     "error": {
+      "connectionChanged": "La connexion sélectionnée a changé. Choisissez une connexion disponible pour continuer.",
       "save": "Impossible d’enregistrer ce choix. Réessayez.",
       "rejected": "OpenAI a refusé la clé. Vérifiez la clé et les autorisations de son projet, puis réessayez.",
       "rate_limited": "Trop de tests de clé. Attendez un instant, puis réessayez.",
@@ -1859,7 +1852,7 @@
     },
     "simple": {
       "signinIntroduction": "Retrouvez votre espace de pratique.",
-      "signupIntroduction": "Après connexion, choisissez OpenAI ou votre ordinateur pour transcrire vos réponses et recevoir des retours.",
+      "signupIntroduction": "Après la connexion, choisissez l’IA du Studio ou votre propre configuration pour transcrire et évaluer vos réponses.",
       "resetIntroduction": "Recevez un lien pour choisir un nouveau mot de passe.",
       "forgotTitle": "Mot de passe oublié ?",
       "sendLink": "Envoyer le lien",
@@ -1878,7 +1871,6 @@
   },
   "credits": {
     "title": "Crédits de pratique",
-    "setupAction": "Utiliser les crédits de pratique",
     "description": "Prépayez vos évaluations complètes. Un crédit vaut 1 cent américain.",
     "back": "Retour aux exercices",
     "balanceLabel": "crédits sur votre compte",

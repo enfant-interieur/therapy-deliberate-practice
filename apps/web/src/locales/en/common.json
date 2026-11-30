@@ -853,35 +853,27 @@
   },
   "aiSetup": {
     "choose": {
-      "creditsDescription": "Prepay from US$5 for transcription and feedback through the Studio.",
       "title": "Choose how you’ll practise",
-      "cloudDescription": "OpenAI transcribes recordings and gives feedback on your practice responses.",
-      "keyDescription": "Connect an OpenAI project for transcription and feedback.",
-      "localDescription": "Pair the desktop app with this browser to transcribe and evaluate responses on your computer.",
-      "studio": "Use OpenAI through Therapy Studio",
-      "savedKey": "Use my saved OpenAI key",
-      "key": "Set up OpenAI",
-      "local": "Pair the desktop app",
-      "otherOptions": "Other ways to connect"
-    },
-    "options": {
-      "title": "Other ways to connect",
-      "description": "You can change your setup later in Settings.",
-      "key": "Use my OpenAI API key",
-      "keyDetail": "Advanced · Use your own OpenAI project.",
-      "local": "Use my computer",
-      "localDetail": "Very advanced · Requires Local Runtime Suite and its models.",
-      "accountLinking": "I have a ChatGPT, Claude, or Mistral account",
-      "chatgpt": "ChatGPT. Connecting your subscription on a hosted website requires approval from OpenAI.",
-      "claude": "Claude. Linked billing is available to eligible Claude Platform organizations for text requests.",
-      "mistral": "Mistral. Analysis and voice are available through its developer API. A Vibe account link is unavailable in Therapy Studio."
+      "description": "Choose a connection for feedback and transcription.",
+      "studio": "Studio AI",
+      "prepaid": "Use the Studio’s AI with prepaid credits from US$5.",
+      "shared": "Practise using the connection provided by the Studio.",
+      "unavailable": "Studio AI is currently unavailable here.",
+      "custom": "Custom setup",
+      "customDetail": "Connect an OpenAI API key or use your own computer."
     },
     "key": {
       "title": "Connect an OpenAI key",
-      "description": "Use a project key with access to the Studio’s text and speech models.",
+      "description": "Use an API project that supports feedback, transcription, and patient voice.",
       "label": "OpenAI API key",
       "connect": "Test and connect",
-      "create": "Get an OpenAI key"
+      "create": "Get a key",
+      "saved": "Use saved OpenAI key",
+      "replace": "Use a different key",
+      "desktop": "Use my computer",
+      "chatgpt": "Can I use my ChatGPT plan?",
+      "chatgptDetail": "ChatGPT sign-in alone does not enable the Studio’s voice features. Some Pro and Business plans include API credits you can claim for an OpenAI API organization. Use a project key from that organization to connect here.",
+      "creditEligibility": "Check OpenAI API credit eligibility"
     },
     "local": {
       "title": "Pair your computer",
@@ -894,6 +886,7 @@
       "patientVoice": "Optional patient narration uses the Studio’s hosted speech service."
     },
     "error": {
+      "connectionChanged": "The connection you selected has changed. Choose an available connection to continue.",
       "save": "We couldn’t save this setup. Try again.",
       "rejected": "OpenAI rejected the key. Check the key and its project permissions, then try again.",
       "rate_limited": "Too many key checks. Wait a moment, then try again.",
@@ -1859,7 +1852,7 @@
     },
     "simple": {
       "signinIntroduction": "Welcome back to your practice space.",
-      "signupIntroduction": "After signing in, choose OpenAI or set up your own computer for transcription and feedback.",
+      "signupIntroduction": "After signing in, choose Studio AI or connect your own setup for feedback and transcription.",
       "resetIntroduction": "We’ll send you a link to choose a new password.",
       "forgotTitle": "Forgot your password?",
       "sendLink": "Send the link",
@@ -1878,7 +1871,6 @@
   },
   "credits": {
     "title": "Practice Credits",
-    "setupAction": "Use Practice Credits",
     "description": "Prepay for full AI feedback. One credit equals 1 US cent.",
     "back": "Back to exercises",
     "balanceLabel": "credits in your account",

@@ -494,3 +494,67 @@ test("selecting the Studio connection preserves the saved desktop gateway", asyn
     await cleanup();
   }
 });
+
+test("guided setup binds the chosen OpenAI source to current account settings", async () => {
+  const { app, db, env, cleanup } = await createHarness();
+  env.openaiApiKey = fakeOpenAiKey("shared-test");
+  const userId = "guided-connection-source";
+  try {
+    const headers = await authHeaders(db, userId);
+    const select = (body: unknown) =>
+      app.request("/api/v1/me/settings", {
+        method: "PUT",
+        headers,
+        body: JSON.stringify(body),
+      });
+    const source = (openAiKeySource: "personal" | "studio") =>
+      select({ aiMode: "openai_only", openAiKeySource });
+    const get = async () =>
+      (await app.request("/api/v1/me/settings", { headers })).json();
+    const getStored = async () =>
+      (
+        await db
+          .select()
+          .from(userSettings)
+          .where(eq(userSettings.user_id, userId))
+      )[0];
+
+    const absent = await source("personal");
+    assert.equal(absent.status, 409);
+    assert.deepEqual(await absent.json(), { code: "OPENAI_SOURCE_CHANGED" });
+    assert.equal((await get()).aiMode, "local_prefer");
+
+    assert.equal((await source("studio")).status, 200);
+    assert.equal((await select({ aiMode: "local_only" })).status, 200);
+    assert.equal((await saveKey(app, db, userId, ownerKey)).status, 200);
+    const before = await getStored();
+    const staleStudio = await source("studio");
+    assert.equal(staleStudio.status, 409);
+    assert.deepEqual(await staleStudio.json(), {
+      code: "OPENAI_SOURCE_CHANGED",
+    });
+    assert.deepEqual(await getStored(), before);
+    const both = await get();
+    assert.equal(both.hasPersonalOpenAiKey, true);
+    assert.equal(both.hasServerOpenAiKey, true);
+    assert.equal((await source("personal")).status, 200);
+    assert.equal((await get()).aiMode, "openai_only");
+    assert.equal(
+      (await getStored()).openai_key_ciphertext,
+      before.openai_key_ciphertext,
+    );
+
+    assert.equal(
+      (await select({ aiMode: "local_only", openAiKeySource: "studio" }))
+        .status,
+      400,
+    );
+    assert.equal((await select({ aiMode: "local_only" })).status, 200);
+    env.openaiApiKey = "";
+    const noServerKey = await source("studio");
+    assert.equal(noServerKey.status, 409);
+    assert.equal((await get()).aiMode, "local_only");
+  } finally {
+    await cleanup();
+  }
+});

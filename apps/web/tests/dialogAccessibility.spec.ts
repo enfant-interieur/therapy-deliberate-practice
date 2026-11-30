@@ -21,7 +21,7 @@ test.describe("learner dialog accessibility", () => {
     await expect(dialog.getByRole("heading")).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(
-      dialog.getByRole("button", { name: "Set up OpenAI" }),
+      dialog.getByRole("button", { name: "Custom setup" }),
     ).toBeFocused();
 
     await page.keyboard.press("Shift+Tab");
@@ -83,9 +83,7 @@ test.describe("learner dialog accessibility", () => {
     await invoker.click();
     const dialog = page.getByRole("dialog", { name: "Menu" });
     await expect(dialog).toBeVisible();
-    await expect(
-      dialog.getByRole("link", { name: "Library" }),
-    ).toBeFocused();
+    await expect(dialog.getByRole("link", { name: "Library" })).toBeFocused();
 
     await page.keyboard.press("Shift+Tab");
     expect(
@@ -121,9 +119,7 @@ test.describe("learner dialog accessibility", () => {
     await invoker.click();
     const dialog = page.getByRole("dialog", { name: "Help navigation" });
     await expect(dialog).toBeVisible();
-    await expect(
-      dialog.getByRole("button", { name: "Close" }),
-    ).toBeFocused();
+    await expect(dialog.getByRole("button", { name: "Close" })).toBeFocused();
 
     await page.keyboard.press("Shift+Tab");
     expect(
