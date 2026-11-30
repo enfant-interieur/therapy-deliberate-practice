@@ -226,6 +226,9 @@
   opacity: 0.65;
 }
 .credit-pay {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-height: 46px;
   padding: 0.62rem 1.4rem;
   font-weight: 730;
@@ -234,7 +237,8 @@
   border-radius: 0.88rem;
   transition: background-color 0.2s ease;
 }
-.credit-pay:hover:enabled {
+.credit-pay:hover:enabled,
+.credit-pay[href]:hover {
   background: #ffdac8;
 }
 .credit-pay:disabled {
@@ -274,9 +278,31 @@
   text-decoration: underline;
 }
 .credit-note-success {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem 1rem;
   border-color: #b8cdb8;
   background: #29382f;
   color: #e8f3e6;
+}
+.credit-next-step {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0.4rem 0.9rem;
+  border-radius: 0.7rem;
+  background: #e8f3e6;
+  color: #23352a;
+  font-weight: 700;
+}
+.credit-next-step:hover {
+  background: #fff;
+}
+.credit-next-step:focus-visible {
+  outline: 2px solid #e8f3e6;
+  outline-offset: 3px;
 }
 .credit-test {
   margin: 0.65rem 0 0;

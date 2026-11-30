@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { creditSprite } from "./creditPresentation";
+import { creditSprite, creditSpriteFallback } from "./creditPresentation";
 import "./PracticeCredits.css";
 
 export const CreditTokenStack = ({
@@ -15,15 +15,17 @@ export const CreditTokenStack = ({
     style={{ "--counter-count": count } as CSSProperties}
   >
     {Array.from({ length: count }, (_, index) => (
-      <img
-        key={index}
-        src={creditSprite}
-        alt=""
-        width="416"
-        height="277"
-        draggable={false}
-        style={{ "--counter-layer": index } as CSSProperties}
-      />
+      <picture key={index}>
+        <source srcSet={creditSprite} type="image/webp" />
+        <img
+          src={creditSpriteFallback}
+          alt=""
+          width="416"
+          height="277"
+          draggable={false}
+          style={{ "--counter-layer": index } as CSSProperties}
+        />
+      </picture>
     ))}
   </span>
 );

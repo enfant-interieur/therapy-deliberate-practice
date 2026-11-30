@@ -92,6 +92,8 @@ const installCredits = async (
   let orderPaid = false;
   let loseNextReply = false;
   let savedFeedback: unknown;
+  let nextCheckoutFailure: Promise<void> | undefined;
+  let failNextFeedback = false;
 
   let currentBalance = balance;
   let currentPacks = packOffers;
@@ -118,9 +120,15 @@ const installCredits = async (
         : null,
     });
   });
-  await page.route("**/api/v1/me/credits/checkout", (route) => {
+  await page.route("**/api/v1/me/credits/checkout", async (route) => {
     const payload = route.request().postDataJSON();
     calls.checkout.push(payload);
+    if (nextCheckoutFailure) {
+      const delay = nextCheckoutFailure;
+      nextCheckoutFailure = undefined;
+      await delay;
+      return fulfillJson(route, { code: "CREDIT_CHECKOUT_UNAVAILABLE" }, 502);
+    }
     const pack = currentPacks.find((offer) => offer.id === payload.packId);
     if (!currentPacks.length)
       return fulfillJson(route, { code: "CREDIT_CHECKOUT_PAUSED" }, 503);
@@ -181,6 +189,10 @@ const installCredits = async (
   await page.route("**/api/v1/practice/run", (route) => {
     const payload = route.request().postDataJSON();
     calls.practice.push(payload);
+    if (failNextFeedback) {
+      failNextFeedback = false;
+      return fulfillJson(route, { code: "CREDIT_FEEDBACK_FAILED" }, 422);
+    }
     const charge = payload.input_mode === "audio" ? 14_875 : 14_800;
     if (payload.credit_consent) currentBalance -= charge;
     const response = {
@@ -249,6 +261,12 @@ const installCredits = async (
   });
   return {
     calls,
+    failCheckoutAfter: (delay: Promise<void>) => {
+      nextCheckoutFailure = delay;
+    },
+    failNextAssessment: () => {
+      failNextFeedback = true;
+    },
     setPackOffers: (offers: CreditPackOffer[]) => {
       currentPacks = offers;
       settings.studioCreditPurchasesAvailable = offers.length > 0;
@@ -340,10 +358,16 @@ test("new learners can choose Studio, select a pack, and see completion only whe
   await expect(
     page.getByRole("button", { name: /Continue to payment/ }),
   ).toBeDisabled();
-  expect(await page.getByText(/Payment confirmed/).count()).toBe(0);
+  await expect(page.getByText(/Payment confirmed/)).toHaveCount(0);
+  await expect(
+    page.getByRole("link", { name: "Find an exercise" }),
+  ).toHaveCount(0);
   fixture.confirmOrder();
   await page.getByRole("button", { name: "Check again" }).click();
   await expect(page.getByText(/Payment confirmed/)).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Find an exercise" }),
+  ).toHaveAttribute("href", "/");
   await expect(
     page.getByRole("link", { name: "Practice Credits. Balance 400" }),
   ).toBeVisible();
@@ -365,6 +389,16 @@ test("the French mobile wallet fits at 360 px and has a reduced-motion state", a
   await expect(
     page.getByRole("button", { name: /Passer au paiement.*5/ }),
   ).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Choisir un exercice", exact: true }),
+  ).toBeVisible();
+  const artwork = page.locator(".credit-hero img").first();
+  expect(
+    await artwork.evaluate(async (image: HTMLImageElement) => {
+      await image.decode();
+      return new URL(image.currentSrc).pathname;
+    }),
+  ).toBe("/credits/porcelain-counter.webp");
   expect(
     await page
       .locator(".credit-counter-arrival img")
@@ -378,6 +412,114 @@ test("the French mobile wallet fits at 360 px and has a reduced-motion state", a
   ).toBe(true);
   await expectNoSeriousAccessibilityViolations(page);
   await takePreview(page, "practice-credits-mobile.png");
+});
+
+test("keyboard selection updates the amount, and retrying a slow checkout keeps the same order", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 768, height: 900 });
+  const fixture = await installCredits(page, "studio_credits");
+  const failure = Promise.withResolvers<void>();
+  fixture.failCheckoutAfter(failure.promise);
+  await page.goto("/credits");
+  const essential = page.getByRole("radio", { name: /Essential.*400 credits/ });
+  await essential.focus();
+  await essential.press("ArrowDown");
+  await expect(
+    page.getByRole("radio", { name: /Practice.*1,300 credits/ }),
+  ).toBeChecked();
+  const checkout = page.getByRole("button", {
+    name: /Continue to payment.*15/,
+  });
+  await expect(checkout).toBeEnabled();
+  await takePreview(page, "choose-pack-medium.png");
+  await checkout.press("Enter");
+  await expect(
+    page.getByRole("button", { name: "Opening secure checkout…" }),
+  ).toBeDisabled();
+  await expect.poll(() => fixture.calls.checkout.length).toBe(1);
+  failure.resolve();
+  await expect(page.getByRole("alert")).toContainText(
+    "We couldn’t open checkout",
+  );
+  await expect(checkout).toBeEnabled();
+  await checkout.click();
+  await expect(
+    page.getByRole("heading", { name: "Synthetic secure checkout" }),
+  ).toBeVisible();
+  expect(fixture.calls.checkout).toHaveLength(2);
+  expect(fixture.calls.checkout[1]).toEqual(fixture.calls.checkout[0]);
+});
+
+test("a slow Stripe navigation stays on the same pack and session", async ({
+  page,
+}) => {
+  const fixture = await installCredits(page, "studio_credits");
+  const stripeUrl = "https://checkout.stripe.com/c/pay/cs_test_fixture";
+  const navigationStarted = Promise.withResolvers<void>();
+  const documentReady = Promise.withResolvers<void>();
+  await page.route(stripeUrl, async (route) => {
+    navigationStarted.resolve();
+    await documentReady.promise;
+    return route.fulfill({
+      contentType: "text/html",
+      body: "<html lang='en'><title>Test Checkout</title><h1>Synthetic secure checkout</h1></html>",
+    });
+  });
+  let handoffState: unknown;
+  page.on("console", (message) => {
+    const prefix = "checkout-handoff:";
+    if (message.text().startsWith(prefix))
+      handoffState = JSON.parse(message.text().slice(prefix.length));
+  });
+  await page.goto("/credits");
+  const payment = page.getByRole("button", { name: /Continue to payment.*5/ });
+  await expect(payment).toBeEnabled();
+  await page.evaluate(() => {
+    // A cross-origin navigation can pause commands to the old document.
+    const observation = new MutationObserver(() => {
+      const link =
+        document.querySelector<HTMLAnchorElement>(".credit-checkout a");
+      if (!link) return;
+      console.log(
+        "checkout-handoff:" +
+          JSON.stringify({
+            href: link.href,
+            packLocked: document
+              .querySelector('input[value="practice"]')
+              ?.matches(":disabled"),
+            canStartAnother: Boolean(
+              document.querySelector(".credit-checkout button"),
+            ),
+          }),
+      );
+      observation.disconnect();
+    });
+    observation.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+    });
+    document
+      .querySelector<HTMLButtonElement>(".credit-checkout button")
+      ?.click();
+  });
+  try {
+    await navigationStarted.promise;
+    await expect
+      .poll(() => handoffState)
+      .toEqual({ href: stripeUrl, packLocked: true, canStartAnother: false });
+    expect(fixture.calls.checkout).toHaveLength(1);
+  } finally {
+    documentReady.resolve();
+  }
+  await expect(
+    page.getByRole("heading", { name: "Synthetic secure checkout" }),
+  ).toBeVisible();
+  await page.goBack();
+  await expect(
+    page.getByRole("radio", { name: /Practice.*1,300 credits/ }),
+  ).toBeEnabled();
 });
 
 test("a changed offer is shown for confirmation before the browser opens Stripe", async ({
@@ -449,7 +591,9 @@ test("paused purchases do not appear as an available Studio setup", async ({
   fixture.setPackOffers([]);
   await page.goto("/");
   const setup = page.getByRole("dialog");
-  await expect(setup.getByRole("button", { name: "Custom setup" })).toBeVisible();
+  await expect(
+    setup.getByRole("button", { name: "Custom setup" }),
+  ).toBeVisible();
   await expect(setup.getByRole("button", { name: "Studio AI" })).toHaveCount(0);
   await expect(setup.getByText(/prepaid credits from US/)).toHaveCount(0);
 });
@@ -621,6 +765,38 @@ test("an interrupted spoken response can be recovered after reload and re-record
       body: { sessionItemId: "credit-item" },
     },
   ]);
+});
+
+test("a provider failure leaves the response and balance available for a fresh retry", async ({
+  page,
+}) => {
+  const fixture = await installCredits(page, "studio_credits", 700_000);
+  fixture.failNextAssessment();
+  await page.goto("/practice/credit-task?session=credit-session");
+  await page.getByRole("radio", { name: /^Type/ }).check();
+  const response = page.getByLabel("Written response", { exact: true });
+  await response.fill(answer);
+  const action = page.getByRole("button", {
+    name: "Get feedback · up to 20.39 credits",
+  });
+  await action.click();
+  await expect(
+    page.getByText(
+      "We couldn’t save your feedback. No credits were used. You can try again.",
+    ),
+  ).toBeVisible();
+  await expect(response).toHaveValue(answer);
+  await expect(
+    page.getByRole("link", { name: "Practice Credits. Balance 70" }),
+  ).toBeVisible();
+  await action.click();
+  await expect(
+    page.getByText("Feedback saved. 1.48 credits used."),
+  ).toBeVisible();
+  expect(fixture.calls.practice).toHaveLength(2);
+  expect(fixture.calls.practice[1].attempt_id).not.toBe(
+    fixture.calls.practice[0].attempt_id,
+  );
 });
 
 test("low credit offers a wallet link before submission", async ({ page }) => {

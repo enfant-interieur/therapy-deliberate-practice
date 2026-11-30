@@ -41,8 +41,9 @@ export const PracticeCreditsPage = () => {
   } = useGetStudioCreditsQuery(order ? { order } : undefined, {
     skip: !selectedMode,
   });
-  const [checkoutMutation, { isLoading: checkoutLoading }] =
-    useCreateStudioCreditCheckoutMutation();
+  const [checkoutMutation] = useCreateStudioCreditCheckoutMutation();
+  const [checkoutLoading, setCheckoutLoading] = useState(false);
+  const [checkoutLink, setCheckoutLink] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<CreditPackId>("essential");
   const [checkoutIssue, setCheckoutIssue] = useState<string | null>(null);
   const pending = useRef<CreditCheckoutRequest | null>(null);
@@ -64,6 +65,17 @@ export const PracticeCreditsPage = () => {
     };
   }, [waiting, refetch]);
 
+  useEffect(() => {
+    const unlockOnRestore = (event: PageTransitionEvent) => {
+      if (!event.persisted) return;
+      busy.current = false;
+      setCheckoutLoading(false);
+      setCheckoutLink(null);
+    };
+    window.addEventListener("pageshow", unlockOnRestore);
+    return () => window.removeEventListener("pageshow", unlockOnRestore);
+  }, []);
+
   if (!settings && loadingSettings)
     return <p role="status">{t("credits.loading")}</p>;
   if (!selectedMode) return <Navigate replace to="/settings" />;
@@ -84,10 +96,14 @@ export const PracticeCreditsPage = () => {
   }
   const selectedPack = wallet.packs.find((pack) => pack.id === selectedId);
 
+  const checkoutDisabled =
+    checkoutLoading || Boolean(checkoutLink) || wallet.blocked || waiting;
+
   const beginCheckout = async () => {
     if (!selectedPack || busy.current) return;
     setCheckoutIssue(null);
     busy.current = true;
+    setCheckoutLoading(true);
     const request =
       pending.current?.packId === selectedPack.id &&
       pending.current.priceCents === selectedPack.priceCents &&
@@ -100,11 +116,14 @@ export const PracticeCreditsPage = () => {
             credits: selectedPack.credits,
           };
     pending.current = request;
+    let checkoutOpened = false;
     try {
       const result = await checkoutMutation(request).unwrap();
       const url = new URL(result.checkoutUrl);
       if (url.origin !== "https://checkout.stripe.com")
         throw new Error(t("credits.checkoutError"));
+      checkoutOpened = true;
+      setCheckoutLink(url.href);
       window.location.assign(url.href);
     } catch (error) {
       const code = readCreditError(error);
@@ -125,7 +144,8 @@ export const PracticeCreditsPage = () => {
         );
       }
     } finally {
-      busy.current = false;
+      if (!checkoutOpened) busy.current = false;
+      setCheckoutLoading(false);
     }
   };
 
@@ -170,9 +190,12 @@ export const PracticeCreditsPage = () => {
         </p>
       )}
       {confirmed && (
-        <p className="credit-note credit-note-success" role="status">
-          {t("credits.confirmed")}
-        </p>
+        <div className="credit-note credit-note-success">
+          <p role="status">{t("credits.confirmed")}</p>
+          <Link className="credit-next-step" to="/">
+            {t("credits.findExercise")}
+          </Link>
+        </div>
       )}
       {checkout === "returned" && !currentOrder && (
         <p className="credit-note" role="status">
@@ -197,10 +220,7 @@ export const PracticeCreditsPage = () => {
         {wallet.packs.length === 0 ? (
           <p className="credit-note">{t("credits.pausedBalance")}</p>
         ) : (
-          <fieldset
-            disabled={checkoutLoading || wallet.blocked || waiting}
-            className="credit-pack-grid"
-          >
+          <fieldset disabled={checkoutDisabled} className="credit-pack-grid">
             <legend className="sr-only">{t("credits.choosePack")}</legend>
             {wallet.packs.map((pack, index) => {
               const rounds = Math.floor(
@@ -249,21 +269,32 @@ export const PracticeCreditsPage = () => {
           )}
         {selectedPack && (
           <div className="credit-checkout">
-            <button
-              className="credit-pay"
-              type="button"
-              disabled={checkoutLoading || wallet.blocked || waiting}
-              onClick={() => void beginCheckout()}
-            >
-              {t(
-                checkoutLoading
-                  ? "credits.openingCheckout"
-                  : "credits.checkout",
-                {
+            {checkoutLink ? (
+              <a className="credit-pay" href={checkoutLink}>
+                {t("credits.continueStripe", {
                   price: formatCreditDollars(selectedPack.priceCents, language),
-                },
-              )}
-            </button>
+                })}
+              </a>
+            ) : (
+              <button
+                className="credit-pay"
+                type="button"
+                disabled={checkoutDisabled}
+                onClick={() => void beginCheckout()}
+              >
+                {t(
+                  checkoutLoading
+                    ? "credits.openingCheckout"
+                    : "credits.checkout",
+                  {
+                    price: formatCreditDollars(
+                      selectedPack.priceCents,
+                      language,
+                    ),
+                  },
+                )}
+              </button>
+            )}
             <p>{t("credits.checkoutDetail")}</p>
           </div>
         )}

@@ -1,5 +1,6 @@
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { preload } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { useAppDispatch, useAppSelector } from "../store/hooks";
 import {
@@ -15,6 +16,7 @@ import { useAuthSync } from "../auth/useAuthSync";
 import { hydrateSettings } from "../store/settingsSlice";
 import { AiSetupModal } from "./AiSetupModal";
 import { CreditBalanceLink } from "../credits/CreditBalanceLink";
+import { creditSprite } from "../credits/creditPresentation";
 import { STUDIO_CREDITS_MODE } from "@deliberate/shared";
 import {
   hasInferenceSetup,
@@ -50,6 +52,13 @@ export const AppShell = () => {
   });
   const navigate = useNavigate();
   const location = useLocation();
+  if (
+    isAuthenticated &&
+    location.pathname === "/credits" &&
+    (!settingsData || settingsData.aiMode === STUDIO_CREDITS_MODE)
+  ) {
+    preload(creditSprite, { as: "image", type: "image/webp" });
+  }
   const isOpenAiSettingsLink =
     location.pathname === "/settings" && location.hash === "#openai-key";
   const isAuthPage = [

@@ -33,7 +33,8 @@ export const readCreditError = (error: unknown) => {
   return null;
 };
 
-export const creditSprite = "/credits/porcelain-counter.png";
+export const creditSprite = "/credits/porcelain-counter.webp";
+export const creditSpriteFallback = "/credits/porcelain-counter.png";
 
 export type StudioCreditRequest = {
   id: string;
