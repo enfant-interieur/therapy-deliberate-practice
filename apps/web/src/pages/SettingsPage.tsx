@@ -684,6 +684,10 @@ export const SettingsPage = () => {
               <option value="local_prefer">
                 {t("settings.aiMode.options.localPrefer")}
               </option>
+              {(data?.studioCreditsAvailable ||
+                aiMode === "studio_credits") && (
+                <option value="studio_credits">{t("credits.title")}</option>
+              )}
               <option value="openai_only">
                 {t("settings.aiMode.options.openaiOnly")}
               </option>
@@ -989,7 +993,9 @@ export const SettingsPage = () => {
           </div>
           {keyStatus && <p className="text-xs text-slate-300">{keyStatus}</p>}
           {validationStatus && (
-            <p role="status" className="text-xs text-slate-300">{validationStatus}</p>
+            <p role="status" className="text-xs text-slate-300">
+              {validationStatus}
+            </p>
           )}
           <p className="text-xs text-slate-500">
             {t("settings.openAi.securityNote")}

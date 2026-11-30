@@ -1,10 +1,33 @@
 import { lazy, Suspense, type ReactNode } from "react";
-import { Navigate, createBrowserRouter } from "react-router-dom";
+import { Link, Navigate, createBrowserRouter } from "react-router-dom";
 import { AppShell } from "./components/AppShell";
 import { AdminRouteGuard } from "./components/AdminRouteGuard";
 import { LocalizedText } from "./components/LocalizedText";
 import { UserRouteGuard } from "./components/UserRouteGuard";
 import { RouteErrorPage } from "./components/RouteErrorPage";
+import { useTranslation } from "react-i18next";
+import { STUDIO_CREDITS_MODE } from "@deliberate/shared";
+import { useAppSelector } from "./store/hooks";
+
+const GroupPracticeConnection = ({ children }: { children: ReactNode }) => {
+  const { t } = useTranslation();
+  const mode = useAppSelector((state) => state.settings.aiMode);
+  if (mode !== STUDIO_CREDITS_MODE) return children;
+  return (
+    <section className="mx-auto max-w-xl space-y-4 rounded-3xl border border-white/15 p-6">
+      <h1 className="text-2xl font-semibold text-white">
+        {t("credits.groupTitle")}
+      </h1>
+      <p className="text-slate-200">{t("credits.groupDetail")}</p>
+      <Link
+        className="inline-block rounded-full bg-teal-300 px-5 py-3 font-semibold text-slate-950"
+        to="/settings"
+      >
+        {t("credits.connectionSettings")}
+      </Link>
+    </section>
+  );
+};
 
 const LibraryPage = lazy(() =>
   import("./pages/LibraryPage").then((module) => ({
@@ -77,6 +100,11 @@ const ProfilePage = lazy(() =>
 const PublicProfilePage = lazy(() =>
   import("./pages/PublicProfilePage").then((module) => ({
     default: module.PublicProfilePage,
+  })),
+);
+const PracticeCreditsPage = lazy(() =>
+  import("./pages/PracticeCreditsPage").then((module) => ({
+    default: module.PracticeCreditsPage,
   })),
 );
 const SettingsPage = lazy(() =>
@@ -167,7 +195,9 @@ export const router = createBrowserRouter([
         path: "minigames",
         element: loadRoute(
           <UserRouteGuard>
-            <MinigameHubPage />
+            <GroupPracticeConnection>
+              <MinigameHubPage />
+            </GroupPracticeConnection>
           </UserRouteGuard>,
         ),
       },
@@ -175,7 +205,9 @@ export const router = createBrowserRouter([
         path: "minigames/play",
         element: loadRoute(
           <UserRouteGuard>
-            <MinigamePlayPage />
+            <GroupPracticeConnection>
+              <MinigamePlayPage />
+            </GroupPracticeConnection>
           </UserRouteGuard>,
         ),
       },
@@ -183,7 +215,9 @@ export const router = createBrowserRouter([
         path: "minigames/play/:sessionId",
         element: loadRoute(
           <UserRouteGuard>
-            <MinigamePlayPage />
+            <GroupPracticeConnection>
+              <MinigamePlayPage />
+            </GroupPracticeConnection>
           </UserRouteGuard>,
         ),
       },
@@ -232,6 +266,14 @@ export const router = createBrowserRouter([
         element: loadRoute(
           <UserRouteGuard>
             <SettingsPage />
+          </UserRouteGuard>,
+        ),
+      },
+      {
+        path: "credits",
+        element: loadRoute(
+          <UserRouteGuard>
+            <PracticeCreditsPage />
           </UserRouteGuard>,
         ),
       },

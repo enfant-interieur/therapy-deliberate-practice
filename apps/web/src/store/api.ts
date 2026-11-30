@@ -9,6 +9,8 @@ import type {
   TaskExample,
   TaskInteractionExample,
   EvaluationResult,
+  CreditPackId,
+  CreditInputMode,
 } from "@deliberate/shared";
 
 export type AdminWhoami = {
@@ -30,7 +32,8 @@ export type UserProfile = {
 };
 
 export type UserSettings = {
-  aiMode: "local_prefer" | "openai_only" | "local_only";
+  aiMode: "local_prefer" | "openai_only" | "local_only" | "studio_credits";
+  studioCreditsAvailable?: boolean;
   localAiBaseUrl: string | null;
   localSttUrl: string | null;
   localLlmUrl: string | null;
@@ -38,6 +41,26 @@ export type UserSettings = {
   hasOpenAiKey: boolean;
   hasPersonalOpenAiKey?: boolean;
   hasServerOpenAiKey?: boolean;
+};
+
+export type StudioCreditWallet = {
+  balanceMicros: number;
+  availableMicros: number;
+  blocked: boolean;
+  testMode: boolean;
+  rateVersion: string;
+  maxAudioSeconds: number;
+  ceilingMicros: Record<CreditInputMode, number>;
+  packs: Array<{ id: CreditPackId; cents: number }>;
+  activity: Array<{
+    id: string;
+    kind: "purchase" | "assessment";
+    at: number;
+    amountMicros: number;
+    reversalMicros: number;
+    computeNanos: number | null;
+  }>;
+  order: { id: string; status: "paid" | "pending" } | null;
 };
 
 export type UserSettingsInput = {
@@ -309,7 +332,13 @@ export const api = createApi({
       return headers;
     },
   }),
-  tagTypes: ["Task", "Attempt", "MinigameSession", "UserSettings"],
+  tagTypes: [
+    "Task",
+    "Attempt",
+    "MinigameSession",
+    "UserSettings",
+    "StudioCredits",
+  ],
   endpoints: (builder) => ({
     getAdminWhoami: builder.query<AdminWhoami, void>({
       query: () => ({ url: "/admin/whoami", redirect: "manual" }),
@@ -330,6 +359,22 @@ export const api = createApi({
     }),
     getPublicProfile: builder.query<PublicProfileResponse, string>({
       query: (profileId) => `/profiles/${profileId}`,
+    }),
+    getStudioCredits: builder.query<
+      StudioCreditWallet,
+      { order?: string } | void
+    >({
+      query: (options) => ({
+        url: "/me/credits",
+        params: options?.order ? { order: options.order } : undefined,
+      }),
+      providesTags: ["StudioCredits"],
+    }),
+    createStudioCreditCheckout: builder.mutation<
+      { checkoutUrl: string; orderId: string },
+      { packId: CreditPackId; orderId: string }
+    >({
+      query: (body) => ({ url: "/me/credits/checkout", method: "POST", body }),
     }),
     getMeSettings: builder.query<UserSettings, void>({
       query: () => "/me/settings",
@@ -601,7 +646,23 @@ export const api = createApi({
     }),
     runPractice: builder.mutation<PracticeRunResponse, PracticeRunInput>({
       query: (body) => ({ url: "/practice/run", method: "POST", body }),
-      invalidatesTags: ["Attempt"],
+      invalidatesTags: (_result, _error, input) =>
+        input.credit_consent ? ["Attempt", "StudioCredits"] : ["Attempt"],
+    }),
+    checkStudioCreditFeedback: builder.mutation<
+      {
+        status: "pending" | "retry" | "saved";
+        response?: PracticeRunResponse | null;
+      },
+      { id: string; sessionItemId: string }
+    >({
+      query: ({ id, sessionItemId }) => ({
+        url: "/practice/credits/" + encodeURIComponent(id) + "/check",
+        method: "POST",
+        body: { sessionItemId },
+      }),
+      invalidatesTags: (result) =>
+        result?.status === "saved" ? ["Attempt", "StudioCredits"] : [],
     }),
     prepareLocalPractice: builder.mutation<
       LocalPracticePreparation,
@@ -926,6 +987,9 @@ export const {
   useParseTaskMutation,
   useImportTaskMutation,
   useRunPracticeMutation,
+  useCheckStudioCreditFeedbackMutation,
+  useGetStudioCreditsQuery,
+  useCreateStudioCreditCheckoutMutation,
   useListMinigameSessionsQuery,
   useCreateMinigameSessionMutation,
   useGetMinigameSessionDetailQuery,

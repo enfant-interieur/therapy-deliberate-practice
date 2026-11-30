@@ -27,7 +27,13 @@ export const selectSttProvider = async (
   }
   assertOpenAiKey(config);
   const openaiProvider = config.openai.apiKey
-    ? OpenAISttProvider({ apiKey: config.openai.apiKey }, logger)
+    ? OpenAISttProvider(
+        {
+          apiKey: config.openai.apiKey,
+          singleRequest: Boolean(config.onCreditUsage),
+        },
+        logger,
+      )
     : null;
   const openaiOk = openaiProvider ? await openaiProvider.healthCheck() : false;
   logger?.("info", "stt.health", {
@@ -58,7 +64,10 @@ export const selectLlmProvider = async (
   }
   assertOpenAiKey(config);
   const openaiProvider = config.openai.apiKey
-    ? OpenAILlmProvider({ apiKey: config.openai.apiKey }, logger)
+    ? OpenAILlmProvider(
+        { apiKey: config.openai.apiKey, onCreditUsage: config.onCreditUsage },
+        logger,
+      )
     : null;
   const openaiOk = openaiProvider ? await openaiProvider.healthCheck() : false;
   logger?.("info", "llm.health", {

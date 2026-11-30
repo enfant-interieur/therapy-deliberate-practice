@@ -14,6 +14,7 @@ class OpenAISttProviderImpl extends BaseSttProvider {
   constructor(
     private apiKey: string,
     logger?: LogFn,
+    private singleRequest = false,
   ) {
     super("openai", OPENAI_STT_MODEL, logger);
   }
@@ -40,6 +41,7 @@ class OpenAISttProviderImpl extends BaseSttProvider {
     const result = await transcribeWithOpenAI({
       apiKey: this.apiKey,
       audioBase64: audio,
+      singleRequest: this.singleRequest,
       opts,
     });
     return { value: result.transcript, requestId: result.requestId };
@@ -47,6 +49,6 @@ class OpenAISttProviderImpl extends BaseSttProvider {
 }
 
 export const OpenAISttProvider = (
-  { apiKey }: { apiKey: string },
+  { apiKey, singleRequest }: { apiKey: string; singleRequest?: boolean },
   logger?: LogFn,
-): SttProvider => new OpenAISttProviderImpl(apiKey, logger);
+): SttProvider => new OpenAISttProviderImpl(apiKey, logger, singleRequest);

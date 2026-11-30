@@ -41,6 +41,9 @@ import {
 } from "drizzle-orm";
 import {
   CLOUD_MODEL_ROLES,
+  STUDIO_CREDITS_MODE,
+  practiceComputeNanos,
+  type CreditUsage,
   deliberatePracticeTaskV2Schema,
   evaluationResultSchema,
   practiceRunInputSchema,
@@ -138,6 +141,21 @@ import {
   publishedTasksCondition,
 } from "./services/taskPublication";
 import type { ApiHonoEnv } from "./httpTypes";
+import {
+  countCreditAudioSamples,
+  digestCreditResponse,
+} from "./billing/creditAudio";
+import {
+  closeUnreceivedCreditAttempt,
+  creditReceipt,
+  getCreditAttempt,
+  releaseCreditAttempt,
+  reserveCreditAttempt,
+  stageCreditCost,
+  type CreditAttempt,
+} from "./billing/creditLedger";
+import { registerStudioCreditRoutes } from "./billing/creditRoutes";
+import { buildTtsCacheKey } from "./utils/ttsCache";
 
 export type ApiDependencies = {
   env: RuntimeEnv;
@@ -155,6 +173,7 @@ export type ApiDependencies = {
   };
   adminSourceFetch?: AdminSourceFetchDependencies;
   sendAuthEmail?: AuthEmailSender;
+  fetchStripe?: typeof fetch;
 };
 
 const stripHtml = (html: string) =>
@@ -346,7 +365,8 @@ const validateOpenAiApiKey = async (
         return {
           ok: false,
           code: "models_unavailable",
-          error: "The OpenAI project is missing a model required by Therapy Studio.",
+          error:
+            "The OpenAI project is missing a model required by Therapy Studio.",
         };
       }
       return { ok: true };
@@ -516,6 +536,7 @@ export const createApiApp = ({
   providerOverrides,
   adminSourceFetch,
   sendAuthEmail,
+  fetchStripe,
 }: ApiDependencies) => {
   const app = new Hono<ApiHonoEnv>();
   const adminAuth = createAdminAuth(env);
@@ -532,6 +553,16 @@ export const createApiApp = ({
     providerOverrides?.selectLlmProvider ?? selectLlmProvider;
   const sttProviderSelector =
     providerOverrides?.selectSttProvider ?? selectSttProvider;
+
+  const studioCredits = env.studioCredits;
+  const sharedLearnerKeyAvailable = () =>
+    Boolean(env.openaiApiKey && !studioCredits);
+  const studioProvidersReady = Boolean(
+    studioCredits &&
+    (studioCredits.mode === "live" ||
+      (providerOverrides?.selectLlmProvider &&
+        providerOverrides.selectSttProvider)),
+  );
 
   const getUserSettingsRow = async (userId: string) => {
     const [settings] = await db
@@ -691,13 +722,14 @@ export const createApiApp = ({
       localLlmUrl,
       storeAudio: false,
       hasOpenAiKey: Boolean(
-        env.openaiApiKey ||
+        sharedLearnerKeyAvailable() ||
         (settings.openai_key_ciphertext && settings.openai_key_iv),
       ),
       hasPersonalOpenAiKey: Boolean(
         settings.openai_key_ciphertext && settings.openai_key_iv,
       ),
-      hasServerOpenAiKey: Boolean(env.openaiApiKey),
+      hasServerOpenAiKey: sharedLearnerKeyAvailable(),
+      ...(studioProvidersReady ? { studioCreditsAvailable: true } : {}),
     };
   };
 
@@ -1854,6 +1886,13 @@ export const createApiApp = ({
   app.use("/api/v1/admin/*", adminAuth);
 
   app.use("/api/v1/me/*", userAuth);
+  registerStudioCreditRoutes(
+    app,
+    db,
+    studioProvidersReady ? studioCredits : undefined,
+    async (userId) => (await getUserSettingsRow(userId))?.ai_mode,
+    fetchStripe,
+  );
   app.use("/api/v1/attempts", userAuth);
   app.use("/api/v1/attempts/*", userAuth);
   app.use("/api/v1/minigames/*", userAuth);
@@ -1939,6 +1978,35 @@ export const createApiApp = ({
   app.get("/api/v1/tts/:cacheKey", handleTtsRequest);
   app.on("HEAD", "/api/v1/tts/:cacheKey", handleTtsRequest);
 
+  const readCachedPatientAudio = async (text: string) => {
+    const { cacheKey } = await buildTtsCacheKey({
+      text,
+      model: env.openaiTtsModel,
+      voice: env.openaiTtsVoice,
+      format: env.openaiTtsFormat,
+    });
+    const [cached] = await db
+      .select({ cacheKey: ttsAssets.cache_key })
+      .from(ttsAssets)
+      .where(
+        and(eq(ttsAssets.cache_key, cacheKey), eq(ttsAssets.status, "ready")),
+      )
+      .limit(1);
+    return cached
+      ? {
+          cache_key: cacheKey,
+          audio_url: "/api/v1/tts/" + cacheKey,
+          status: "ready" as const,
+        }
+      : null;
+  };
+  const shouldUseCachedPatientAudio = (
+    settings: typeof userSettings.$inferSelect,
+  ) =>
+    settings.ai_mode === STUDIO_CREDITS_MODE ||
+    (Boolean(studioCredits) &&
+      !(settings.openai_key_ciphertext && settings.openai_key_iv));
+
   app.post("/api/v1/practice/patient-audio/prefetch", async (c) => {
     const requestId = c.get("requestId");
     const user = c.get("user");
@@ -2023,6 +2091,13 @@ export const createApiApp = ({
     if (!settings) {
       logEvent("warn", "tts.prefetch.settings_missing");
       return c.json({ error: "Settings not found." }, 404);
+    }
+
+    if (shouldUseCachedPatientAudio(settings)) {
+      const cached = await readCachedPatientAudio(patientText);
+      return cached
+        ? c.json(cached)
+        : c.json({ code: "PATIENT_AUDIO_UNAVAILABLE" }, 404);
     }
 
     let config: EffectiveAiConfig;
@@ -2221,6 +2296,23 @@ export const createApiApp = ({
     if (!settings) {
       logEvent("warn", "tts.prefetch.settings_missing");
       return c.json({ error: "Settings not found." }, 404);
+    }
+
+    if (shouldUseCachedPatientAudio(settings)) {
+      const results = await Promise.all(
+        statementIds.map(async (statementId) => {
+          const cached = await readCachedPatientAudio(
+            exampleMap.get(statementId)!.patient_text,
+          );
+          return cached ? { statement_id: statementId, ...cached } : null;
+        }),
+      );
+      const items = results.filter((result) => result !== null);
+      return c.json({
+        items,
+        ready_count: items.length,
+        total_count: statementIds.length,
+      });
     }
 
     let config: EffectiveAiConfig;
@@ -3394,13 +3486,14 @@ export const createApiApp = ({
         ? new Date(record.created_at).toISOString()
         : null,
       hasOpenAiKey: Boolean(
-        env.openaiApiKey ||
+        sharedLearnerKeyAvailable() ||
         (settings?.openai_key_ciphertext && settings?.openai_key_iv),
       ),
       hasPersonalOpenAiKey: Boolean(
         settings?.openai_key_ciphertext && settings?.openai_key_iv,
       ),
-      hasServerOpenAiKey: Boolean(env.openaiApiKey),
+      hasServerOpenAiKey: sharedLearnerKeyAvailable(),
+      ...(studioProvidersReady ? { studioCreditsAvailable: true } : {}),
     });
   });
 
@@ -3488,7 +3581,12 @@ export const createApiApp = ({
       z.string().url().nullable().optional(),
     );
     const schema = z.object({
-      aiMode: z.enum(["local_prefer", "openai_only", "local_only"]),
+      aiMode: z.enum([
+        "local_prefer",
+        "openai_only",
+        "local_only",
+        STUDIO_CREDITS_MODE,
+      ]),
       localAiBaseUrl: nullableUrl,
       localSttUrl: nullableUrl,
       localLlmUrl: nullableUrl,
@@ -3503,6 +3601,9 @@ export const createApiApp = ({
       );
     }
     const data = parsed.data;
+    if (data.aiMode === STUDIO_CREDITS_MODE && !studioProvidersReady) {
+      return c.json({ code: "STUDIO_CREDITS_UNAVAILABLE" }, 503);
+    }
     const submittedUrls = [
       normalizeUrl(data.localAiBaseUrl),
       normalizeUrl(data.localSttUrl),
@@ -3657,7 +3758,7 @@ export const createApiApp = ({
       })
       .where(eq(userSettings.user_id, user.id));
     log.info("OpenAI key deleted", { userId: user.id });
-    return c.json({ ok: true, hasOpenAiKey: Boolean(env.openaiApiKey) });
+    return c.json({ ok: true, hasOpenAiKey: sharedLearnerKeyAvailable() });
   });
 
   app.post("/api/v1/me/openai-key/validate", async (c) => {
@@ -3822,6 +3923,7 @@ export const createApiApp = ({
     user,
     minigameScope,
     claimedMinigameAttemptId,
+    credit,
   }: {
     body: unknown;
     debugEnabled: boolean;
@@ -3834,6 +3936,11 @@ export const createApiApp = ({
     user: { id: string };
     minigameScope?: MinigameAttemptScope;
     claimedMinigameAttemptId?: string;
+    credit?: {
+      reservation: CreditAttempt;
+      audioSamples: number;
+      apiKey: string;
+    };
   }): Promise<{
     status: number;
     payload: Record<string, unknown>;
@@ -3902,6 +4009,29 @@ export const createApiApp = ({
         payload: {
           requestId,
           errors: [{ stage: "input", message: "Settings not found." }],
+        },
+      };
+    }
+
+    if (
+      (settings.ai_mode === STUDIO_CREDITS_MODE) !== Boolean(credit) ||
+      (input.credit_consent && !credit)
+    ) {
+      return {
+        status: 409,
+        payload: {
+          requestId,
+          code:
+            settings.ai_mode === STUDIO_CREDITS_MODE && minigameScope
+              ? "CREDITS_INDIVIDUAL_PRACTICE_ONLY"
+              : "CREDIT_CONSENT_REQUIRED",
+          errors: [
+            {
+              stage: "input",
+              message:
+                "Choose an available AI connection and confirm any practice charge before continuing.",
+            },
+          ],
         },
       };
     }
@@ -3979,7 +4109,7 @@ export const createApiApp = ({
       input.attempt_id === claimedMinigameAttemptId;
     if (
       input.attempt_id &&
-      ((!attemptById && !mayCreateClaimedMinigameAttempt) ||
+      ((!attemptById && !mayCreateClaimedMinigameAttempt && !credit) ||
         (attemptById && attemptById.user_id !== user.id))
     ) {
       return {
@@ -4131,16 +4261,25 @@ export const createApiApp = ({
       };
     }
 
+    const measured: { usage?: CreditUsage } = {};
     let config: EffectiveAiConfig;
     try {
-      config = await resolveEffectiveAiConfig({
-        env,
-        settings: {
-          ...settings,
-          ai_mode: input.mode ?? settings.ai_mode,
-        },
-        decryptOpenAiKey,
-      });
+      config = credit
+        ? {
+            ...buildEnvAiConfig(env, "openai_only"),
+            openai: { apiKey: credit.apiKey },
+            onCreditUsage: (usage) => {
+              measured.usage = usage;
+            },
+          }
+        : await resolveEffectiveAiConfig({
+            env,
+            settings: {
+              ...settings,
+              ai_mode: input.mode ?? settings.ai_mode,
+            },
+            decryptOpenAiKey,
+          });
     } catch (error) {
       if (isProviderConfigError(error)) {
         logEvent("warn", "auth.context.error", {
@@ -4195,7 +4334,11 @@ export const createApiApp = ({
           payload: {
             requestId,
             errors: [
-              { stage: "input", message: error.message, code: getOpenAiAccessIssue(error) },
+              {
+                stage: "input",
+                message: error.message,
+                code: getOpenAiAccessIssue(error),
+              },
             ],
           },
         };
@@ -4555,40 +4698,53 @@ export const createApiApp = ({
           }
         }
 
-        const shouldPersistScoring = Boolean(scoringResult);
+        const finishedEvaluation = scoringResult;
         let completedNow = false;
-        if (shouldPersistScoring) {
-          const completionUpdate = await db
-            .update(attempts)
-            .set({
-              completed_at: Date.now(),
-              audio_ref: null,
-              transcript: transcriptText,
-              evaluation: scoringResult,
-              overall_pass: overallPass,
-              overall_score: overallScore,
-              model_info: modelInfo,
-              score_trust: scoreTrust,
-            })
-            .where(
-              and(
-                eq(attempts.id, attemptId),
-                eq(attempts.user_id, user.id),
-                isNull(attempts.completed_at),
-              ),
+        if (finishedEvaluation) {
+          const completeAttempt = (executor: ApiDatabase) =>
+            executor
+              .update(attempts)
+              .set({
+                completed_at: Date.now(),
+                audio_ref: null,
+                transcript: transcriptText,
+                evaluation: finishedEvaluation,
+                overall_pass: overallPass,
+                overall_score: overallScore,
+                model_info: modelInfo,
+                score_trust: scoreTrust,
+              })
+              .where(
+                and(
+                  eq(attempts.id, attemptId),
+                  eq(attempts.user_id, user.id),
+                  isNull(attempts.completed_at),
+                ),
+              );
+          if (credit) {
+            if (!measured.usage)
+              throw new Error(
+                "The chargeable provider usage was not verified.",
+              );
+            const compute = practiceComputeNanos(
+              measured.usage,
+              credit.audioSamples,
             );
-          const completionChanges =
-            completionUpdate && typeof completionUpdate === "object"
-              ? typeof (completionUpdate as { changes?: number }).changes ===
-                "number"
-                ? (completionUpdate as unknown as { changes: number }).changes
-                : typeof (completionUpdate as { meta?: { changes?: number } })
-                      .meta?.changes === "number"
-                  ? (completionUpdate as { meta: { changes: number } }).meta
-                      .changes
-                  : 0
-              : 0;
-          completedNow = completionChanges > 0;
+            await runAtomicMutation(db, (executor) => [
+              stageCreditCost(executor, credit.reservation, compute),
+              completeAttempt(executor),
+            ]);
+            completedNow = Boolean(
+              creditReceipt(await getCreditAttempt(db, credit.reservation.id)),
+            );
+          } else {
+            const completionUpdate = await completeAttempt(db);
+            const result = completionUpdate as {
+              changes?: number;
+              meta?: { changes?: number };
+            };
+            completedNow = (result.changes ?? result.meta?.changes ?? 0) > 0;
+          }
           if (!completedNow) {
             const [committedAttempt] = await db
               .select()
@@ -6860,6 +7016,60 @@ export const createApiApp = ({
     });
   });
 
+  app.post("/api/v1/practice/credits/:id/check", async (c) => {
+    const user = c.get("user");
+    if (
+      !studioCredits ||
+      !studioProvidersReady ||
+      (await getUserSettingsRow(user.id))?.ai_mode !== STUDIO_CREDITS_MODE
+    )
+      return c.notFound();
+    const id = z.uuid().safeParse(c.req.param("id"));
+    const input = z
+      .object({ sessionItemId: z.string().min(1).max(128) })
+      .strict()
+      .safeParse(await readBoundedJson(c, 2048).catch(() => null));
+    if (!id.success || !input.success)
+      return c.json({ code: "CREDIT_PRACTICE_INVALID" }, 400);
+    let held = await getCreditAttempt(db, id.data);
+    if (!held) {
+      if (!checkRateLimit("credit-recovery:" + user.id))
+        return c.json({ code: "CREDIT_PRACTICE_BUSY" }, 429);
+      await closeUnreceivedCreditAttempt(
+        db,
+        id.data,
+        user.id,
+        studioCredits.mode,
+        input.data.sessionItemId,
+      );
+      held = await getCreditAttempt(db, id.data);
+    }
+    if (
+      !held ||
+      held.user_id !== user.id ||
+      held.ledger_mode !== studioCredits.mode ||
+      held.session_item_id !== input.data.sessionItemId
+    )
+      return c.notFound();
+    const receipt = creditReceipt(held);
+    if (!receipt) {
+      const pending = held.state === "held" && held.expires_at > Date.now();
+      return c.json({ status: pending ? "pending" : "retry" });
+    }
+    const [stored] = await db
+      .select()
+      .from(attempts)
+      .where(and(eq(attempts.id, id.data), eq(attempts.user_id, user.id)))
+      .limit(1);
+    const payload = stored?.completed_at
+      ? buildStoredAttemptPayload(stored, c.get("requestId"))
+      : null;
+    return c.json({
+      status: "saved",
+      response: payload ? { ...payload, credit_receipt: receipt } : null,
+    });
+  });
+
   app.post("/api/v1/practice/run", async (c) => {
     const requestId = c.get("requestId");
     const user = c.get("user");
@@ -6892,6 +7102,129 @@ export const createApiApp = ({
         },
         400,
       );
+    }
+
+    const candidate =
+      body && typeof body === "object" && "credit_consent" in body
+        ? practiceRunInputSchema.safeParse(body)
+        : null;
+    const input = candidate?.success ? candidate.data : null;
+    if (input?.credit_consent) {
+      const fail = (code: string, status: number) =>
+        c.json({ code, requestId }, toContentfulStatus(status));
+      if (!studioCredits || !studioProvidersReady)
+        return fail("STUDIO_CREDITS_UNAVAILABLE", 503);
+      if ((await getUserSettingsRow(user.id))?.ai_mode !== STUDIO_CREDITS_MODE)
+        return fail("CREDIT_MODE_CHANGED", 409);
+      const sessionItem = input.session_item_id;
+      const attemptId = z.uuid().safeParse(input.attempt_id);
+      const inputMode = input.input_mode;
+      if (
+        !attemptId.success ||
+        !sessionItem ||
+        !inputMode ||
+        input.skip_scoring ||
+        (inputMode === "audio" && (!input.audio || input.transcript_text))
+      )
+        return fail("CREDIT_PRACTICE_INVALID", 400);
+      const creditInput =
+        inputMode === "typed" ? input.transcript_text : input.audio;
+      if (!creditInput) return fail("CREDIT_PRACTICE_INVALID", 400);
+      const audioSamples =
+        inputMode === "audio"
+          ? countCreditAudioSamples(creditInput, input.audio_mime)
+          : 0;
+      if (audioSamples === null) return fail("CREDIT_AUDIO_INVALID", 400);
+      const [ownedItem] = await db
+        .select({ id: practiceSessionItems.id })
+        .from(practiceSessionItems)
+        .innerJoin(
+          practiceSessions,
+          eq(practiceSessionItems.session_id, practiceSessions.id),
+        )
+        .where(
+          and(
+            eq(practiceSessionItems.id, sessionItem),
+            eq(practiceSessions.user_id, user.id),
+          ),
+        )
+        .limit(1);
+      if (!ownedItem) return fail("CREDIT_PRACTICE_INVALID", 404);
+      const consent = input.credit_consent;
+      const reservation = await reserveCreditAttempt(db, {
+        id: attemptId.data,
+        userId: user.id,
+        mode: studioCredits.mode,
+        sessionItemId: sessionItem,
+        inputMode,
+        digest: await digestCreditResponse(creditInput),
+        rateVersion: consent.rateVersion,
+        maximumMicros: consent.maxMicros,
+      });
+      const savedResponse = async () => {
+        const [stored] = await db
+          .select()
+          .from(attempts)
+          .where(
+            and(eq(attempts.id, attemptId.data), eq(attempts.user_id, user.id)),
+          )
+          .limit(1);
+        return stored?.completed_at
+          ? buildStoredAttemptPayload(stored, requestId)
+          : null;
+      };
+      if (reservation.kind === "replay") {
+        const payload = await savedResponse();
+        return payload
+          ? c.json({
+              ...payload,
+              credit_receipt: creditReceipt(reservation.row),
+            })
+          : fail("CREDIT_FEEDBACK_SAVED", 409);
+      }
+      if (reservation.kind !== "reserved") {
+        const rules = {
+          insufficient: ["CREDIT_BALANCE_INSUFFICIENT", 402],
+          blocked: ["CREDIT_ACCOUNT_BLOCKED", 409],
+          conflict: ["CREDIT_PRACTICE_CONFLICT", 409],
+          pending: ["CREDIT_PRACTICE_PENDING", 409],
+          retry: ["CREDIT_PRACTICE_RETRY", 409],
+          stale: ["CREDIT_QUOTE_CHANGED", 409],
+          busy: ["CREDIT_PRACTICE_BUSY", 429],
+        } as const;
+        const [code, status] = rules[reservation.kind];
+        return fail(code, status);
+      }
+      try {
+        const result = await runPracticeAttempt({
+          body,
+          debugEnabled: false,
+          logEvent,
+          requestId,
+          user,
+          credit: {
+            reservation: reservation.row,
+            audioSamples,
+            // Only explicitly supplied synthetic adapters can receive the test marker.
+            apiKey:
+              studioCredits.mode === "live"
+                ? studioCredits.openAiKey
+                : "stripe-test-synthetic-only",
+          },
+        });
+        const receipt = creditReceipt(
+          await getCreditAttempt(db, reservation.row.id),
+        );
+        if (!receipt) return fail("CREDIT_FEEDBACK_FAILED", 422);
+        if (!result.payload.scoring || result.payload.errors) {
+          const stored = await savedResponse();
+          if (!stored) return fail("CREDIT_FEEDBACK_SAVED", 409);
+          return c.json({ ...stored, credit_receipt: receipt });
+        }
+        return c.json({ ...result.payload, credit_receipt: receipt });
+      } finally {
+        await releaseCreditAttempt(db, reservation.row);
+      }
     }
 
     const result = await runPracticeAttempt({

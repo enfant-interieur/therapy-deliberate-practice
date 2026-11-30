@@ -1,3 +1,4 @@
+import { STUDIO_CREDITS_MODE } from "@deliberate/shared";
 import {
   loadLocalRuntimePairingKey,
   resolveLocalRuntimeGatewayOrigin,
@@ -14,6 +15,8 @@ export const resolveSetupGateway = (settings: UserSettings) =>
   });
 
 export const hasInferenceSetup = (settings: UserSettings) => {
+  if (settings.aiMode === STUDIO_CREDITS_MODE)
+    return Boolean(settings.studioCreditsAvailable);
   if (settings.aiMode === "openai_only") return settings.hasOpenAiKey;
   if (settings.aiMode === "local_prefer" && settings.hasPersonalOpenAiKey) {
     return true;

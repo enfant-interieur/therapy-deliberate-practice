@@ -272,6 +272,13 @@ export const practiceRunInputSchema = z
     audio_mime: z.string().optional(),
     transcript_text: z.string().trim().min(1).max(20_000).optional(),
     skip_scoring: z.boolean().optional(),
+    credit_consent: z
+      .object({
+        rateVersion: z.string().min(1).max(64),
+        maxMicros: z.number().int().positive(),
+      })
+      .strict()
+      .optional(),
     mode: z.enum(["local_prefer", "openai_only", "local_only"]).optional(),
     practice_mode: z.enum(["standard", "real_time"]).optional(),
     turn_context: z

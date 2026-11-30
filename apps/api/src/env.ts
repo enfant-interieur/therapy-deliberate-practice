@@ -1,8 +1,17 @@
+import {
+  resolveCreditConfig,
+  type StudioCreditConfig,
+} from "./billing/creditConfig";
+
 export type ProviderMode = "local_prefer" | "openai_only" | "local_only";
 
 export type EnvBindings = {
   AI_MODE?: string;
   OPENAI_API_KEY?: string;
+  STUDIO_CREDITS_MODE?: string;
+  STUDIO_CREDITS_OPENAI_API_KEY?: string;
+  STRIPE_CREDITS_SECRET_KEY?: string;
+  STRIPE_CREDITS_WEBHOOK_SECRET?: string;
   OPENAI_KEY_ENCRYPTION_SECRET?: string;
   ADMIN_EMAILS?: string;
   ADMIN_GROUPS?: string;
@@ -42,6 +51,7 @@ export type EnvBindings = {
 export type RuntimeEnv = {
   aiMode: ProviderMode;
   openaiApiKey: string;
+  studioCredits?: StudioCreditConfig;
   openaiKeyEncryptionSecret: string;
   adminEmails: string[];
   adminGroups: string[];
@@ -103,6 +113,21 @@ const parseCsv = (value?: string) =>
 export const resolveEnv = (bindings: EnvBindings): RuntimeEnv => ({
   aiMode: normalizeMode(bindings.AI_MODE),
   openaiApiKey: bindings.OPENAI_API_KEY ?? "",
+  studioCredits: resolveCreditConfig({
+    mode: bindings.STUDIO_CREDITS_MODE,
+    openAiKey:
+      bindings.STUDIO_CREDITS_OPENAI_API_KEY === bindings.OPENAI_API_KEY
+        ? undefined
+        : bindings.STUDIO_CREDITS_OPENAI_API_KEY,
+    stripeKey: bindings.STRIPE_CREDITS_SECRET_KEY,
+    stripeWebhookSecret: bindings.STRIPE_CREDITS_WEBHOOK_SECRET,
+    authBaseUrl:
+      bindings.AUTH_BASE_URL ??
+      (bindings.ENV === "test"
+        ? "http://localhost"
+        : "https://therapy-deliberate-practice.com"),
+    environment: bindings.ENV ?? "production",
+  }),
   openaiKeyEncryptionSecret: bindings.OPENAI_KEY_ENCRYPTION_SECRET ?? "",
   adminEmails: parseCsv(bindings.ADMIN_EMAILS),
   adminGroups: parseCsv(bindings.ADMIN_GROUPS),

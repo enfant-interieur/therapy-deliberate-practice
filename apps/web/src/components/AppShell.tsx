@@ -14,6 +14,8 @@ import { signOut } from "../auth/client";
 import { useAuthSync } from "../auth/useAuthSync";
 import { hydrateSettings } from "../store/settingsSlice";
 import { AiSetupModal } from "./AiSetupModal";
+import { CreditBalanceLink } from "../credits/CreditBalanceLink";
+import { STUDIO_CREDITS_MODE } from "@deliberate/shared";
 import {
   hasInferenceSetup,
   rememberSetupDismissal,
@@ -196,6 +198,7 @@ export const AppShell = () => {
     );
     dispatch(hydrateSettings(settings));
     closeAiSetup();
+    if (settings.aiMode === STUDIO_CREDITS_MODE) navigate("/credits");
   };
 
   const handleDrawerMinigames = () => {
@@ -254,6 +257,11 @@ export const AppShell = () => {
               className="flex items-center gap-1"
               aria-label={t("studio.navigation")}
             >
+              {isAuthenticated &&
+                settingsData?.studioCreditsAvailable &&
+                settingsData.aiMode === STUDIO_CREDITS_MODE && (
+                  <CreditBalanceLink />
+                )}
               {isMobile ? (
                 <button
                   type="button"

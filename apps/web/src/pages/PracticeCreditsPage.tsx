@@ -1,0 +1,299 @@
+import { useEffect, useId, useRef, useState } from "react";
+import { Link, Navigate, useSearchParams } from "react-router-dom";
+import { useTranslation } from "react-i18next";
+import {
+  STUDIO_CREDITS_MODE,
+  MICROS_PER_CREDIT,
+  type CreditPackId,
+} from "@deliberate/shared";
+import {
+  api,
+  useCreateStudioCreditCheckoutMutation,
+  useGetMeSettingsQuery,
+  useGetStudioCreditsQuery,
+} from "../store/api";
+import { useAppDispatch } from "../store/hooks";
+import { CreditTokenStack } from "../credits/CreditTokenStack";
+import {
+  formatCreditDollars,
+  formatCredits,
+  readCreditError,
+} from "../credits/creditPresentation";
+import "../credits/PracticeCredits.css";
+
+export const PracticeCreditsPage = () => {
+  const { t, i18n } = useTranslation();
+  const language = i18n.language;
+  const dispatch = useAppDispatch();
+  const [params] = useSearchParams();
+  const checkout = params.get("checkout");
+  const order = params.get("order") ?? undefined;
+  const { currentData: settings, isLoading: loadingSettings } =
+    useGetMeSettingsQuery();
+  const selectedMode =
+    settings?.aiMode === STUDIO_CREDITS_MODE &&
+    Boolean(settings.studioCreditsAvailable);
+  const {
+    currentData: wallet,
+    isError,
+    refetch,
+  } = useGetStudioCreditsQuery(order ? { order } : undefined, {
+    skip: !selectedMode,
+  });
+  const [checkoutMutation, { isLoading: checkoutLoading }] =
+    useCreateStudioCreditCheckoutMutation();
+  const [selectedId, setSelectedId] = useState<CreditPackId>("essential");
+  const [checkoutIssue, setCheckoutIssue] = useState<string | null>(null);
+  const pending = useRef<{ pack: CreditPackId; id: string } | null>(null);
+  const busy = useRef(false);
+  const radioName = useId();
+  const currentOrder = wallet?.order;
+  const waiting = checkout === "returned" && currentOrder?.status === "pending";
+  const confirmed = checkout === "returned" && currentOrder?.status === "paid";
+  useEffect(() => {
+    if (confirmed) dispatch(api.util.invalidateTags(["StudioCredits"]));
+  }, [confirmed, dispatch]);
+  useEffect(() => {
+    if (!waiting) return;
+    const polling = window.setInterval(() => void refetch(), 2000);
+    const stop = window.setTimeout(() => window.clearInterval(polling), 30_000);
+    return () => {
+      window.clearInterval(polling);
+      window.clearTimeout(stop);
+    };
+  }, [waiting, refetch]);
+
+  if (!settings && loadingSettings)
+    return <p role="status">{t("credits.loading")}</p>;
+  if (!selectedMode) return <Navigate replace to="/settings" />;
+  if (!wallet) {
+    return (
+      <main className="credit-page">
+        <h1>{t("credits.title")}</h1>
+        <p role="status">
+          {t(isError ? "credits.loadError" : "credits.loading")}
+        </p>
+        {isError && (
+          <button type="button" onClick={() => void refetch()}>
+            {t("credits.refresh")}
+          </button>
+        )}
+      </main>
+    );
+  }
+  const selectedPack = wallet.packs.find((pack) => pack.id === selectedId);
+
+  const beginCheckout = async () => {
+    if (!selectedPack || busy.current) return;
+    setCheckoutIssue(null);
+    busy.current = true;
+    const request =
+      pending.current?.pack === selectedPack.id
+        ? pending.current
+        : { pack: selectedPack.id, id: crypto.randomUUID() };
+    pending.current = request;
+    try {
+      const result = await checkoutMutation({
+        packId: request.pack,
+        orderId: request.id,
+      }).unwrap();
+      const url = new URL(result.checkoutUrl);
+      if (url.origin !== "https://checkout.stripe.com")
+        throw new Error(t("credits.checkoutError"));
+      window.location.assign(url.href);
+    } catch (error) {
+      const code = readCreditError(error);
+      if (code === "CREDIT_CHECKOUT_CONFLICT") pending.current = null;
+      setCheckoutIssue(
+        code === "CREDIT_ACCOUNT_BLOCKED"
+          ? "credits.blocked"
+          : "credits.checkoutError",
+      );
+    } finally {
+      busy.current = false;
+    }
+  };
+
+  return (
+    <div className="credit-page">
+      <Link className="credit-return" to="/">
+        {t("credits.back")}
+      </Link>
+      <header className="credit-hero">
+        <div className="credit-hero-copy">
+          <h1>{t("credits.title")}</h1>
+          <p>{t("credits.description")}</p>
+          <p className="credit-balance" aria-live="polite">
+            <strong>{formatCredits(wallet.balanceMicros, language)}</strong>
+            <span>{t("credits.balanceLabel")}</span>
+          </p>
+        </div>
+        <div className="credit-hero-art">
+          <CreditTokenStack
+            count={4}
+            className={confirmed ? "credit-counter-arrival" : ""}
+          />
+        </div>
+      </header>
+
+      {wallet.testMode && (
+        <p className="credit-test" role="status">
+          {t("credits.testMode")}
+        </p>
+      )}
+      {checkout === "cancelled" && currentOrder?.status !== "paid" && (
+        <p className="credit-note" role="status">
+          {t("credits.cancelled")}
+        </p>
+      )}
+      {waiting && (
+        <p className="credit-note" role="status">
+          {t("credits.pending")}{" "}
+          <button type="button" onClick={() => void refetch()}>
+            {t("credits.refresh")}
+          </button>
+        </p>
+      )}
+      {confirmed && (
+        <p className="credit-note credit-note-success" role="status">
+          {t("credits.confirmed")}
+        </p>
+      )}
+      {checkout === "returned" && !currentOrder && (
+        <p className="credit-note" role="status">
+          {t("credits.orderUnavailable")}
+        </p>
+      )}
+      {wallet.blocked && (
+        <p className="credit-note" role="alert">
+          {t("credits.blocked")}
+        </p>
+      )}
+
+      <section
+        className="credit-purchase"
+        aria-labelledby="credit-purchase-title"
+      >
+        <h2 id="credit-purchase-title">{t("credits.choosePack")}</h2>
+        <fieldset
+          disabled={checkoutLoading || wallet.blocked || waiting}
+          className="credit-pack-grid"
+        >
+          <legend className="sr-only">{t("credits.choosePack")}</legend>
+          {wallet.packs.map((pack, index) => {
+            const rounds = Math.floor(
+              (pack.cents * MICROS_PER_CREDIT) / wallet.ceilingMicros.audio,
+            );
+            return (
+              <label className="credit-pack" key={pack.id}>
+                <input
+                  type="radio"
+                  name={radioName}
+                  value={pack.id}
+                  checked={selectedId === pack.id}
+                  onChange={() => setSelectedId(pack.id)}
+                />
+                <span className="credit-pack-visual">
+                  <CreditTokenStack count={index + 1} />
+                </span>
+                <span className="credit-pack-name">
+                  {t(`credits.packs.${pack.id}`)}
+                </span>
+                <strong>
+                  {t("credits.count", {
+                    amount: formatCredits(
+                      pack.cents * MICROS_PER_CREDIT,
+                      language,
+                    ),
+                  })}
+                </strong>
+                <span className="credit-pack-price">
+                  {formatCreditDollars(pack.cents, language)}
+                </span>
+                <span className="credit-pack-rounds">
+                  {t("credits.rounds", { count: rounds })}
+                </span>
+              </label>
+            );
+          })}
+        </fieldset>
+        {checkoutIssue && (
+          <p className="credit-note" role="alert">
+            {t(checkoutIssue)}
+          </p>
+        )}
+        {selectedPack && (
+          <div className="credit-checkout">
+            <button
+              className="credit-pay"
+              type="button"
+              disabled={checkoutLoading || wallet.blocked || waiting}
+              onClick={() => void beginCheckout()}
+            >
+              {t(
+                checkoutLoading
+                  ? "credits.openingCheckout"
+                  : "credits.checkout",
+                {
+                  price: formatCreditDollars(selectedPack.cents, language),
+                },
+              )}
+            </button>
+            <p>{t("credits.checkoutDetail")}</p>
+          </div>
+        )}
+        <details className="credit-pricing">
+          <summary>{t("credits.pricingTitle")}</summary>
+          <p>
+            {t("credits.pricingDetail", {
+              audio: formatCredits(wallet.ceilingMicros.audio, language, true),
+              typed: formatCredits(wallet.ceilingMicros.typed, language, true),
+              minutes: wallet.maxAudioSeconds / 60,
+            })}
+          </p>
+          <p>{t("credits.scope")}</p>
+        </details>
+      </section>
+
+      {wallet.activity.length > 0 && (
+        <section
+          className="credit-activity"
+          aria-labelledby="credit-activity-title"
+        >
+          <h2 id="credit-activity-title">{t("credits.activity")}</h2>
+          <ul>
+            {wallet.activity.map((item) => (
+              <li key={item.id}>
+                <span>
+                  <strong>
+                    {t(
+                      item.kind === "purchase"
+                        ? "credits.purchase"
+                        : "credits.assessment",
+                    )}
+                  </strong>
+                  <time dateTime={new Date(item.at).toISOString()}>
+                    {new Intl.DateTimeFormat(language, {
+                      dateStyle: "medium",
+                    }).format(item.at)}
+                  </time>
+                  {item.reversalMicros > 0 && (
+                    <small>
+                      {t("credits.reversal", {
+                        amount: formatCredits(item.reversalMicros, language),
+                      })}
+                    </small>
+                  )}
+                </span>
+                <strong>
+                  {item.kind === "purchase" ? "+" : "−"}
+                  {formatCredits(item.amountMicros, language)}
+                </strong>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
+};

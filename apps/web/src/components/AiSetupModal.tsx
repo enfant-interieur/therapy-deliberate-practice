@@ -6,6 +6,7 @@ import {
   type FormEvent,
 } from "react";
 import { useTranslation } from "react-i18next";
+import { STUDIO_CREDITS_MODE } from "@deliberate/shared";
 import { useAccessibleDialog } from "../hooks/useAccessibleDialog";
 import { resolveSetupGateway } from "../inference/setup";
 import {
@@ -132,6 +133,11 @@ export const AiSetupModal = ({ settings, onClose, onComplete }: Props) => {
   const useCloud = () =>
     void connect(() => updateSettings({ aiMode: "openai_only" }).unwrap());
 
+  const useCredits = () =>
+    void connect(() =>
+      updateSettings({ aiMode: STUDIO_CREDITS_MODE }).unwrap(),
+    );
+
   const connectKey = (event: FormEvent) => {
     event.preventDefault();
     void connect(async (signal) => {
@@ -154,7 +160,8 @@ export const AiSetupModal = ({ settings, onClose, onComplete }: Props) => {
         return getKeyIssue(body.code);
       }
       const connected = (await response.json()) as UserSettings;
-      return connected.aiMode === "openai_only" && connected.hasPersonalOpenAiKey
+      return connected.aiMode === "openai_only" &&
+        connected.hasPersonalOpenAiKey
         ? connected
         : "save";
     });
@@ -200,7 +207,13 @@ export const AiSetupModal = ({ settings, onClose, onComplete }: Props) => {
 
   const prefersLocal = settings.aiMode === "local_only";
   const hasCloud = settings.hasOpenAiKey;
-  const mainMode = prefersLocal ? "local" : hasCloud ? "cloud" : "key";
+  const mainMode = prefersLocal
+    ? "local"
+    : settings.studioCreditsAvailable && !settings.hasPersonalOpenAiKey
+      ? "credits"
+      : hasCloud
+        ? "cloud"
+        : "key";
   const cloudAction = settings.hasPersonalOpenAiKey
     ? t("aiSetup.choose.savedKey")
     : t("aiSetup.choose.studio");
@@ -260,14 +273,18 @@ export const AiSetupModal = ({ settings, onClose, onComplete }: Props) => {
 
         {screen === "choose" && (
           <div className="ai-setup-actions">
-            {mainMode === "cloud" ? (
+            {mainMode === "credits" || mainMode === "cloud" ? (
               <button
                 type="button"
                 className="ai-setup-primary"
-                onClick={useCloud}
+                onClick={mainMode === "credits" ? useCredits : useCloud}
                 disabled={busy}
               >
-                {busy ? t("aiSetup.working") : cloudAction}
+                {busy
+                  ? t("aiSetup.working")
+                  : mainMode === "credits"
+                    ? t("credits.setupAction")
+                    : cloudAction}
               </button>
             ) : (
               <button
@@ -296,6 +313,12 @@ export const AiSetupModal = ({ settings, onClose, onComplete }: Props) => {
         {screen === "options" && (
           <>
             <div className="ai-setup-options">
+              {settings.studioCreditsAvailable && mainMode !== "credits" && (
+                <button type="button" onClick={useCredits} disabled={busy}>
+                  <strong>{t("credits.setupAction")}</strong>
+                  <small>{t("aiSetup.choose.creditsDescription")}</small>
+                </button>
+              )}
               {prefersLocal && hasCloud && (
                 <button type="button" onClick={useCloud} disabled={busy}>
                   <strong>{busy ? t("aiSetup.working") : cloudAction}</strong>

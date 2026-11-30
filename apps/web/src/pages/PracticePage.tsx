@@ -3,6 +3,8 @@ import { useParams, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
   OPENAI_ACCESS_ISSUES,
+  STUDIO_CREDITS_MODE,
+  type CreditInputMode,
   type OpenAiAccessIssue,
   type PracticeRunResponse,
 } from "@deliberate/shared";
@@ -11,15 +13,29 @@ import {
   type PracticeSessionItem,
   useCommitLocalPracticeMutation,
   useGetTaskQuery,
+  useGetStudioCreditsQuery,
   useGetPracticeSessionsQuery,
   useGetPracticeSessionAttemptsQuery,
   useDeletePracticeSessionMutation,
   useRunPracticeMutation,
+  useCheckStudioCreditFeedbackMutation,
   usePrepareLocalPracticeMutation,
   useStartSessionMutation,
 } from "../store/api";
 import { PatientAvatar } from "../components/patient-avatar/PatientAvatar";
 import { OpenAiAccessDialog } from "../components/OpenAiAccessDialog";
+import { PracticeCreditQuote } from "../credits/PracticeCreditQuote";
+import {
+  formatCredits,
+  readCreditError,
+  readCreditRequest,
+  storeCreditRequest,
+  type StudioCreditRequest,
+} from "../credits/creditPresentation";
+import {
+  creditRequestFingerprint,
+  prepareCreditRecording,
+} from "../credits/creditRecording";
 import { PracticeJourney } from "../components/PracticeJourney";
 import { StatusPill } from "../components/StatusPill";
 import { Spinner } from "../components/Spinner";
@@ -87,7 +103,7 @@ const blobToBase64 = (blob: Blob, errorMessage: string) =>
   });
 
 export const PracticePage = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { taskId } = useParams();
   const [searchParams] = useSearchParams();
   const requestedSessionId = searchParams.get("session");
@@ -111,6 +127,21 @@ export const PracticePage = () => {
   const practice = useAppSelector((state) => state.practice);
   const settings = useAppSelector((state) => state.settings);
   const userId = useAppSelector((state) => state.auth.userId);
+  const usingStudioCredits = settings.aiMode === STUDIO_CREDITS_MODE;
+  const { currentData: creditWallet, isError: creditWalletError } =
+    useGetStudioCreditsQuery(undefined, {
+      skip: !usingStudioCredits || !settings.studioCreditsAvailable,
+    });
+  const [creditCharge, setCreditCharge] = useState<{
+    sessionItemId: string;
+    micros: number;
+  } | null>(null);
+  const [creditRequests, setCreditRequests] = useState<
+    Record<string, StudioCreditRequest | null>
+  >({});
+  const [checkCreditFeedback, { isLoading: checkingCreditFeedback }] =
+    useCheckStudioCreditFeedbackMutation();
+  const creditSubmitInFlight = useRef(false);
   const {
     data: sessionHistory = [],
     isLoading: isLoadingSessions,
@@ -211,6 +242,29 @@ export const PracticePage = () => {
     (evaluationStatus === "error" && Boolean(practice.currentAttemptId));
   const currentItem = practice.sessionItems[practice.currentIndex];
   const currentExampleId = currentItem?.example_id;
+  const creditInputMode = responseInputMode === "spoken" ? "audio" : "typed";
+  const creditCeiling = creditWallet?.ceilingMicros[creditInputMode];
+  const creditStorageKey =
+    usingStudioCredits && currentItem && userId
+      ? "studio-credit-request:" + userId + ":" + currentItem.session_item_id
+      : null;
+  const storedCreditRequest = creditStorageKey
+    ? (creditRequests[creditStorageKey] ?? readCreditRequest(creditStorageKey))
+    : null;
+  const checkingPreviousCredit = Boolean(storedCreditRequest?.pending);
+  const canPayForFeedback =
+    !usingStudioCredits ||
+    Boolean(
+      !checkingPreviousCredit &&
+      creditWallet &&
+      !creditWallet.blocked &&
+      creditCeiling !== undefined &&
+      creditWallet.availableMicros >= creditCeiling,
+    );
+  const creditLabel =
+    creditCeiling !== undefined
+      ? formatCredits(creditCeiling, i18n.language, true)
+      : "…";
   const currentAudioEntry =
     currentExampleId && taskId
       ? getPatientAudioEntry(taskId, currentExampleId)
@@ -1219,6 +1273,10 @@ export const PracticePage = () => {
         URL.revokeObjectURL(practice.audioBlobRef);
       }
       dispatch(setAudioBlobRef({ url, mimeType: recorded.mimeType }));
+      if (usingStudioCredits) {
+        dispatch(setRecordingState("ready"));
+        return;
+      }
       void beginTranscription(recorded.blob, recorded.mimeType)
         .then((result) => {
           if (result) {
@@ -1229,9 +1287,195 @@ export const PracticePage = () => {
     });
   };
 
+  const rememberCreditRequest = (
+    key: string,
+    request: StudioCreditRequest | null,
+  ) => {
+    storeCreditRequest(key, request);
+    setCreditRequests((previous) => ({ ...previous, [key]: request }));
+  };
+
+  const showPaidFeedback = (result: PracticeRunResponse) => {
+    if (!currentItem || !userId || !result.credit_receipt || !result.scoring)
+      return false;
+    dispatch(
+      setAttemptForItem({
+        sessionItemId: currentItem.session_item_id,
+        transcript: result.transcript?.text ?? "",
+        evaluation: result.scoring.evaluation,
+        scoringProvider: result.scoring.provider,
+        attemptId: result.attemptId,
+        scoreTrust: result.score_trust ?? "cloud_trusted",
+      }),
+    );
+    setCreditCharge({
+      sessionItemId: currentItem.session_item_id,
+      micros: result.credit_receipt.chargedMicros,
+    });
+    setRequestId(result.requestId);
+    setNextDifficulty(result.next_recommended_difficulty ?? null);
+    setScoreTrust(result.score_trust ?? "cloud_trusted");
+    setError(null);
+    setTranscriptionStatus("ready");
+    setEvaluationStatus("ready");
+    if (practice.sessionId)
+      clearPracticeDraft(
+        window.localStorage,
+        userId,
+        practice.sessionId,
+        currentItem.session_item_id,
+      );
+    return true;
+  };
+
+  const recoverPaidFeedback = async () => {
+    if (
+      !currentItem ||
+      !creditStorageKey ||
+      !storedCreditRequest?.pending ||
+      creditSubmitInFlight.current
+    )
+      return;
+    const activeIndex = transitionGenerationRef.current;
+    creditSubmitInFlight.current = true;
+    try {
+      const recovery = await checkCreditFeedback({
+        id: storedCreditRequest.id,
+        sessionItemId: currentItem.session_item_id,
+      }).unwrap();
+      if (activeIndex !== transitionGenerationRef.current) return;
+      if (recovery.status === "pending") {
+        setError(t("credits.requestPending"));
+        return;
+      }
+      if (recovery.status === "saved") {
+        rememberCreditRequest(creditStorageKey, {
+          ...storedCreditRequest,
+          pending: false,
+        });
+        if (!recovery.response || !showPaidFeedback(recovery.response))
+          setError(t("credits.alreadySaved"));
+      } else {
+        rememberCreditRequest(creditStorageKey, null);
+        setError(t("credits.feedbackFailed"));
+      }
+    } catch {
+      if (activeIndex === transitionGenerationRef.current)
+        setError(t("credits.statusUnavailable"));
+    } finally {
+      creditSubmitInFlight.current = false;
+    }
+  };
+
+  const submitCreditFeedback = async (
+    mode: CreditInputMode,
+    response: string,
+  ) => {
+    if (
+      !currentItem ||
+      !userId ||
+      !creditStorageKey ||
+      !creditWallet ||
+      !canPayForFeedback ||
+      creditSubmitInFlight.current ||
+      !response
+    )
+      return;
+    const activeIndex = transitionGenerationRef.current;
+    creditSubmitInFlight.current = true;
+    setEvaluationStatus("evaluating");
+    setOpenAiAccessIssue(null);
+    setError(null);
+    setResponseErrors(null);
+    let request: StudioCreditRequest | null = null;
+    try {
+      let answer = response;
+      if (mode === "audio") {
+        try {
+          const blob = await fetch(response).then((result) => result.blob());
+          answer = await blobToBase64(
+            await prepareCreditRecording(blob),
+            t("credits.recordingInvalid"),
+          );
+        } catch {
+          if (activeIndex === transitionGenerationRef.current) {
+            setError(t("credits.recordingInvalid"));
+            setEvaluationStatus("error");
+          }
+          return;
+        }
+      }
+      if (activeIndex !== transitionGenerationRef.current) return;
+      const maximum = creditWallet.ceilingMicros[mode];
+      const fingerprint = await creditRequestFingerprint(
+        currentItem.session_item_id,
+        mode,
+        answer,
+        creditWallet.rateVersion,
+        maximum,
+      );
+      if (activeIndex !== transitionGenerationRef.current) return;
+      request = {
+        id:
+          storedCreditRequest?.fingerprint === fingerprint
+            ? storedCreditRequest.id
+            : crypto.randomUUID(),
+        fingerprint,
+        pending: true,
+      };
+      rememberCreditRequest(creditStorageKey, request);
+      const result = await runPractice({
+        session_item_id: currentItem.session_item_id,
+        attempt_id: request.id,
+        input_mode: mode,
+        ...(mode === "audio"
+          ? { audio: answer, audio_mime: "audio/wav" }
+          : { transcript_text: answer }),
+        practice_mode: practiceMode,
+        credit_consent: {
+          rateVersion: creditWallet.rateVersion,
+          maxMicros: maximum,
+        },
+      }).unwrap();
+      if (activeIndex !== transitionGenerationRef.current) return;
+      if (!showPaidFeedback(result)) throw new Error(t("credits.requestError"));
+      rememberCreditRequest(creditStorageKey, { ...request, pending: false });
+    } catch (caught) {
+      if (activeIndex !== transitionGenerationRef.current) return;
+      const code = readCreditError(caught);
+      if (request && code && code !== "CREDIT_PRACTICE_PENDING") {
+        rememberCreditRequest(
+          creditStorageKey,
+          code === "CREDIT_FEEDBACK_SAVED"
+            ? { ...request, pending: false }
+            : null,
+        );
+      }
+      const keys: Record<string, string> = {
+        CREDIT_BALANCE_INSUFFICIENT: "credits.insufficient",
+        CREDIT_ACCOUNT_BLOCKED: "credits.blocked",
+        CREDIT_PRACTICE_PENDING: "credits.requestPending",
+        CREDIT_PRACTICE_BUSY: "credits.requestPending",
+        CREDIT_QUOTE_CHANGED: "credits.quoteChanged",
+        CREDIT_FEEDBACK_SAVED: "credits.alreadySaved",
+        CREDIT_AUDIO_INVALID: "credits.recordingInvalid",
+        CREDIT_FEEDBACK_FAILED: "credits.feedbackFailed",
+        CREDIT_PRACTICE_RETRY: "credits.feedbackFailed",
+      };
+      setError(t((code && keys[code]) || "credits.requestError"));
+      setEvaluationStatus("error");
+    } finally {
+      creditSubmitInFlight.current = false;
+    }
+  };
+
   const runEvaluation = async () => {
     const audioUrl = practice.audioBlobRef;
     if (!currentItem || !audioUrl || isPracticeTransitionLocked) return;
+    if (usingStudioCredits) {
+      await submitCreditFeedback("audio", audioUrl);
+      return;
+    }
     const transitionGeneration = transitionGenerationRef.current;
     try {
       setError(null);
@@ -1298,6 +1542,10 @@ export const PracticePage = () => {
     if (!currentItem) return;
     const transitionGeneration = transitionGenerationRef.current;
     const transcriptText = typedResponse.trim();
+    if (usingStudioCredits) {
+      await submitCreditFeedback("typed", transcriptText);
+      return;
+    }
     if (!transcriptText) {
       setError(t("practice.typed.required"));
       return;
@@ -2200,6 +2448,39 @@ export const PracticePage = () => {
                   {t("practice.listenBeforeRecording")}
                 </p>
               )}
+            {usingStudioCredits &&
+              (checkingPreviousCredit && !isEvaluating ? (
+                <div className="credit-practice-note">
+                  <p>{t("credits.recoveryNote")}</p>
+                  <button
+                    type="button"
+                    className="min-h-11 underline underline-offset-4"
+                    disabled={
+                      checkingCreditFeedback || isPracticeTransitionLocked
+                    }
+                    onClick={() => void recoverPaidFeedback()}
+                  >
+                    {t(
+                      checkingCreditFeedback
+                        ? "credits.checkingStatus"
+                        : "credits.checkStatus",
+                    )}
+                  </button>
+                </div>
+              ) : (
+                <PracticeCreditQuote
+                  wallet={creditWallet}
+                  inputMode={creditInputMode}
+                  unavailable={
+                    creditWalletError || !settings.studioCreditsAvailable
+                  }
+                  receiptMicros={
+                    creditCharge?.sessionItemId === currentItem?.session_item_id
+                      ? creditCharge?.micros
+                      : undefined
+                  }
+                />
+              ))}
             {responseInputMode === "typed" ? (
               <div className="mt-4 space-y-3">
                 <label
@@ -2248,6 +2529,7 @@ export const PracticePage = () => {
                   onClick={() => void submitTypedResponse()}
                   disabled={
                     !typedResponse.trim() ||
+                    !canPayForFeedback ||
                     isEvaluating ||
                     isStartingSession ||
                     !currentItem
@@ -2257,7 +2539,9 @@ export const PracticePage = () => {
                     {isEvaluating && <Spinner size="sm" tone="slate" />}
                     {isEvaluating
                       ? t("practice.evaluating")
-                      : t("practice.typed.submit")}
+                      : usingStudioCredits
+                        ? t("credits.submitTyped", { amount: creditLabel })
+                        : t("practice.typed.submit")}
                   </span>
                 </button>
               </div>
@@ -2291,6 +2575,7 @@ export const PracticePage = () => {
                   onClick={runEvaluation}
                   disabled={
                     !practice.audioBlobRef ||
+                    !canPayForFeedback ||
                     !currentItem ||
                     isPracticeTransitionLocked
                   }
@@ -2299,9 +2584,11 @@ export const PracticePage = () => {
                     {isEvaluating && <Spinner size="sm" tone="slate" />}
                     {isEvaluating
                       ? t("practice.evaluating")
-                      : transcriptionStatus === "error"
-                        ? t("practice.retryTranscription")
-                        : t("practice.runEvaluation")}
+                      : usingStudioCredits
+                        ? t("credits.submitAudio", { amount: creditLabel })
+                        : transcriptionStatus === "error"
+                          ? t("practice.retryTranscription")
+                          : t("practice.runEvaluation")}
                   </span>
                 </button>
               </div>

@@ -1,4 +1,9 @@
 import OpenAI from "openai";
+import {
+  CREDIT_MAX_INPUT_TOKENS,
+  CREDIT_MAX_OUTPUT_TOKENS,
+  type CreditUsage,
+} from "@deliberate/shared";
 import { z } from "zod";
 import { attemptJsonRepair } from "../utils/jsonRepair";
 import { getOpenAIClient } from "./openaiClient";
@@ -24,6 +29,7 @@ type OpenAIResponseInput = {
 type StructuredResponseInput<T> = OpenAIResponseInput & {
   schemaName: string;
   schema: z.ZodSchema<T>;
+  onCreditUsage?: (usage: CreditUsage) => void;
 };
 
 type OpenAIResponseResult<T> = {
@@ -240,33 +246,83 @@ export const createStructuredResponse = async <T>({
   schemaName,
   schema,
   client,
+  onCreditUsage,
 }: StructuredResponseInput<T>): Promise<OpenAIResponseResult<T>> => {
   const jsonSchema = buildStrictJsonSchema(schema, schemaName);
   const openai = client ?? getOpenAIClient({ apiKey });
-  let response: unknown;
+  const request = {
+    model,
+    input,
+    instructions,
+    ...(reasoningEffort ? { reasoning: { effort: reasoningEffort } } : {}),
+    ...(!reasoningEffort || reasoningEffort === "none" ? { temperature } : {}),
+    text: {
+      format: {
+        type: "json_schema" as const,
+        name: schemaName,
+        schema: jsonSchema,
+        strict: true,
+      },
+    },
+  };
+  let response: OpenAI.Responses.Response;
   try {
+    if (onCreditUsage) {
+      const { input_tokens: count } = await openai.responses.inputTokens.count(
+        request,
+        { timeout: 20_000, maxRetries: 0, signal },
+      );
+      if (
+        !Number.isSafeInteger(count) ||
+        count <= 0 ||
+        count > CREDIT_MAX_INPUT_TOKENS
+      ) {
+        throw new Error(
+          "The feedback prompt is above the Studio Credits input limit.",
+        );
+      }
+    }
     response = await openai.responses.create(
       {
-        model,
-        input,
-        instructions,
-        ...(reasoningEffort ? { reasoning: { effort: reasoningEffort } } : {}),
-        ...(!reasoningEffort || reasoningEffort === "none"
-          ? { temperature }
-          : {}),
-        max_output_tokens: maxOutputTokens,
+        ...request,
+        max_output_tokens: onCreditUsage
+          ? CREDIT_MAX_OUTPUT_TOKENS
+          : maxOutputTokens,
         store: false,
-        text: {
-          format: {
-            type: "json_schema",
-            name: schemaName,
-            schema: jsonSchema,
-            strict: true,
-          },
-        },
+        ...(onCreditUsage ? { service_tier: "default" as const } : {}),
       },
       { timeout: timeoutMs, maxRetries: 0, signal },
     );
+    if (onCreditUsage) {
+      const usage = response.usage;
+      const inputTokens = usage?.input_tokens ?? -1;
+      const cachedInputTokens =
+        usage?.input_tokens_details?.cached_tokens ?? -1;
+      const outputTokens = usage?.output_tokens ?? -1;
+      const modelMatches =
+        response.model === model ||
+        (/^gpt-6\.2-sol-\d{4}-\d{2}-\d{2}$/.test(response.model) &&
+          model === "gpt-6.2-sol");
+      if (
+        response.status !== "completed" ||
+        response.service_tier !== "default" ||
+        !modelMatches ||
+        ![inputTokens, cachedInputTokens, outputTokens].every(
+          Number.isSafeInteger,
+        ) ||
+        inputTokens <= 0 ||
+        inputTokens > CREDIT_MAX_INPUT_TOKENS ||
+        cachedInputTokens < 0 ||
+        cachedInputTokens > inputTokens ||
+        outputTokens <= 0 ||
+        outputTokens > CREDIT_MAX_OUTPUT_TOKENS
+      ) {
+        throw new Error(
+          "The Studio could not verify the cost of this feedback.",
+        );
+      }
+      onCreditUsage({ inputTokens, cachedInputTokens, outputTokens });
+    }
   } catch (error) {
     throw toSdkError(error, "OpenAI Responses failed");
   }

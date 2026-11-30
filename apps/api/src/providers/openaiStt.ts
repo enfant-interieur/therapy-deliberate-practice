@@ -69,6 +69,7 @@ export const transcribeWithOpenAI = async (
     apiKey: string;
     audioBase64: string;
     opts?: SttTranscribeOptions;
+    singleRequest?: boolean;
   },
   client?: OpenAI,
 ): Promise<OpenAiSttResult> => {
@@ -86,36 +87,41 @@ export const transcribeWithOpenAI = async (
   );
 
   try {
-    const response = await openai.audio.transcriptions.create({
-      file,
-      model,
-      stream: false,
-      ...(input.opts?.prompt &&
-      (model === "gpt-transcribe" ||
-        model === "gpt-4o-mini-transcribe" ||
-        model === "gpt-4o-transcribe")
-        ? { prompt: input.opts.prompt }
-        : {}),
-      ...(model === "gpt-transcribe" && input.opts?.language
-        ? { languages: [input.opts.language] }
-        : {}),
-      ...(model !== "gpt-transcribe" &&
-      responseFormat &&
-      responseFormat !== "json"
-        ? { response_format: responseFormat }
-        : {}),
-      ...(isDiarize && responseFormat === "diarized_json"
-        ? {
-            chunking_strategy: input.opts?.chunkingStrategy ?? "auto",
-            ...(input.opts?.knownSpeakerNames
-              ? { known_speaker_names: input.opts.knownSpeakerNames }
-              : {}),
-            ...(input.opts?.knownSpeakerReferences
-              ? { known_speaker_references: input.opts.knownSpeakerReferences }
-              : {}),
-          }
-        : {}),
-    });
+    const response = await openai.audio.transcriptions.create(
+      {
+        file,
+        model,
+        stream: false,
+        ...(input.opts?.prompt &&
+        (model === "gpt-transcribe" ||
+          model === "gpt-4o-mini-transcribe" ||
+          model === "gpt-4o-transcribe")
+          ? { prompt: input.opts.prompt }
+          : {}),
+        ...(model === "gpt-transcribe" && input.opts?.language
+          ? { languages: [input.opts.language] }
+          : {}),
+        ...(model !== "gpt-transcribe" &&
+        responseFormat &&
+        responseFormat !== "json"
+          ? { response_format: responseFormat }
+          : {}),
+        ...(isDiarize && responseFormat === "diarized_json"
+          ? {
+              chunking_strategy: input.opts?.chunkingStrategy ?? "auto",
+              ...(input.opts?.knownSpeakerNames
+                ? { known_speaker_names: input.opts.knownSpeakerNames }
+                : {}),
+              ...(input.opts?.knownSpeakerReferences
+                ? {
+                    known_speaker_references: input.opts.knownSpeakerReferences,
+                  }
+                : {}),
+            }
+          : {}),
+      },
+      input.singleRequest ? { maxRetries: 0, timeout: 60_000 } : undefined,
+    );
 
     const requestId = (response as { _request_id?: string })._request_id;
     if (typeof response === "string") {

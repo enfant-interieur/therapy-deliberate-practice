@@ -20,7 +20,6 @@ Learner login is managed by Better Auth in the application backend with D1 in pr
 
 The clean-start release uses a fresh database, audio bucket and background queues. It copies only tasks, grading criteria, patient examples and interaction examples from the former application catalogue. It does not export or import Supabase accounts or copy previous users, credentials, sessions, settings, practice history or jobs. New users register through application-owned authentication. Former databases, buckets, queues and Worker versions remain separate rollback resources. Reverting after new registrations requires preserving and reconciling those new accounts and histories. Email registration and recovery require verified delivery; unavailable social providers are omitted from login and signup. Login, signup and password-recovery requests use separate routes with one primary submit action per form. Recovery and registration remain quiet text links, and verification resend is shown only after registration or an unverified-email error. A successful continuous-integration run must match the exact current main commit before automatic publication.
 
-
 ## Inference setup
 
 Signup explains how learners choose a service for transcription and feedback after sign-in. When the account still needs inference setup, the first dialog offers one primary action. Learners can activate the existing Studio OpenAI connection, verify and save a personal OpenAI key, or pair their local runtime. Local-only learners who still need to pair on this browser see the pairing path first. The dialog can be dismissed for the authenticated browser session and reopened from Settings or Help. A configured account continues directly to the requested page.
@@ -48,6 +47,10 @@ Every generated model-catalog entry must map to a real implementation with immut
 The application supports English and French. Audited user-facing strings must come from locale resources, preserve state across language changes, and remain readable with long translations. Normal, loading or slow, empty, failure, recovery, keyboard/focus, 360-pixel mobile, 768-pixel intermediate, and 1100-pixel desktop behavior must have proportionate evidence across major routed and native surfaces.
 
 Controls need accessible names, visible focus, touch-friendly targets, status that is not conveyed by colour alone, and reduced-motion behavior for animation-heavy states. Long operations require honest phase information and cancellation or safe retry only where the underlying operation supports it.
+
+## Practice Credits
+
+When enabled, Studio Credits are an account-owned hosted inference path. Verified learners can buy a USD pack through hosted Stripe Checkout and authorize a server-quoted maximum per individual response. The assessed response and measured Standard inference charge plus five percent commit together. Keep payment and usage metadata separate from practice content. Reversals and expiring holds must preserve account boundaries and prevent duplicate spend. The option stays disabled until the business payment and dedicated hosted provider configuration are verified.
 
 ## Packaging, deployment, and publication
 

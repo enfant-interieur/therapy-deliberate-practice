@@ -105,3 +105,80 @@ test("no direct OpenAI fetch usage outside providers (except key validation)", a
 
   assert.deepEqual(offenders, []);
 });
+
+test("metered feedback counts the full structured prompt and verifies Standard usage", async () => {
+  const calls: Array<{
+    kind: string;
+    body: Record<string, unknown>;
+    options: Record<string, unknown>;
+  }> = [];
+  const usage: unknown[] = [];
+  let count = 20_000;
+  let tier = "default";
+  const client = {
+    responses: {
+      inputTokens: {
+        count: async (
+          body: Record<string, unknown>,
+          options: Record<string, unknown>,
+        ) => {
+          calls.push({ kind: "count", body, options });
+          return { input_tokens: count };
+        },
+      },
+      create: async (
+        body: Record<string, unknown>,
+        options: Record<string, unknown>,
+      ) => {
+        calls.push({ kind: "create", body, options });
+        return {
+          output_text: '{"ok":true}',
+          status: "completed",
+          model: "gpt-6.2-sol",
+          service_tier: tier,
+          usage: {
+            input_tokens: 20_000,
+            input_tokens_details: { cached_tokens: 1200 },
+            output_tokens: 16_384,
+          },
+        };
+      },
+    },
+  };
+  const request = {
+    apiKey: "test-key",
+    model: "gpt-6.2-sol",
+    input: "response",
+    instructions: "Grade with the supplied rubric.",
+    schemaName: "TestSchema",
+    schema: z.object({ ok: z.boolean() }),
+    reasoningEffort: "xhigh" as const,
+    onCreditUsage: (measured: unknown) => usage.push(measured),
+    client,
+  };
+  await createStructuredResponse(request);
+  assert.deepEqual(usage, [
+    { inputTokens: 20_000, cachedInputTokens: 1200, outputTokens: 16_384 },
+  ]);
+  assert.deepEqual(
+    calls.map((call) => call.kind),
+    ["count", "create"],
+  );
+  assert.deepEqual(calls[0].body.text, calls[1].body.text);
+  assert.equal(calls[0].body.instructions, calls[1].body.instructions);
+  assert.equal(calls[1].body.max_output_tokens, 16_384);
+  assert.equal(calls[1].body.service_tier, "default");
+  assert.equal(calls[1].body.store, false);
+  assert.ok(calls.every((call) => call.options.maxRetries === 0));
+
+  count = 20_001;
+  await assert.rejects(createStructuredResponse(request));
+  assert.deepEqual(
+    calls.map((call) => call.kind),
+    ["count", "create", "count"],
+  );
+  count = 20_000;
+  tier = "priority";
+  await assert.rejects(createStructuredResponse(request));
+  assert.equal(usage.length, 1);
+});

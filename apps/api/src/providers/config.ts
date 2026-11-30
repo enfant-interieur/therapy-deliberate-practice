@@ -1,3 +1,4 @@
+import { STUDIO_CREDITS_MODE, type CreditUsage } from "@deliberate/shared";
 import type { RuntimeEnv, ProviderMode } from "../env";
 import { ProviderConfigError } from "./providerErrors";
 
@@ -5,6 +6,7 @@ export type AiMode = ProviderMode;
 
 export type EffectiveAiConfig = {
   mode: AiMode;
+  onCreditUsage?: (usage: CreditUsage) => void;
   openai: {
     apiKey: string | null;
   };
@@ -84,9 +86,14 @@ export const resolveEffectiveAiConfig = async ({
   const localBaseUrl =
     localBaseSetting ?? derivedBaseUrl ?? DEFAULT_LOCAL_BASE_URL;
 
+  const usePersonalKey = requestedMode !== STUDIO_CREDITS_MODE;
   let openaiKey: string | null = null;
   let openaiKeySource: EffectiveAiConfig["resolvedFrom"]["openaiKey"] = "none";
-  if (settings.openai_key_ciphertext && settings.openai_key_iv) {
+  if (
+    usePersonalKey &&
+    settings.openai_key_ciphertext &&
+    settings.openai_key_iv
+  ) {
     if (!env.openaiKeyEncryptionSecret) {
       throw new ProviderConfigError(
         "OPENAI_KEY_SECRET_MISSING",
@@ -106,7 +113,7 @@ export const resolveEffectiveAiConfig = async ({
       ivB64: settings.openai_key_iv,
     });
     openaiKeySource = "user";
-  } else if (env.openaiApiKey) {
+  } else if (usePersonalKey && env.openaiApiKey && !env.studioCredits) {
     openaiKey = env.openaiApiKey;
     openaiKeySource = "env";
   }

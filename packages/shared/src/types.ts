@@ -1,3 +1,4 @@
+import type { CreditConsent, CreditReceipt } from "./studioCredits";
 export type CriterionRubric = {
   score_min: 0;
   score_max: 4;
@@ -135,6 +136,7 @@ export type PracticeRunInput = {
   audio?: string;
   audio_mime?: string;
   transcript_text?: string;
+  credit_consent?: CreditConsent;
   skip_scoring?: boolean;
   mode?: "local_prefer" | "openai_only" | "local_only";
   practice_mode?: "standard" | "real_time";
@@ -179,6 +181,7 @@ export type PracticeRunScoring = {
 };
 
 export type PracticeRunResponse = {
+  credit_receipt?: CreditReceipt;
   requestId: string;
   attemptId?: string;
   score_trust?: "cloud_trusted" | "local_unverified";

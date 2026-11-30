@@ -1,0 +1,536 @@
+import path from "node:path";
+import { test, type Page } from "@playwright/test";
+import {
+  CREDIT_RATE_VERSION,
+  STUDIO_CREDIT_PACKS,
+  practiceCeilingMicros,
+} from "@deliberate/shared";
+import type { UserSettings } from "../src/store/api";
+import {
+  DEFAULT_GATEWAY_ORIGIN,
+  expect,
+  expectNoSeriousAccessibilityViolations,
+  fulfillJson,
+  installAuthenticatedBrowser,
+} from "./fixtures";
+
+const creditQuote = {
+  typed: practiceCeilingMicros("typed"),
+  audio: practiceCeilingMicros("audio"),
+};
+const syntheticTask = {
+  id: "credit-task",
+  slug: "credit-task",
+  title: "Reflect a concern",
+  description: "Reflect what the person is concerned about before moving on.",
+  skill_domain: "Schema therapy",
+  base_difficulty: 2,
+  general_objective: null,
+  tags: [],
+  authors: [],
+  language: "en",
+  is_published: true,
+  created_at: 1,
+  updated_at: 1,
+  criteria: [
+    {
+      id: "criterion-1",
+      label: "Reflection",
+      description: "Reflect the underlying concern.",
+      rubric: {
+        score_min: 0,
+        score_max: 4,
+        anchors: [
+          { score: 0, meaning: "No reflection" },
+          { score: 4, meaning: "Clear reflection" },
+        ],
+      },
+    },
+  ],
+  examples: [],
+  interaction_examples: [],
+};
+const item = {
+  session_item_id: "credit-item",
+  task_id: syntheticTask.id,
+  example_id: "credit-cue",
+  target_difficulty: 2,
+  patient_text: "I am concerned about taking this step.",
+};
+const exampleOrder = "f5710aa6-3c1d-49a4-9384-2dfc07b777af";
+const answer = "It is understandable to be concerned about taking this step.";
+const portraitRequests = /patientScene|\/avatars\/|\.glb(?:\?|$)/;
+
+const installCredits = async (
+  page: Page,
+  initial: UserSettings["aiMode"],
+  balance = 0,
+) => {
+  await installAuthenticatedBrowser(page, { dismissAiSetup: false });
+  let settings: UserSettings = {
+    aiMode: initial,
+    studioCreditsAvailable: true,
+    localAiBaseUrl: DEFAULT_GATEWAY_ORIGIN,
+    localSttUrl: null,
+    localLlmUrl: null,
+    storeAudio: false,
+    hasOpenAiKey: initial === "openai_only",
+    hasPersonalOpenAiKey: initial === "openai_only",
+  };
+  const calls = {
+    summary: 0,
+    checkout: [] as unknown[],
+    practice: [] as Record<string, unknown>[],
+    checks: [] as Array<{ url: string; body: unknown }>,
+  };
+  let orderPaid = false;
+  let loseNextReply = false;
+  let savedFeedback: unknown;
+
+  let currentBalance = balance;
+  await page.route("**/api/v1/me/settings", async (route) => {
+    if (route.request().method() === "PUT")
+      settings = { ...settings, ...route.request().postDataJSON() };
+    return fulfillJson(route, settings);
+  });
+  await page.route(/\/api\/v1\/me\/credits(?:\?|$)/, (route) => {
+    calls.summary += 1;
+    const order = new URL(route.request().url()).searchParams.get("order");
+    return fulfillJson(route, {
+      balanceMicros: currentBalance,
+      availableMicros: currentBalance,
+      blocked: false,
+      testMode: true,
+      rateVersion: CREDIT_RATE_VERSION,
+      maxAudioSeconds: 120,
+      ceilingMicros: creditQuote,
+      packs: STUDIO_CREDIT_PACKS,
+      activity: [],
+      order: order
+        ? { id: order, status: orderPaid ? "paid" : "pending" }
+        : null,
+    });
+  });
+  await page.route("**/api/v1/me/credits/checkout", (route) => {
+    const payload = route.request().postDataJSON();
+    calls.checkout.push(payload);
+    return fulfillJson(route, {
+      checkoutUrl: "https://checkout.stripe.com/c/pay/cs_test_fixture",
+      orderId: payload.orderId,
+    });
+  });
+  await page.route(
+    "https://checkout.stripe.com/c/pay/cs_test_fixture",
+    (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        body: "<html lang='en'><title>Test Checkout</title><h1>Synthetic secure checkout</h1></html>",
+      }),
+  );
+  await page.route("**/api/v1/tasks?*", (route) => fulfillJson(route, []));
+  await page.route("**/api/v1/tasks/languages", (route) =>
+    fulfillJson(route, { languages: [] }),
+  );
+  await page.route("**/api/v1/tasks/skill-domains", (route) =>
+    fulfillJson(route, { skill_domains: [] }),
+  );
+  await page.route("**/api/v1/tasks/tags", (route) =>
+    fulfillJson(route, { tags: [] }),
+  );
+  await page.route("**/api/v1/tasks/credit-task*", (route) =>
+    fulfillJson(route, syntheticTask),
+  );
+  await page.route("**/api/v1/sessions?*", (route) =>
+    fulfillJson(route, [
+      {
+        id: "credit-session",
+        source_task_id: syntheticTask.id,
+        mode: "single_task",
+        created_at: 1,
+        ended_at: null,
+        item_count: 1,
+        completed_count: 0,
+        items: [item],
+      },
+    ]),
+  );
+  await page.route("**/api/v1/sessions/credit-session/attempts", (route) =>
+    fulfillJson(route, []),
+  );
+  await page.route("**/api/v1/practice/patient-audio/**", (route) =>
+    fulfillJson(route, {
+      items: [],
+      status: "pending",
+    }),
+  );
+  await page.route("**/api/v1/practice/run", (route) => {
+    const payload = route.request().postDataJSON();
+    calls.practice.push(payload);
+    const charge = payload.input_mode === "audio" ? 13_624 : 13_545;
+    if (payload.credit_consent) currentBalance -= charge;
+    const response = {
+      requestId: "synthetic-practice",
+      attemptId: payload.attempt_id,
+      score_trust: "cloud_trusted",
+      transcript: {
+        text: answer,
+        input_mode: payload.input_mode,
+        provider: null,
+        duration_ms: null,
+      },
+      ...(payload.credit_consent
+        ? {
+            credit_receipt: {
+              chargedMicros: charge,
+              computeNanos: 12_900_000,
+              rateVersion: CREDIT_RATE_VERSION,
+            },
+          }
+        : {}),
+      scoring: {
+        provider: { kind: "openai", model: "gpt-6.2-sol" },
+        duration_ms: 1,
+        evaluation: {
+          version: "2.0",
+          task_id: syntheticTask.id,
+          example_id: item.example_id,
+          attempt_id: payload.attempt_id,
+          transcript: { text: answer },
+          criterion_scores: [
+            {
+              criterion_id: "criterion-1",
+              score: 4,
+              rationale_short: "Reflects the concern.",
+            },
+          ],
+          overall: {
+            score: 4,
+            pass: true,
+            summary_feedback: "You reflected the concern.",
+            what_to_improve_next: ["Pause after reflecting it."],
+          },
+          patient_reaction: { emotion: "warm", intensity: 1 },
+        },
+      },
+    };
+    savedFeedback = response;
+    if (loseNextReply) {
+      loseNextReply = false;
+      return route.abort();
+    }
+    return fulfillJson(route, response);
+  });
+  await page.route("**/api/v1/practice/credits/*/check", (route) => {
+    calls.checks.push({
+      url: route.request().url(),
+      body: route.request().postDataJSON(),
+    });
+    return fulfillJson(
+      route,
+      savedFeedback
+        ? { status: "saved", response: savedFeedback }
+        : { status: "retry" },
+    );
+  });
+  return {
+    calls,
+    interruptNextResponse: () => {
+      loseNextReply = true;
+    },
+    confirmOrder: () => {
+      orderPaid = true;
+      currentBalance = 5_000_000;
+    },
+  };
+};
+
+const takePreview = async (page: Page, name: string) => {
+  if (process.env.CREDIT_PREVIEW_DIR) {
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.screenshot({
+      fullPage: true,
+      path: path.join(process.env.CREDIT_PREVIEW_DIR, name),
+      animations: "disabled",
+    });
+  }
+};
+
+test("new learners can choose Studio, select a pack, and see completion only when the account is credited", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const fixture = await installCredits(page, "local_prefer");
+  await page.goto("/");
+  const setup = page.getByRole("dialog");
+  await expect(
+    setup.getByRole("button", { name: "Use Practice Credits" }),
+  ).toBeVisible();
+  await setup.getByRole("button", { name: "Use Practice Credits" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Practice Credits" }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("At least 22 spoken responses with feedback"),
+  ).toBeVisible();
+  await expect(page.getByText(/published rate plus 5%/)).toBeVisible();
+  await expectNoSeriousAccessibilityViolations(page);
+  await takePreview(page, "practice-credits-desktop.png");
+  await page.getByText("1,500 credits", { exact: true }).click();
+  await expect(
+    page.getByRole("radio", { name: /Practice.*1,500 credits/ }),
+  ).toBeChecked();
+  await page.getByRole("button", { name: /Continue to payment.*15/ }).click();
+  await expect(
+    page.getByRole("heading", { name: "Synthetic secure checkout" }),
+  ).toBeVisible();
+  expect(fixture.calls.checkout).toEqual([
+    { packId: "practice", orderId: expect.any(String) },
+  ]);
+
+  await page.goto("/credits?checkout=cancelled&order=" + exampleOrder);
+  await expect(page.getByText(/Checkout cancelled/)).toBeVisible();
+  await page.goto("/credits?checkout=returned&order=" + exampleOrder);
+  await expect(page.getByText("We’re confirming your payment.")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: /Continue to payment/ }),
+  ).toBeDisabled();
+  expect(await page.getByText(/Payment confirmed/).count()).toBe(0);
+  fixture.confirmOrder();
+  await page.getByRole("button", { name: "Check again" }).click();
+  await expect(page.getByText(/Payment confirmed/)).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Practice Credits. Balance 500" }),
+  ).toBeVisible();
+  await expect(page.locator(".credit-counter-arrival img")).toHaveCount(4);
+});
+
+test("the French mobile wallet fits at 360 px and has a reduced-motion state", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 820 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addInitScript(() => localStorage.setItem("i18nextLng", "fr"));
+  const fixture = await installCredits(page, "studio_credits");
+  fixture.confirmOrder();
+  await page.goto("/credits?checkout=returned&order=" + exampleOrder);
+  await expect(
+    page.getByRole("heading", { name: "Crédits de pratique" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: /Passer au paiement.*5/ }),
+  ).toBeVisible();
+  expect(
+    await page
+      .locator(".credit-counter-arrival img")
+      .first()
+      .evaluate((element) => getComputedStyle(element).animationName),
+  ).toBe("none");
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth + 1,
+    ),
+  ).toBe(true);
+  await expectNoSeriousAccessibilityViolations(page);
+  await takePreview(page, "practice-credits-mobile.png");
+});
+
+test("written feedback discloses the maximum, submits the exact quote and draws no avatar by default", async ({
+  page,
+}) => {
+  const fixture = await installCredits(page, "studio_credits", 700_000);
+  const assets: string[] = [];
+  page.on("request", (request) => {
+    if (portraitRequests.test(request.url())) assets.push(request.url());
+  });
+  await page.goto("/practice/credit-task?session=credit-session");
+  await page.getByRole("radio", { name: /^Type/ }).check();
+  await page.getByLabel("Written response", { exact: true }).fill(answer);
+  const action = page.getByRole("button", {
+    name: "Get feedback · up to 21.41 credits",
+  });
+  await expect(action).toBeEnabled();
+  expect(fixture.calls.practice).toHaveLength(0);
+  expect(assets).toHaveLength(0);
+  await action.click();
+  expect(fixture.calls.practice).toEqual([
+    expect.objectContaining({
+      attempt_id: expect.any(String),
+      input_mode: "typed",
+      transcript_text: answer,
+      credit_consent: { rateVersion: CREDIT_RATE_VERSION, maxMicros: 214_032 },
+    }),
+  ]);
+  await expect(
+    page.getByText("Feedback saved. 1.3545 credits used."),
+  ).toBeVisible();
+});
+
+const installSyntheticMicrophone = async (page: Page) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "mediaDevices", {
+      configurable: true,
+      value: {
+        getUserMedia: async () => ({
+          getTracks: () => [{ stop: () => undefined }],
+        }),
+      },
+    });
+    const wav = () => {
+      const bytes = new ArrayBuffer(16_044);
+      const view = new DataView(bytes);
+      const putText = (offset: number, text: string) => {
+        for (let index = 0; index < text.length; index += 1)
+          view.setUint8(offset + index, text.charCodeAt(index));
+      };
+      putText(0, "RIFF");
+      view.setUint32(4, bytes.byteLength - 8, true);
+      putText(8, "WAVEfmt ");
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, 1, true);
+      view.setUint32(24, 8_000, true);
+      view.setUint32(28, 16_000, true);
+      view.setUint16(32, 2, true);
+      view.setUint16(34, 16, true);
+      putText(36, "data");
+      view.setUint32(40, 16_000, true);
+      return new Blob([bytes], { type: "audio/wav" });
+    };
+    class Recorder {
+      static isTypeSupported() {
+        return true;
+      }
+      mimeType = "audio/wav";
+      state = "inactive";
+      ondataavailable: ((event: { data: Blob }) => void) | null = null;
+      onstop: (() => void) | null = null;
+      start() {
+        this.state = "recording";
+      }
+      stop() {
+        this.state = "inactive";
+        this.ondataavailable?.({ data: wav() });
+        queueMicrotask(() => this.onstop?.());
+      }
+    }
+    Object.defineProperty(window, "MediaRecorder", {
+      configurable: true,
+      value: Recorder,
+    });
+  });
+};
+
+test("spoken feedback sends no audio on stop and requires the displayed-price action", async ({
+  page,
+}) => {
+  const fixture = await installCredits(page, "studio_credits", 700_000);
+  await installSyntheticMicrophone(page);
+  await page.goto("/practice/credit-task?session=credit-session");
+  await expect(page.getByText(/Maximum 22.35 credits/)).toBeVisible();
+  await page
+    .getByRole("button", { name: "Start recording", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Stop recording", exact: true })
+    .click();
+  const action = page.getByRole("button", {
+    name: "Transcribe and assess · up to 22.35 credits",
+  });
+  await expect(action).toBeEnabled();
+  expect(fixture.calls.practice).toHaveLength(0);
+  await action.click();
+  await expect(
+    page.getByText("Feedback saved. 1.3624 credits used."),
+  ).toBeVisible();
+  expect(fixture.calls.practice).toEqual([
+    expect.objectContaining({
+      input_mode: "audio",
+      audio_mime: "audio/wav",
+      credit_consent: { rateVersion: CREDIT_RATE_VERSION, maxMicros: 223_482 },
+    }),
+  ]);
+  expect(
+    Buffer.from(String(fixture.calls.practice[0].audio), "base64").readUInt32LE(
+      24,
+    ),
+  ).toBe(16_000);
+});
+
+test("an interrupted spoken response can be recovered after reload and re-record without another charge", async ({
+  page,
+}) => {
+  const fixture = await installCredits(page, "studio_credits", 700_000);
+  fixture.interruptNextResponse();
+  await installSyntheticMicrophone(page);
+  await page.goto("/practice/credit-task?session=credit-session");
+  const record = page.getByRole("button", {
+    name: "Start recording",
+    exact: true,
+  });
+  const stop = page.getByRole("button", {
+    name: "Stop recording",
+    exact: true,
+  });
+  const send = page.getByRole("button", {
+    name: "Transcribe and assess · up to 22.35 credits",
+  });
+  const recovery = page.getByRole("button", { name: "Check feedback status" });
+  await record.click();
+  await stop.click();
+  await send.click();
+  await expect(recovery).toBeVisible();
+  expect(fixture.calls.practice).toHaveLength(1);
+
+  await page.reload();
+  await expect(recovery).toBeVisible();
+  await record.click();
+  await stop.click();
+  await expect(send).toBeDisabled();
+  await recovery.click();
+  await expect(
+    page.getByText("Feedback saved. 1.3624 credits used."),
+  ).toBeVisible();
+  expect(fixture.calls.practice).toHaveLength(1);
+  expect(fixture.calls.checks).toEqual([
+    {
+      url: expect.stringContaining(
+        String(fixture.calls.practice[0].attempt_id),
+      ),
+      body: { sessionItemId: "credit-item" },
+    },
+  ]);
+});
+
+test("low credit offers a wallet link before submission", async ({ page }) => {
+  const fixture = await installCredits(page, "studio_credits", 10_000);
+  await page.goto("/practice/credit-task?session=credit-session");
+  await page.getByRole("radio", { name: /^Type/ }).check();
+  await page.getByLabel("Written response", { exact: true }).fill(answer);
+  await expect(page.getByRole("link", { name: "Add credits" })).toHaveAttribute(
+    "href",
+    "/credits",
+  );
+  await expect(
+    page.getByRole("button", { name: /Get feedback · up to/ }),
+  ).toBeDisabled();
+  expect(fixture.calls.practice).toHaveLength(0);
+});
+
+test("a personally funded learner keeps the ordinary practice action and never loads a wallet", async ({
+  page,
+}) => {
+  const fixture = await installCredits(page, "openai_only");
+  await page.goto("/practice/credit-task?session=credit-session");
+  await page.getByRole("radio", { name: /^Type/ }).check();
+  await page.getByLabel("Written response", { exact: true }).fill(answer);
+  await expect(
+    page.getByRole("link", { name: /Practice Credits/ }),
+  ).toHaveCount(0);
+  await expect(page.getByText(/credits for full feedback/)).toHaveCount(0);
+  await page
+    .getByRole("button", { name: "Evaluate written response", exact: true })
+    .click();
+  expect(fixture.calls.practice).toHaveLength(1);
+  expect(fixture.calls.practice[0].credit_consent).toBeUndefined();
+  expect(fixture.calls.summary).toBe(0);
+});

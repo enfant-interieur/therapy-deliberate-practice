@@ -1,5 +1,6 @@
 import type {
   LlmProvider,
+  CreditUsage,
   EvaluationInput,
   EvaluationResult,
   LlmParseResult,
@@ -80,6 +81,7 @@ class OpenAILlmProviderImpl extends BaseLlmProvider {
   constructor(
     private apiKey: string,
     logger?: LogFn,
+    private onCreditUsage?: (usage: CreditUsage) => void,
   ) {
     super("openai", OPENAI_LLM_MODEL, logger);
   }
@@ -135,6 +137,7 @@ class OpenAILlmProviderImpl extends BaseLlmProvider {
       ...CLOUD_LLM_POLICIES.evaluation,
       instructions: deliberatePracticeEvaluationPrompt,
       input: JSON.stringify(input),
+      onCreditUsage: this.onCreditUsage,
       schemaName: "EvaluationResult",
       schema: evaluationResultSchema.omit({ diagnostics: true }),
     });
@@ -425,6 +428,9 @@ Return an envelope with translation and requires_clinical_review. Set requires_c
 }
 
 export const OpenAILlmProvider = (
-  { apiKey }: { apiKey: string },
+  {
+    apiKey,
+    onCreditUsage,
+  }: { apiKey: string; onCreditUsage?: (usage: CreditUsage) => void },
   logger?: LogFn,
-): LlmProvider => new OpenAILlmProviderImpl(apiKey, logger);
+): LlmProvider => new OpenAILlmProviderImpl(apiKey, logger, onCreditUsage);

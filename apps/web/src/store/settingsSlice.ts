@@ -1,7 +1,9 @@
 import { createSlice, PayloadAction } from "@reduxjs/toolkit";
+import type { UserSettings } from "./api";
 
 type SettingsState = {
-  aiMode: "local_prefer" | "openai_only" | "local_only";
+  aiMode: UserSettings["aiMode"];
+  studioCreditsAvailable: boolean;
   localAiBaseUrl: string | null;
   localEndpoints: {
     stt: string | null;
@@ -15,6 +17,7 @@ type SettingsState = {
 
 const initialState: SettingsState = {
   aiMode: "local_prefer",
+  studioCreditsAvailable: false,
   localAiBaseUrl: "http://127.0.0.1:8484",
   localEndpoints: {
     stt: null,
@@ -35,6 +38,7 @@ const settingsSlice = createSlice({
       state,
       action: PayloadAction<{
         aiMode: SettingsState["aiMode"];
+        studioCreditsAvailable?: boolean;
         localAiBaseUrl: string | null;
         localSttUrl: string | null;
         localLlmUrl: string | null;
@@ -43,6 +47,9 @@ const settingsSlice = createSlice({
       }>,
     ) {
       state.aiMode = action.payload.aiMode;
+      state.studioCreditsAvailable = Boolean(
+        action.payload.studioCreditsAvailable,
+      );
       state.localAiBaseUrl = action.payload.localAiBaseUrl ?? null;
       state.localEndpoints.stt = action.payload.localSttUrl;
       state.localEndpoints.llm = action.payload.localLlmUrl;
