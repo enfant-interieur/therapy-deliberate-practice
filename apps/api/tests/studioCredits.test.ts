@@ -204,6 +204,8 @@ const createHarness = async (context: TestContext, synthetic = true) => {
     if (url.pathname === "/v1/checkout/sessions") {
       calls.stripeCheckout += 1;
       const body = init?.body as URLSearchParams;
+      assert.equal(body.get("allowed_payment_method_types[0]"), "card");
+      assert.equal(body.has("payment_method_types[0]"), false);
       orderId = body.get("metadata[studio_credit_order_id]") ?? undefined;
       assert.equal(body.get("line_items[0][price_data][unit_amount]"), "500");
       assert.equal(
