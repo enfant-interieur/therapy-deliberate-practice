@@ -632,7 +632,7 @@ test("real batch call sites log actual model and request metadata without source
       (await getBatchParseStatus(db, jobId, 0))?.job.status,
       "completed",
     );
-    assert.deepEqual(requests, ["gpt-6-luna", "gpt-6.1-sol"]);
+    assert.deepEqual(requests, ["gpt-6-luna", "gpt-6.2-sol"]);
     const segmentation = events.find(
       ({ event }) => event === "batch_parse.plan_segments.ok",
     )?.fields;
@@ -647,7 +647,7 @@ test("real batch call sites log actual model and request metadata without source
     )?.fields;
     assert.deepEqual(generation?.provider, {
       kind: "openai",
-      model: "gpt-6.1-sol",
+      model: "gpt-6.2-sol",
     });
     assert.equal(generation?.reasoning_effort, "xhigh");
     assert.equal(generation?.request_id, "req_batch_2");
@@ -667,7 +667,7 @@ test("real batch call sites log actual model and request metadata without source
       },
     );
     assert.ok(!JSON.stringify(injectedEvents).includes("gpt-6"));
-    assert.deepEqual(requests, ["gpt-6-luna", "gpt-6.1-sol"]);
+    assert.deepEqual(requests, ["gpt-6-luna", "gpt-6.2-sol"]);
   } finally {
     mocked.mock.restore();
     await rm(dir, { recursive: true, force: true });

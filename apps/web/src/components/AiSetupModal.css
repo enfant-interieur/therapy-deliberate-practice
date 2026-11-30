@@ -1,0 +1,204 @@
+.ai-setup-dialog {
+  width: min(37.5rem, calc(100vw - 2rem));
+  max-width: none;
+  max-height: min(48rem, calc(100dvh - 2rem));
+  margin: auto;
+  padding: 0;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  border: 1px solid var(--studio-control-edge);
+  border-radius: 1.65rem;
+  background: #262036;
+  color: var(--studio-paper);
+  box-shadow: 0 32px 100px #10091ccc;
+}
+.ai-setup-dialog::backdrop {
+  background: #150e23c9;
+  backdrop-filter: blur(5px);
+}
+.ai-setup-dialog .ai-setup-art {
+  width: 100%;
+  aspect-ratio: auto;
+  height: clamp(5.25rem, 14vh, 8.75rem);
+  border: 0;
+  border-radius: 0;
+  background: radial-gradient(
+    ellipse at 62% 85%,
+    #e6a58b,
+    #5e4e7d 66%,
+    #2e2945
+  );
+}
+.ai-setup-art picture,
+.ai-setup-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.ai-setup-art img {
+  object-fit: cover;
+  object-position: center 53%;
+  transform: none;
+}
+.ai-setup-content {
+  position: relative;
+  padding: clamp(1.35rem, 6vw, 2.5rem);
+}
+.ai-setup-close {
+  position: absolute;
+  top: 0.85rem;
+  right: 0.85rem;
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--studio-muted);
+  font-size: 1.6rem;
+  line-height: 1;
+}
+.ai-setup-close:hover:not(:disabled) {
+  background: var(--studio-raised);
+  color: var(--studio-paper);
+}
+.ai-setup-heading {
+  margin-right: 1.8rem;
+}
+.ai-setup-heading h2 {
+  margin: 0;
+  font:
+    400 clamp(1.8rem, 4.6vw, 2.55rem)/1.09 Georgia,
+    "Times New Roman",
+    serif;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+.ai-setup-heading h2:focus {
+  outline: none;
+}
+.ai-setup-heading p {
+  margin: 0.9rem 0 0;
+  max-width: 34ch;
+  color: var(--studio-secondary-text);
+  font-size: 0.95rem;
+  line-height: 1.58;
+}
+.ai-setup-actions,
+.ai-setup-form,
+.ai-setup-options {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+}
+.ai-setup-primary {
+  width: 100%;
+  min-height: 3.125rem;
+  padding: 0.7rem 1rem;
+  border-radius: 0.85rem;
+  background: var(--studio-action);
+  color: #2b1e32;
+  font-weight: 700;
+  text-align: center;
+}
+.ai-setup-primary:hover:not(:disabled) {
+  background: var(--studio-action-hover);
+}
+.ai-setup-dialog button:disabled {
+  cursor: wait;
+  opacity: 0.63;
+}
+.ai-setup-secondary {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  column-gap: 0.9rem;
+}
+.ai-setup-secondary button,
+.ai-setup-secondary a,
+.ai-setup-back,
+.ai-setup-details summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: var(--studio-accent);
+  font-size: 0.875rem;
+  font-weight: 550;
+  text-align: left;
+}
+.ai-setup-secondary :is(button, a):hover:not(:disabled),
+.ai-setup-back:hover:not(:disabled),
+.ai-setup-details summary:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.23em;
+}
+.ai-setup-options button {
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--studio-control-edge);
+  border-radius: 0.85rem;
+  text-align: left;
+}
+.ai-setup-options button:hover:not(:disabled) {
+  background: var(--studio-raised);
+}
+.ai-setup-options small,
+.ai-setup-details :is(p, li) {
+  color: var(--studio-secondary-text);
+  font-size: 0.85rem;
+}
+.ai-setup-details summary {
+  display: list-item;
+  padding-block: 0.65rem;
+  cursor: pointer;
+}
+.ai-setup-details ul {
+  display: grid;
+  gap: 0.5rem;
+  padding-left: 1.25rem;
+  list-style-type: disc;
+}
+.ai-setup-details p {
+  margin-top: 0.65rem;
+}
+.ai-setup-form label {
+  display: block;
+  font-size: 0.9rem;
+  font-weight: 650;
+}
+.ai-setup-form input {
+  width: 100%;
+  min-height: 3.125rem;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid var(--studio-control-edge);
+  border-radius: 0.75rem;
+  background: #1b1627;
+  color: var(--studio-paper);
+  font-size: 1rem;
+}
+.ai-setup-details input {
+  margin-top: 0.45rem;
+}
+.ai-setup-error {
+  margin-top: 1rem;
+  padding: 0.65rem 0.8rem;
+  border-inline-start: 2px solid #f3aaa7;
+  background: #482c42;
+  color: #ffe4e2;
+  font-size: 0.9rem;
+}
+.ai-setup-dialog :is(button, a, summary, input):focus-visible {
+  outline: 2px solid var(--studio-accent);
+  outline-offset: 3px;
+}
+
+@media (max-width: 380px) {
+  .ai-setup-content {
+    padding: 1.2rem;
+  }
+  .ai-setup-close {
+    top: 0.55rem;
+    right: 0.55rem;
+  }
+}

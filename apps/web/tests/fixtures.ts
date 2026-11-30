@@ -117,15 +117,16 @@ export const installAuthenticatedBrowser = async (
   const managedBrowser = await installManagedBrowser(page);
 
   await page.addInitScript(
-    ({ shouldDismissAiSetup }) => {
+    ({ shouldDismissAiSetup, fixtureSession }) => {
       if (shouldDismissAiSetup) {
-        window.sessionStorage.setItem("aiSetupDismissed", "1");
+        window.sessionStorage.setItem("aiSetupDismissed", fixtureSession);
       } else {
         window.sessionStorage.removeItem("aiSetupDismissed");
       }
     },
     {
       shouldDismissAiSetup: dismissAiSetup,
+      fixtureSession: createManagedSession().session.id,
     },
   );
 
@@ -162,10 +163,10 @@ export const installAuthenticatedBrowser = async (
 
 export const dismissAiSetupWizard = async (page: Page) => {
   const dialog = page.getByRole("dialog", {
-    name: /artificial intelligence setup/i,
+    name: "Choose how you’ll practise",
   });
   if (await dialog.isVisible().catch(() => false)) {
-    await dialog.getByRole("button", { name: /skip for now|close/i }).click();
+    await dialog.getByRole("button", { name: "Browse for now" }).click();
     await expect(dialog).toBeHidden();
   }
 };

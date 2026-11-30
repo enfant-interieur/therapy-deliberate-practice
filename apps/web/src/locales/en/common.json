@@ -589,7 +589,7 @@
         "subtitle": "Get oriented in under five minutes. This portal walks you through the core workflow and gives you quick access to setup tools."
       },
       "actions": {
-        "launchSetup": "Launch setup wizard",
+        "launchSetup": "Set up practice",
         "openSettings": "Open settings"
       },
       "purpose": {
@@ -608,7 +608,7 @@
           },
           "configureAi": {
             "title": "Configure your AI",
-            "description": "Run local services or connect OpenAI. The setup wizard verifies your stack and keeps you in control."
+            "description": "Choose the Studio OpenAI connection, a personal OpenAI key, or your own computer."
           },
           "practiceReview": {
             "title": "Practice + review",
@@ -625,7 +625,7 @@
         },
         "missingOpenAiKey": {
           "title": "Missing OpenAI key",
-          "body": "If scoring won’t start, verify that the key is saved and validated in Settings. The setup wizard can walk you through the full verification flow."
+          "body": "If OpenAI feedback won’t start, use Settings to test your key or choose another setup."
         },
         "workingOffline": {
           "title": "Working offline",
@@ -650,7 +650,7 @@
         },
         "generatePrompt": {
           "title": "Generate the patient prompt",
-          "description": "The system delivers the simulated patient prompt via text or TTS, using local or OpenAI services."
+          "description": "Read the simulated patient prompt or, when available, listen to its hosted narration."
         },
         "recordResponse": {
           "title": "Record your response",
@@ -852,154 +852,61 @@
     }
   },
   "aiSetup": {
-    "title": {
-      "kicker": "AI setup",
-      "main": "Get ready for AI-assisted practice",
-      "subtitle": "You can run everything locally or connect OpenAI. We'll walk you through each option with step-by-step cards."
+    "choose": {
+      "title": "Choose how you’ll practise",
+      "cloudDescription": "OpenAI transcribes recordings and gives feedback on your practice responses.",
+      "keyDescription": "Connect an OpenAI project for transcription and feedback.",
+      "localDescription": "Pair the desktop app with this browser to transcribe and evaluate responses on your computer.",
+      "studio": "Use OpenAI through Therapy Studio",
+      "savedKey": "Use my saved OpenAI key",
+      "key": "Set up OpenAI",
+      "local": "Pair the desktop app",
+      "otherOptions": "Other ways to connect"
     },
-    "stepsLabel": "Step {{current}} / {{total}}",
-    "actions": {
-      "close": "Close",
-      "back": "Back",
-      "next": "Next",
-      "choosePath": "Choose a path",
-      "changePath": "Change path",
-      "openSettings": "Open settings"
+    "options": {
+      "title": "Other ways to connect",
+      "description": "You can change your setup later in Settings.",
+      "key": "Use my OpenAI API key",
+      "keyDetail": "Advanced · Use your own OpenAI project.",
+      "local": "Use my computer",
+      "localDetail": "Very advanced · Requires Local Runtime Suite and its models.",
+      "accountLinking": "I have a ChatGPT, Claude, or Mistral account",
+      "chatgpt": "ChatGPT. Connecting your subscription on a hosted website requires approval from OpenAI.",
+      "claude": "Claude. Linked billing is available to eligible Claude Platform organizations for text requests.",
+      "mistral": "Mistral. Analysis and voice are available through its developer API. A Vibe account link is unavailable in Therapy Studio."
     },
-    "side": {
-      "title": "Quick checklist",
-      "subtitle": "What powers the experience",
-      "description": "Evaluations use a language model, recorded answers use speech recognition, and optional patient audio uses hosted text-to-speech. Choose the provider for each supported path.",
-      "tipTitle": "Tip",
-      "tipBody": "You can switch later in Settings. If you skip now, practice will run in offline mode until a provider is configured."
-    },
-    "choice": {
-      "title": "Choose your path",
-      "description": "Pick the setup that fits your workflow today.",
-      "local": {
-        "title": "Use my own models (local)",
-        "body": "Run language evaluation and speech recognition through the protected desktop gateway."
-      },
-      "openai": {
-        "title": "Use OpenAI",
-        "body": "Fast setup with usage-based billing."
-      },
-      "skip": "Skip for now"
-    },
-    "intro": {
-      "steps": [
-        {
-          "title": "Welcome to your practice studio",
-          "description": "This space simulates a patient conversation and then scores your response against the rubric you selected.",
-          "bullets": [
-            "LLM scoring produces detailed coaching feedback.",
-            "TTS generates the patient's voice prompts.",
-            "You stay in control of which AI providers are used."
-          ]
-        },
-        {
-          "title": "What you need to run evaluations",
-          "description": "Evaluations require a language model. Recorded answers also need speech recognition; patient audio in Real Time Mode uses a separate hosted text-to-speech path.",
-          "bullets": [
-            "Local mode: start the desktop gateway and pair this browser.",
-            "OpenAI mode: add your API key once.",
-            "You can change provider mode later."
-          ]
-        },
-        {
-          "title": "Choose how you'd like to proceed",
-          "description": "Pick a path on the right. You'll get guided steps and links.",
-          "bullets": [
-            "Local model prompts and recordings stay on this computer.",
-            "OpenAI setup = fastest to start.",
-            "Account and task data still use the hosted application."
-          ]
-        }
-      ]
+    "key": {
+      "title": "Connect an OpenAI key",
+      "description": "Use a project key with access to the Studio’s text and speech models.",
+      "label": "OpenAI API key",
+      "connect": "Test and connect",
+      "create": "Get an OpenAI key"
     },
     "local": {
-      "steps": [
-        {
-          "title": "Use Local Suite to run local models",
-          "description": "Local Suite is the cross-platform desktop launcher that runs the gateway and manages local inference.",
-          "links": [
-            {
-              "label": "Open Local Suite help",
-              "href": "/help/local-suite"
-            }
-          ]
-        },
-        {
-          "title": "Connect Therapy Studio to the gateway",
-          "description": "Start Local Suite, copy its local URL and pairing key, then paste both into Settings.",
-          "bullets": [
-            "Check the gateway health and model list in the desktop app.",
-            "Load one compatible language model and one speech model.",
-            "Switch AI mode to Local only or Local preferred."
-          ]
-        },
-        {
-          "title": "Test and recover the connection",
-          "description": "Settings verifies gateway identity and pairing before practice sends local content.",
-          "bullets": [
-            "If the key changes, copy the new value from the desktop app and pair again.",
-            "The pairing key never needs to be sent to the hosted API.",
-            "Local evaluations are labeled unverified and excluded from public rankings."
-          ]
-        }
-      ]
+      "title": "Pair your computer",
+      "description": "Open Local Runtime Suite and paste the pairing key it shows. Keep the desktop app running while you practise.",
+      "label": "Local pairing key",
+      "connect": "Test and pair",
+      "install": "Desktop setup guide",
+      "advanced": "Connection details",
+      "address": "Local runtime address",
+      "patientVoice": "Optional patient narration uses the Studio’s hosted speech service."
     },
-    "openai": {
-      "steps": [
-        {
-          "title": "Generate your OpenAI API key",
-          "description": "The key lets us securely send evaluation prompts and text-to-speech requests to OpenAI.",
-          "bullets": [
-            "We only use the key when you run evaluations or generate patient audio.",
-            "Keys are encrypted at rest and never shown after saving.",
-            "You can revoke the key anytime in OpenAI."
-          ],
-          "links": [
-            {
-              "label": "Create API key",
-              "href": "https://platform.openai.com/api-keys"
-            },
-            {
-              "label": "OpenAI docs",
-              "href": "https://platform.openai.com/docs"
-            }
-          ]
-        },
-        {
-          "title": "Understand usage and cost",
-          "description": "Costs depend on the model and usage. Most sessions cost just a few cents, and you control limits.",
-          "bullets": [
-            "Create a project to track usage by workspace.",
-            "Set a monthly cap to avoid surprises.",
-            "Review usage in the OpenAI dashboard anytime."
-          ],
-          "links": [
-            {
-              "label": "Create a project",
-              "href": "https://platform.openai.com/settings/organization/projects"
-            },
-            {
-              "label": "Usage & limits",
-              "href": "https://platform.openai.com/settings/organization/limits"
-            }
-          ]
-        },
-        {
-          "title": "Save the key in Settings",
-          "description": "Paste the key in the OpenAI section of Settings. Once validated, you're ready to practice.",
-          "bullets": [
-            "Switch AI mode to OpenAI only or Local preferred.",
-            "Run a quick practice item to confirm.",
-            "You can remove the key at any time."
-          ]
-        }
-      ]
-    }
+    "error": {
+      "save": "We couldn’t save this setup. Try again.",
+      "rejected": "OpenAI rejected the key. Check the key and its project permissions, then try again.",
+      "rate_limited": "Too many key checks. Wait a moment, then try again.",
+      "models_unavailable": "This project is missing a model required for practice. Try a key from a project with access to the Studio’s analysis, transcription, and speech models.",
+      "unavailable": "We couldn’t reach OpenAI. Try again in a moment.",
+      "gateway": "The desktop app isn’t ready. Open Local Runtime Suite, start its local service, and try again.",
+      "pairing": "The pairing key was rejected. Copy the current key from the desktop app and try again.",
+      "origin": "Enter the local address shown in the desktop app."
+    },
+    "close": "Close setup",
+    "skip": "Browse for now",
+    "working": "Connecting…",
+    "back": "Back",
+    "settingsAction": "Change how practice runs"
   },
   "practice": {
     "title": "Practice session",
@@ -1951,7 +1858,7 @@
     },
     "simple": {
       "signinIntroduction": "Welcome back to your practice space.",
-      "signupIntroduction": "Start practising, at your own pace.",
+      "signupIntroduction": "After signing in, choose OpenAI or set up your own computer for transcription and feedback.",
       "resetIntroduction": "We’ll send you a link to choose a new password.",
       "forgotTitle": "Forgot your password?",
       "sendLink": "Send the link",

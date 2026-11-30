@@ -314,7 +314,7 @@ for (const width of [360, 768, 1280]) {
         .toBe(true);
       if (name === "settings")
         await expect(
-          page.getByText("gpt-6.1-sol", { exact: true }),
+          page.getByText("gpt-6.2-sol", { exact: true }),
         ).toBeVisible();
       if (name === "detail")
         await expect(

@@ -33,6 +33,7 @@ export function useAuthSync() {
     dispatch(
       setUser({
         userId,
+        sessionId: data?.session.id ?? null,
         email: data?.user.email ?? null,
         isAuthenticated: Boolean(userId),
         authChecked: true,

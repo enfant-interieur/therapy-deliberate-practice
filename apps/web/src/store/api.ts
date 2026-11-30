@@ -43,9 +43,9 @@ export type UserSettings = {
 export type UserSettingsInput = {
   aiMode: UserSettings["aiMode"];
   localAiBaseUrl?: string | null;
-  localSttUrl: string | null;
-  localLlmUrl: string | null;
-  storeAudio: boolean;
+  localSttUrl?: string | null;
+  localLlmUrl?: string | null;
+  storeAudio?: boolean;
 };
 
 export type UserProfileInput = {
@@ -309,7 +309,7 @@ export const api = createApi({
       return headers;
     },
   }),
-  tagTypes: ["Task", "Attempt", "MinigameSession"],
+  tagTypes: ["Task", "Attempt", "MinigameSession", "UserSettings"],
   endpoints: (builder) => ({
     getAdminWhoami: builder.query<AdminWhoami, void>({
       query: () => ({ url: "/admin/whoami", redirect: "manual" }),
@@ -333,21 +333,25 @@ export const api = createApi({
     }),
     getMeSettings: builder.query<UserSettings, void>({
       query: () => "/me/settings",
+      providesTags: ["UserSettings"],
     }),
     updateMeSettings: builder.mutation<UserSettings, UserSettingsInput>({
       query: (body) => ({ url: "/me/settings", method: "PUT", body }),
+      invalidatesTags: ["UserSettings"],
     }),
     updateOpenAiKey: builder.mutation<
       { ok: boolean; hasOpenAiKey: boolean },
       { openaiApiKey: string }
     >({
       query: (body) => ({ url: "/me/openai-key", method: "PUT", body }),
+      invalidatesTags: ["UserSettings"],
     }),
     deleteOpenAiKey: builder.mutation<
       { ok: boolean; hasOpenAiKey: boolean },
       void
     >({
       query: () => ({ url: "/me/openai-key", method: "DELETE" }),
+      invalidatesTags: ["UserSettings"],
     }),
     validateOpenAiKey: builder.mutation<
       { ok: boolean; error?: string },

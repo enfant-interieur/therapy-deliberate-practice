@@ -40,6 +40,7 @@ import {
   sql,
 } from "drizzle-orm";
 import {
+  CLOUD_MODEL_ROLES,
   deliberatePracticeTaskV2Schema,
   evaluationResultSchema,
   practiceRunInputSchema,
@@ -316,26 +317,68 @@ const checkRateLimit = (key: string) => {
   return true;
 };
 
+type OpenAiKeyValidation =
+  | { ok: true }
+  | {
+      ok: false;
+      error: string;
+      code: "rejected" | "rate_limited" | "models_unavailable" | "unavailable";
+    };
+
 const validateOpenAiApiKey = async (
   apiKey: string,
-): Promise<{ ok: boolean; error?: string }> => {
+  requiredModels: readonly string[] = [],
+): Promise<OpenAiKeyValidation> => {
   try {
-    const resp = await fetch("https://api.openai.com/v1/models", {
+    const response = await fetch("https://api.openai.com/v1/models", {
       method: "GET",
       headers: { Authorization: `Bearer ${apiKey}` },
+      redirect: "error",
+      signal: AbortSignal.timeout(12_000),
     });
 
-    if (resp.ok) return { ok: true };
+    if (response.ok && requiredModels.length) {
+      const { data } = z
+        .object({ data: z.array(z.object({ id: z.string() })) })
+        .parse(await response.json());
+      const availableModels = new Set(data.map(({ id }) => id));
+      if (requiredModels.some((model) => !availableModels.has(model))) {
+        return {
+          ok: false,
+          code: "models_unavailable",
+          error: "The OpenAI project is missing a model required by Therapy Studio.",
+        };
+      }
+      return { ok: true };
+    }
 
-    if (resp.status === 401)
-      return { ok: false, error: "OpenAI rejected this key (401)." };
-    if (resp.status === 429)
-      return { ok: false, error: "OpenAI rate-limited this key (429)." };
-
-    return { ok: false, error: `OpenAI validation failed (${resp.status}).` };
-  } catch (err) {
-    console.error("OpenAI validation network error", err);
-    return { ok: false, error: "Unable to reach OpenAI for validation." };
+    await response.body?.cancel();
+    if (response.ok) return { ok: true };
+    if (response.status === 401 || response.status === 403) {
+      return {
+        ok: false,
+        code: "rejected",
+        error: `OpenAI rejected this key (${response.status}).`,
+      };
+    }
+    if (response.status === 429) {
+      return {
+        ok: false,
+        code: "rate_limited",
+        error: "OpenAI rate-limited this key (429).",
+      };
+    }
+    return {
+      ok: false,
+      code: "unavailable",
+      error: `OpenAI validation failed (${response.status}).`,
+    };
+  } catch {
+    return {
+      ok: false,
+      code: "unavailable",
+      error: "Unable to reach OpenAI for validation.",
+    };
   }
 };
 
@@ -3486,14 +3529,21 @@ export const createApiApp = ({
         400,
       );
     }
-    const resolvedBase = localOrigins[0] ?? DEFAULT_LOCAL_BASE_URL;
+    const updatesLocalConnection =
+      data.localAiBaseUrl !== undefined ||
+      data.localSttUrl !== undefined ||
+      data.localLlmUrl !== undefined;
     await db
       .update(userSettings)
       .set({
         ai_mode: data.aiMode,
-        local_base_url: resolvedBase,
-        local_stt_url: null,
-        local_llm_url: null,
+        ...(updatesLocalConnection
+          ? {
+              local_base_url: localOrigins[0] ?? DEFAULT_LOCAL_BASE_URL,
+              local_stt_url: null,
+              local_llm_url: null,
+            }
+          : {}),
         store_audio: false,
         updated_at: Date.now(),
       })
@@ -3507,7 +3557,8 @@ export const createApiApp = ({
     return c.json(normalizeSettings(settings));
   });
 
-  app.put("/api/v1/me/openai-key", async (c) => {
+  const updateOpenAiKey = async (c: Context<ApiHonoEnv>) => {
+    const connectForPractice = c.req.path.endsWith("/connect");
     const user = c.get("user");
     const log = logger.child({
       requestId: c.get("requestId"),
@@ -3517,7 +3568,7 @@ export const createApiApp = ({
     try {
       body = await readBoundedJson(c, REQUEST_BODY_LIMITS.openAiKey);
     } catch (error) {
-      log.warn("Invalid JSON body for OpenAI key", { error: safeError(error) });
+      log.warn("Invalid JSON body for OpenAI key");
       if (error instanceof RequestBodyTooLargeError) {
         return c.json({ error: "OpenAI key payload is too large" }, 413);
       }
@@ -3550,22 +3601,45 @@ export const createApiApp = ({
         500,
       );
     }
+    if (connectForPractice) {
+      if (!checkRateLimit(`openai-validate:${user.id}`)) {
+        return c.json({ code: "rate_limited" }, 429);
+      }
+      const validation = await validateOpenAiApiKey(data.openaiApiKey, [
+        CLOUD_MODEL_ROLES.reasoning,
+        CLOUD_MODEL_ROLES.transcription,
+        env.openaiTtsModel,
+      ]);
+      if (!validation.ok) {
+        return c.json({ code: validation.code }, 400);
+      }
+    }
     const encrypted = await encryptOpenAiKey(
       env.openaiKeyEncryptionSecret,
       data.openaiApiKey,
     );
-    await db
+    const [settings] = await db
       .update(userSettings)
       .set({
         openai_key_ciphertext: encrypted.ciphertextB64,
         openai_key_iv: encrypted.ivB64,
         openai_key_kid: encrypted.kid,
+        ...(connectForPractice ? { ai_mode: "openai_only" } : {}),
         updated_at: Date.now(),
       })
-      .where(eq(userSettings.user_id, user.id));
+      .where(eq(userSettings.user_id, user.id))
+      .returning();
+    if (!settings) return c.json({ error: "Settings not found" }, 404);
     log.info("OpenAI key updated", { userId: user.id });
+    if (connectForPractice) return c.json(normalizeSettings(settings));
     return c.json({ ok: true, hasOpenAiKey: true });
-  });
+  };
+
+  app.on(
+    "PUT",
+    ["/api/v1/me/openai-key", "/api/v1/me/openai-key/connect"],
+    updateOpenAiKey,
+  );
 
   app.delete("/api/v1/me/openai-key", async (c) => {
     const user = c.get("user");
@@ -3682,7 +3756,8 @@ export const createApiApp = ({
         error: result.error,
       });
     }
-    return c.json(result, result.ok ? 200 : 400);
+    if (result.ok) return c.json({ ok: true });
+    return c.json({ ok: false, error: result.error }, 400);
   });
 
   app.get("/api/v1/attempts", async (c) => {

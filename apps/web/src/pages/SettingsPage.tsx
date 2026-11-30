@@ -1,7 +1,7 @@
 import { CloudModelGuide } from "../components/CloudModelGuide";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useLocation } from "react-router-dom";
+import { useLocation, useOutletContext } from "react-router-dom";
 import {
   useDeleteOpenAiKeyMutation,
   useGetMeSettingsQuery,
@@ -159,6 +159,7 @@ export const SettingsPage = () => {
   const dispatch = useAppDispatch();
   const { data, isLoading, isError } = useGetMeSettingsQuery();
   const location = useLocation();
+  const setup = useOutletContext<{ openAiSetup?: () => void }>();
   const settings = useAppSelector((state) => state.settings);
   const [saveSettings, { isLoading: isSavingSettings }] =
     useUpdateMeSettingsMutation();
@@ -645,6 +646,15 @@ export const SettingsPage = () => {
           {t("settings.title")}
         </h2>
         <p className="mt-3 text-sm text-slate-300">{t("settings.subtitle")}</p>
+        {data && setup?.openAiSetup && (
+          <button
+            type="button"
+            className="mt-5 min-h-11 rounded-full bg-[var(--studio-action)] px-5 py-2 text-sm font-semibold text-slate-950 hover:bg-[var(--studio-action-hover)]"
+            onClick={setup.openAiSetup}
+          >
+            {t("aiSetup.settingsAction")}
+          </button>
+        )}
       </section>
 
       <CloudModelGuide />

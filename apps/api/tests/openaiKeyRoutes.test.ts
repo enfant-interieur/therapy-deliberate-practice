@@ -398,3 +398,99 @@ test("server-provided key availability is truthful without returning the credent
     await cleanup();
   }
 });
+
+test("guided OpenAI setup verifies access before replacing the key and activating cloud practice", async () => {
+  const { app, db, env, cleanup } = await createHarness();
+  const account = "guided-openai-setup";
+  const originalFetch = globalThis.fetch;
+  try {
+    const headers = await authHeaders(db, account);
+    await saveKey(app, db, account, ownerKey);
+    const readStored = async () =>
+      (
+        await db
+          .select()
+          .from(userSettings)
+          .where(eq(userSettings.user_id, account))
+      )[0];
+    const before = await readStored();
+    const required = ["gpt-6.2-sol", "gpt-transcribe", env.openaiTtsModel];
+    let reply = new Response(null, { status: 401 });
+    globalThis.fetch = async (url, init) => {
+      assert.equal(String(url), "https://api.openai.com/v1/models");
+      assert.equal(
+        new Headers(init?.headers).get("authorization"),
+        `Bearer ${otherKey}`,
+      );
+      assert.equal(init?.redirect, "error");
+      assert.ok(init?.signal);
+      return reply;
+    };
+
+    const connect = () =>
+      app.request("/api/v1/me/openai-key/connect", {
+        method: "PUT",
+        headers,
+        body: JSON.stringify({
+          openaiApiKey: otherKey,
+        }),
+      });
+
+    const rejected = await connect();
+    assert.equal(rejected.status, 400);
+    assert.deepEqual(await rejected.json(), { code: "rejected" });
+    assert.deepEqual(await readStored(), before);
+
+    reply = Response.json({ data: [{ id: required[0] }, { id: required[1] }] });
+    const missing = await connect();
+    assert.equal(missing.status, 400);
+    assert.deepEqual(await missing.json(), { code: "models_unavailable" });
+    assert.deepEqual(await readStored(), before);
+
+    reply = Response.json({ data: required.map((id) => ({ id })) });
+    const connected = await connect();
+    assert.equal(connected.status, 200);
+    const result = await connected.json();
+    assert.equal(result.aiMode, "openai_only");
+    assert.equal(result.hasPersonalOpenAiKey, true);
+    assert.equal(JSON.stringify(result).includes(otherKey), false);
+
+    const after = await readStored();
+    assert.equal(after.ai_mode, "openai_only");
+    assert.ok(after.openai_key_ciphertext && after.openai_key_iv);
+    assert.equal(
+      await decryptOpenAiKey(encryptionSecret, {
+        ciphertextB64: after.openai_key_ciphertext,
+        ivB64: after.openai_key_iv,
+      }),
+      otherKey,
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+    await cleanup();
+  }
+});
+
+test("selecting the Studio connection preserves the saved desktop gateway", async () => {
+  const { app, db, cleanup } = await createHarness();
+  try {
+    const headers = await authHeaders(db, "mode-only-setup");
+    const chosenOrigin = "http://localhost:34912";
+    const update = (body: Record<string, unknown>) =>
+      app.request("/api/v1/me/settings", {
+        method: "PUT",
+        headers,
+        body: JSON.stringify(body),
+      });
+    assert.equal(
+      (await update({ aiMode: "local_only", localAiBaseUrl: chosenOrigin }))
+        .status,
+      200,
+    );
+    const studio = await update({ aiMode: "openai_only" });
+    assert.equal(studio.status, 200);
+    assert.equal((await studio.json()).localAiBaseUrl, chosenOrigin);
+  } finally {
+    await cleanup();
+  }
+});

@@ -15,16 +15,18 @@ test.describe("learner dialog accessibility", () => {
     await page.goto(`${baseURL ?? "http://localhost:5173"}/settings`);
 
     const dialog = page.getByRole("dialog", {
-      name: "Get ready for AI-assisted practice",
+      name: "Choose how you’ll practise",
     });
     await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole("heading")).toBeFocused();
+    await page.keyboard.press("Tab");
     await expect(
-      dialog.getByRole("button", { name: "Close" }),
+      dialog.getByRole("button", { name: "Set up OpenAI" }),
     ).toBeFocused();
 
     await page.keyboard.press("Shift+Tab");
     await expect(
-      dialog.getByRole("button", { name: "Skip for now" }),
+      dialog.getByRole("button", { name: "Browse for now" }),
     ).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();

@@ -589,7 +589,7 @@
         "subtitle": "Faites le tour en moins de cinq minutes. Ce portail vous guide dans le flux principal et vous donne un accès rapide aux outils de configuration."
       },
       "actions": {
-        "launchSetup": "Lancer l'assistant de configuration",
+        "launchSetup": "Configurer la pratique",
         "openSettings": "Ouvrir les paramètres"
       },
       "purpose": {
@@ -608,7 +608,7 @@
           },
           "configureAi": {
             "title": "Configurer votre IA",
-            "description": "Lancez les services locaux ou connectez OpenAI. L'assistant vérifie votre pile et vous laisse la main."
+            "description": "Choisissez OpenAI via le Studio, votre clé OpenAI personnelle ou votre ordinateur."
           },
           "practiceReview": {
             "title": "Pratiquer + revoir",
@@ -625,7 +625,7 @@
         },
         "missingOpenAiKey": {
           "title": "Clé OpenAI manquante",
-          "body": "Si l'évaluation ne démarre pas, vérifiez que la clé est enregistrée et validée dans Paramètres. L'assistant peut vous guider dans la vérification complète."
+          "body": "Si l’évaluation OpenAI ne démarre pas, testez votre clé dans les réglages ou choisissez une autre configuration."
         },
         "workingOffline": {
           "title": "Travailler hors ligne",
@@ -852,154 +852,61 @@
     }
   },
   "aiSetup": {
-    "title": {
-      "kicker": "Configuration IA",
-      "main": "Préparez votre pratique assistée par l'IA",
-      "subtitle": "Vous pouvez tout exécuter en local ou connecter OpenAI. Nous vous guidons pas à pas avec des cartes."
+    "choose": {
+      "title": "Choisissez comment pratiquer",
+      "cloudDescription": "OpenAI transcrit vos enregistrements et évalue vos réponses.",
+      "keyDescription": "Connectez un projet OpenAI pour transcrire vos enregistrements et recevoir des retours.",
+      "localDescription": "Associez l’application de bureau à ce navigateur pour transcrire et évaluer vos réponses sur votre ordinateur.",
+      "studio": "Utiliser OpenAI via le Studio",
+      "savedKey": "Utiliser ma clé OpenAI enregistrée",
+      "key": "Configurer OpenAI",
+      "local": "Associer l’application de bureau",
+      "otherOptions": "Autres options"
     },
-    "stepsLabel": "Étape {{current}} / {{total}}",
-    "actions": {
-      "close": "Fermer",
-      "back": "Retour",
-      "next": "Suivant",
-      "choosePath": "Choisir une option",
-      "changePath": "Changer d'option",
-      "openSettings": "Ouvrir les paramètres"
+    "options": {
+      "title": "Autres modes de connexion",
+      "description": "Vous pourrez modifier ce choix dans les réglages.",
+      "key": "Utiliser ma clé API OpenAI",
+      "keyDetail": "Avancé · Utilisez votre propre projet OpenAI.",
+      "local": "Utiliser mon ordinateur",
+      "localDetail": "Très avancé · Nécessite Local Runtime Suite et ses modèles.",
+      "accountLinking": "J’ai un compte ChatGPT, Claude ou Mistral",
+      "chatgpt": "ChatGPT. Sur un site hébergé, associer un abonnement demande l’accord d’OpenAI.",
+      "claude": "Claude. La facturation liée est proposée aux organisations Claude Platform éligibles pour les demandes de texte.",
+      "mistral": "Mistral. Son API propose l’analyse et la voix. La connexion à un compte Vibe n’est pas disponible dans le Studio."
     },
-    "side": {
-      "title": "Checklist rapide",
-      "subtitle": "Ce qui alimente l'expérience",
-      "description": "Les évaluations utilisent un modèle linguistique, les réponses enregistrées utilisent la reconnaissance vocale et l'audio patient facultatif utilise une synthèse vocale hébergée. Choisissez le fournisseur pour chaque parcours compatible.",
-      "tipTitle": "Astuce",
-      "tipBody": "Vous pourrez changer plus tard dans les paramètres. Si vous ignorez pour l'instant, la pratique reste hors ligne jusqu'à configuration."
-    },
-    "choice": {
-      "title": "Choisissez votre option",
-      "description": "Sélectionnez la configuration qui vous convient aujourd'hui.",
-      "local": {
-        "title": "Utiliser mes modèles (local)",
-        "body": "Exécutez l'évaluation linguistique et la reconnaissance vocale avec la passerelle de bureau protégée."
-      },
-      "openai": {
-        "title": "Utiliser OpenAI",
-        "body": "Mise en route rapide avec facturation à l'usage."
-      },
-      "skip": "Passer pour l'instant"
-    },
-    "intro": {
-      "steps": [
-        {
-          "title": "Bienvenue dans votre studio de pratique",
-          "description": "Cet espace simule une conversation patient et note votre réponse selon le barème choisi.",
-          "bullets": [
-            "Le LLM génère un coaching détaillé.",
-            "La TTS produit la voix du patient.",
-            "Vous décidez des fournisseurs d'IA utilisés."
-          ]
-        },
-        {
-          "title": "Ce qu'il faut pour lancer les évaluations",
-          "description": "Les évaluations nécessitent un modèle linguistique. Les réponses enregistrées demandent aussi une reconnaissance vocale ; l'audio patient du mode temps réel utilise une synthèse vocale hébergée distincte.",
-          "bullets": [
-            "Mode local : démarrez la passerelle de bureau et associez ce navigateur.",
-            "Mode OpenAI : ajoutez votre clé API une fois.",
-            "Vous pourrez changer de fournisseur plus tard."
-          ]
-        },
-        {
-          "title": "Choisissez comment continuer",
-          "description": "Sélectionnez une option à droite pour obtenir des étapes guidées et des liens.",
-          "bullets": [
-            "Les requêtes et enregistrements des modèles locaux restent sur cet ordinateur.",
-            "OpenAI = le démarrage le plus rapide.",
-            "Le compte et les tâches utilisent toujours l'application hébergée."
-          ]
-        }
-      ]
+    "key": {
+      "title": "Connectez une clé OpenAI",
+      "description": "Utilisez une clé d’un projet qui a accès aux modèles d’analyse et de voix du Studio.",
+      "label": "Clé API OpenAI",
+      "connect": "Tester et connecter",
+      "create": "Obtenir une clé OpenAI"
     },
     "local": {
-      "steps": [
-        {
-          "title": "Utilisez la Suite locale pour vos modèles",
-          "description": "La Suite locale est l'application multiplateforme qui exécute la passerelle et gère l'inférence locale.",
-          "links": [
-            {
-              "label": "Ouvrir l'aide Suite locale",
-              "href": "/help/local-suite"
-            }
-          ]
-        },
-        {
-          "title": "Connectez Therapy Studio à la passerelle",
-          "description": "Démarrez la Suite locale, copiez son URL locale et sa clé d'appairage, puis collez les deux dans Paramètres.",
-          "bullets": [
-            "Vérifiez l'état de santé et la liste des modèles.",
-            "Chargez un modèle linguistique et un modèle vocal compatibles.",
-            "Passez en mode IA Local only ou Local preferred."
-          ]
-        },
-        {
-          "title": "Tester et rétablir la connexion",
-          "description": "Les paramètres vérifient l'identité de la passerelle et l'appairage avant d'envoyer du contenu local.",
-          "bullets": [
-            "Si la clé change, copiez la nouvelle valeur depuis l'application de bureau et recommencez l'appairage.",
-            "La clé d'appairage n'a jamais besoin d'être envoyée à l'API hébergée.",
-            "Les évaluations locales sont signalées comme non vérifiées et exclues des classements publics."
-          ]
-        }
-      ]
+      "title": "Associez votre ordinateur",
+      "description": "Ouvrez Local Runtime Suite et collez la clé d’appairage affichée. Laissez l’application ouverte pendant l’exercice.",
+      "label": "Clé d’appairage locale",
+      "connect": "Tester et associer",
+      "install": "Guide d’installation locale",
+      "advanced": "Détails de connexion",
+      "address": "Adresse du service local",
+      "patientVoice": "La voix facultative du patient utilise le service de synthèse vocale hébergé du Studio."
     },
-    "openai": {
-      "steps": [
-        {
-          "title": "Générez votre clé API OpenAI",
-          "description": "La clé nous permet d'envoyer en toute sécurité les demandes d'évaluation et de synthèse vocale à OpenAI.",
-          "bullets": [
-            "Nous utilisons la clé seulement lors des évaluations ou de la génération audio.",
-            "Les clés sont chiffrées au repos et jamais affichées après enregistrement.",
-            "Vous pouvez révoquer la clé à tout moment dans OpenAI."
-          ],
-          "links": [
-            {
-              "label": "Créer une clé API",
-              "href": "https://platform.openai.com/api-keys"
-            },
-            {
-              "label": "Docs OpenAI",
-              "href": "https://platform.openai.com/docs"
-            }
-          ]
-        },
-        {
-          "title": "Comprendre l'usage et le coût",
-          "description": "Les coûts dépendent du modèle et de l'usage. La plupart des sessions coûtent quelques centimes et vous gardez le contrôle.",
-          "bullets": [
-            "Créez un projet pour suivre l'usage.",
-            "Fixez un plafond mensuel pour éviter les surprises.",
-            "Consultez les usages dans le tableau de bord OpenAI."
-          ],
-          "links": [
-            {
-              "label": "Créer un projet",
-              "href": "https://platform.openai.com/settings/organization/projects"
-            },
-            {
-              "label": "Usage et limites",
-              "href": "https://platform.openai.com/settings/organization/limits"
-            }
-          ]
-        },
-        {
-          "title": "Enregistrez la clé dans Paramètres",
-          "description": "Collez la clé dans la section OpenAI des paramètres. Une fois validée, vous êtes prêt à pratiquer.",
-          "bullets": [
-            "Passez le mode IA en OpenAI uniquement ou Local en priorité.",
-            "Lancez un test de pratique rapide.",
-            "Vous pouvez retirer la clé à tout moment."
-          ]
-        }
-      ]
-    }
+    "error": {
+      "save": "Impossible d’enregistrer ce choix. Réessayez.",
+      "rejected": "OpenAI a refusé la clé. Vérifiez la clé et les autorisations de son projet, puis réessayez.",
+      "rate_limited": "Trop de tests de clé. Attendez un instant, puis réessayez.",
+      "models_unavailable": "Il manque un modèle à ce projet. Utilisez une clé d’un projet qui a accès aux modèles d’analyse, de transcription et de synthèse vocale du Studio.",
+      "unavailable": "Impossible de joindre OpenAI. Réessayez dans un instant.",
+      "gateway": "L’application de bureau n’est pas prête. Ouvrez Local Runtime Suite, démarrez le service local et réessayez.",
+      "pairing": "La clé d’appairage a été refusée. Copiez la clé actuelle depuis l’application de bureau, puis réessayez.",
+      "origin": "Saisissez l’adresse locale indiquée dans l’application de bureau."
+    },
+    "close": "Fermer la configuration",
+    "skip": "Voir les exercices",
+    "working": "Connexion en cours…",
+    "back": "Retour",
+    "settingsAction": "Modifier le mode de pratique"
   },
   "practice": {
     "title": "Session de pratique",
@@ -1951,7 +1858,7 @@
     },
     "simple": {
       "signinIntroduction": "Retrouvez votre espace de pratique.",
-      "signupIntroduction": "Commencez à pratiquer, à votre rythme.",
+      "signupIntroduction": "Après connexion, choisissez OpenAI ou votre ordinateur pour transcrire vos réponses et recevoir des retours.",
       "resetIntroduction": "Recevez un lien pour choisir un nouveau mot de passe.",
       "forgotTitle": "Mot de passe oublié ?",
       "sendLink": "Envoyer le lien",

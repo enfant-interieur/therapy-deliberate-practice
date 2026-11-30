@@ -6,6 +6,7 @@ const FOCUSABLE_SELECTOR = [
   "input:not([disabled])",
   "select:not([disabled])",
   "textarea:not([disabled])",
+  "summary",
   '[tabindex]:not([tabindex="-1"])',
 ].join(", ");
 
@@ -15,11 +16,19 @@ const isTopmostDialog = (dialog: HTMLElement) => {
       '[role="dialog"][aria-modal="true"]',
     ),
   );
-  return dialogs[dialogs.length - 1] === dialog;
+  const nativeDialogs = dialogs.filter((candidate) =>
+    candidate.matches(":modal"),
+  );
+  return (nativeDialogs.at(-1) ?? dialogs.at(-1)) === dialog;
 };
 
-export const useAccessibleDialog = (open: boolean, onDismiss?: () => void) => {
-  const dialogRef = useRef<HTMLDivElement | null>(null);
+export const useAccessibleDialog = <
+  Element extends HTMLElement = HTMLDivElement,
+>(
+  open: boolean,
+  onDismiss?: () => void,
+) => {
+  const dialogRef = useRef<Element | null>(null);
   const invokerRef = useRef<HTMLElement | null>(null);
   const dismissRef = useRef(onDismiss);
   const titleId = useId();
@@ -68,6 +77,20 @@ export const useAccessibleDialog = (open: boolean, onDismiss?: () => void) => {
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
       const active = document.activeElement;
+
+      // Native modal controls stay in the tab order even with Safari's limited Tab navigation.
+      if (dialog instanceof HTMLDialogElement) {
+        const activeIndex = focusable.findIndex(
+          (element) => element === active,
+        );
+        const next = event.shiftKey
+          ? (focusable[activeIndex - 1] ?? last)
+          : (focusable[activeIndex + 1] ?? first);
+        event.preventDefault();
+        next.focus();
+        return;
+      }
+
       if (event.shiftKey && (active === first || !dialog.contains(active))) {
         event.preventDefault();
         last.focus();

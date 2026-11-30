@@ -2,6 +2,7 @@ import { createSlice, PayloadAction } from "@reduxjs/toolkit";
 
 type AuthState = {
   userId: string | null;
+  sessionId: string | null;
   email: string | null;
   isAuthenticated: boolean;
   authChecked: boolean;
@@ -13,6 +14,7 @@ type AuthState = {
 
 const initialState: AuthState = {
   userId: null,
+  sessionId: null,
   email: null,
   isAuthenticated: false,
   authChecked: false,
@@ -30,12 +32,14 @@ const authSlice = createSlice({
       state,
       action: PayloadAction<{
         userId: string | null;
+        sessionId: string | null;
         email: string | null;
         isAuthenticated: boolean;
         authChecked: boolean;
       }>,
     ) {
       state.userId = action.payload.userId;
+      state.sessionId = action.payload.sessionId;
       state.email = action.payload.email;
       state.isAuthenticated = action.payload.isAuthenticated;
       state.authChecked = action.payload.authChecked;

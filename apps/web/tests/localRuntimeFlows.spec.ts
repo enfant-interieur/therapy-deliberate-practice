@@ -413,7 +413,7 @@ const installMinigameRoundScaffold = async (
 };
 
 const dismissSetupWizard = async (page: Page) => {
-  const closeButton = page.getByRole("button", { name: "Close" });
+  const closeButton = page.getByRole("button", { name: "Browse for now" });
   const appeared = await closeButton
     .waitFor({ state: "visible", timeout: 3_000 })
     .then(() => true)

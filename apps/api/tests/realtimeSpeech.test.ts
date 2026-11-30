@@ -5,11 +5,7 @@ import {
   synthesizeRealtimeSpeech,
   type SpeechSocketFactory,
 } from "../src/providers/realtimeSpeech";
-import {
-  CLOUD_MODEL_ROLES,
-  REQUESTED_ROUTINE_MODEL,
-  REQUESTED_ROUTINE_MODEL_AVAILABLE,
-} from "@deliberate/shared";
+import { CLOUD_MODEL_ROLES } from "@deliberate/shared";
 
 function fixture(mode = "ok", returnedText = "Bonjour.") {
   const sent: Record<string, any>[] = [],
@@ -83,11 +79,9 @@ const input = {
   text: "Bonjour.",
 };
 
-test("current model roles retain real model identities and do not fabricate 6.1 Luna availability", () => {
-  assert.equal(CLOUD_MODEL_ROLES.reasoning, "gpt-6.1-sol");
+test("cloud model roles identify the selected analysis, routine and speech models", () => {
+  assert.equal(CLOUD_MODEL_ROLES.reasoning, "gpt-6.2-sol");
   assert.equal(CLOUD_MODEL_ROLES.routine, "gpt-6-luna");
-  assert.equal(REQUESTED_ROUTINE_MODEL, "gpt-6.1-luna");
-  assert.equal(REQUESTED_ROUTINE_MODEL_AVAILABLE, false);
   assert.equal(CLOUD_MODEL_ROLES.transcription, "gpt-transcribe");
   assert.equal(CLOUD_MODEL_ROLES.speech, "gpt-realtime-2.1-mini");
 });

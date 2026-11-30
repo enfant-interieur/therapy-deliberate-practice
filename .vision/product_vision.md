@@ -22,6 +22,8 @@ The **history, profile, public profile, and leaderboard views** help learners re
 
 The **settings and help areas** explain cloud/local choices, privacy, retention, pairing, supported platforms, installer availability, model size and compatibility, and recovery. They must never present unsigned workflow artifacts as a public release.
 
+The **inference setup dialog** lets a signed-in learner choose where their recordings are transcribed and where their responses are evaluated. The first screen offers the path that needs the fewest steps. Personal project keys, desktop pairing and provider details have separate views. Settings reopens the same flow when a learner wants to change their choice.
+
 The **desktop Local Runtime application** is a compact control centre. It shows whether the gateway is stopped, starting, ready, degraded, or blocked; safely manages one process; exposes a masked pairing key; identifies pending restart requirements; reports authoritative configuration/data/cache locations; and presents model load, diagnostic, and recovery states without leaking content.
 
 The **administrator workspace** lets authorized curators manage tasks, authors, criteria, examples, interactions, translations, publication state, bulk actions, source parsing, and queued patient-audio work. Failed operations preserve editable content and never partially corrupt the published schema.

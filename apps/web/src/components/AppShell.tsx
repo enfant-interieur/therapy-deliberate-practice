@@ -3,6 +3,8 @@ import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useAppDispatch, useAppSelector } from "../store/hooks";
 import {
+  api,
+  type UserSettings,
   useGetAdminWhoamiQuery,
   useGetMeQuery,
   useGetMeSettingsQuery,
@@ -12,6 +14,11 @@ import { signOut } from "../auth/client";
 import { useAuthSync } from "../auth/useAuthSync";
 import { hydrateSettings } from "../store/settingsSlice";
 import { AiSetupModal } from "./AiSetupModal";
+import {
+  hasInferenceSetup,
+  rememberSetupDismissal,
+  wasSetupDismissed,
+} from "../inference/setup";
 import { Tooltip } from "./Tooltip";
 import { Drawer } from "./Drawer";
 import { useMediaQuery } from "../hooks/useMediaQuery";
@@ -27,7 +34,7 @@ const linkClass = ({ isActive }: { isActive: boolean }) =>
 export const AppShell = () => {
   const { t, i18n } = useTranslation();
   const dispatch = useAppDispatch();
-  const { isAdmin, isAuthenticated, authChecked, email, userId } =
+  const { isAdmin, isAuthenticated, authChecked, email, sessionId } =
     useAppSelector((state) => state.auth);
   const isAppShellHidden = useAppSelector(
     (state) => state.minigames.ui.appShellHidden,
@@ -53,7 +60,26 @@ export const AppShell = () => {
   const displayName = profileData?.display_name ?? email ?? "";
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
-  const [showAiSetup, setShowAiSetup] = useState(false);
+  const [requestedSetupSession, setRequestedSetupSession] = useState<
+    string | null
+  >(null);
+  const [dismissedSetupSession, setDismissedSetupSession] = useState<
+    string | null
+  >(null);
+  const shouldOfferSetup =
+    sessionId &&
+    authChecked &&
+    isAuthenticated &&
+    settingsData &&
+    (requestedSetupSession === sessionId ||
+      (!isAuthPage &&
+        !isOpenAiSettingsLink &&
+        location.pathname !== "/help/local-suite" &&
+        !location.pathname.startsWith("/admin") &&
+        !isAppShellHidden &&
+        dismissedSetupSession !== sessionId &&
+        !wasSetupDismissed(sessionId) &&
+        !hasInferenceSetup(settingsData)));
   const userMenuRef = useRef<HTMLDivElement | null>(null);
   useAuthSync();
   const [logoutFailed, setLogoutFailed] = useState(false);
@@ -81,25 +107,6 @@ export const AppShell = () => {
       dispatch(hydrateSettings(settingsData));
     }
   }, [settingsData, dispatch]);
-
-  useEffect(() => {
-    if (
-      !authChecked ||
-      !isAuthenticated ||
-      !settingsData ||
-      isOpenAiSettingsLink
-    )
-      return;
-    const dismissed = window.sessionStorage.getItem("aiSetupDismissed") === "1";
-    if (dismissed) return;
-    const missingLocal =
-      !settingsData.localAiBaseUrl &&
-      (!settingsData.localLlmUrl || !settingsData.localSttUrl);
-    const missingOpenAi = !settingsData.hasOpenAiKey;
-    if (missingLocal || missingOpenAi) {
-      setShowAiSetup(true);
-    }
-  }, [authChecked, isAuthenticated, isOpenAiSettingsLink, settingsData]);
 
   useEffect(() => {
     if (data) {
@@ -166,7 +173,29 @@ export const AppShell = () => {
   };
 
   const openAiSetup = () => {
-    setShowAiSetup(true);
+    if (!sessionId) {
+      navigate(
+        `/login?returnTo=${encodeURIComponent(location.pathname + location.search)}`,
+      );
+      return;
+    }
+    setRequestedSetupSession(sessionId);
+  };
+
+  const closeAiSetup = () => {
+    if (sessionId) {
+      rememberSetupDismissal(sessionId);
+      setDismissedSetupSession(sessionId);
+    }
+    setRequestedSetupSession(null);
+  };
+
+  const completeAiSetup = (settings: UserSettings) => {
+    dispatch(
+      api.util.updateQueryData("getMeSettings", undefined, () => settings),
+    );
+    dispatch(hydrateSettings(settings));
+    closeAiSetup();
   };
 
   const handleDrawerMinigames = () => {
@@ -193,17 +222,14 @@ export const AppShell = () => {
       <a className="studio-skip" href="#studio-main">
         {t("studio.skip")}
       </a>
-      <AiSetupModal
-        key={userId ?? "anonymous"}
-        open={showAiSetup}
-        onClose={(reason) => {
-          window.sessionStorage.setItem("aiSetupDismissed", "1");
-          setShowAiSetup(false);
-          if (reason === "skip") {
-            return;
-          }
-        }}
-      />
+      {shouldOfferSetup && settingsData && (
+        <AiSetupModal
+          key={sessionId}
+          settings={settingsData}
+          onClose={closeAiSetup}
+          onComplete={completeAiSetup}
+        />
+      )}
       {!isAppShellHidden && (
         <header className="studio-header sticky top-0 z-20 border-b border-white/5 bg-slate-950/80 backdrop-blur">
           <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-4 sm:px-6">

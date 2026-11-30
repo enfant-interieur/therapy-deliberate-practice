@@ -7,17 +7,11 @@ import type {
 import type { LlmParseResult } from "./schemas";
 
 export const CLOUD_MODEL_ROLES = {
-  reasoning: "gpt-6.1-sol",
+  reasoning: "gpt-6.2-sol",
   routine: "gpt-6-luna",
   transcription: "gpt-transcribe",
   speech: "gpt-realtime-2.1-mini",
 } as const;
-
-// The requested successor is unavailable in the account/catalogue (2026-11-06).
-// Keep the actual available routine model accurately named; never relabel or silently
-// route a request for 6.1 Luna to another model.
-export const REQUESTED_ROUTINE_MODEL = "gpt-6.1-luna";
-export const REQUESTED_ROUTINE_MODEL_AVAILABLE = false;
 
 export type TranscriptSegment = {
   text: string;

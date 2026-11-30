@@ -62,7 +62,7 @@ test("structured evaluation preserves an OpenAI authorization failure", async ()
   await assert.rejects(
     createStructuredResponse({
       apiKey: "test-key",
-      model: "gpt-6.1-sol",
+      model: "gpt-6.2-sol",
       input: "payload",
       schemaName: "TestSchema",
       schema: z.object({ ok: z.boolean() }),

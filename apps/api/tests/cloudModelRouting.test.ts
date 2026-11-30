@@ -78,7 +78,7 @@ test("Sol reasoning requests remove sampling, bound tokens/time, disable SDK ret
     signal: controller.signal,
     client: client as never,
   });
-  assert.equal(body.model, "gpt-6.1-sol");
+  assert.equal(body.model, "gpt-6.2-sol");
   assert.deepEqual(body.reasoning, { effort: "xhigh" });
   assert.equal("temperature" in body, false);
   assert.equal(body.store, false);
@@ -172,7 +172,7 @@ test("unambiguous grading guidance and therapist responses require Sol independe
         source,
         targetLanguage: "fr",
       });
-      assert.equal(request.model, "gpt-6.1-sol");
+      assert.equal(request.model, "gpt-6.2-sol");
       assert.deepEqual(request.reasoning, { effort: "xhigh" });
     } finally {
       mocked.mock.restore();
@@ -218,7 +218,7 @@ test("ambiguity escalates to Sol and failed required review never returns the Lu
             !error.message.includes("Sensitive"),
         );
       else assert.equal((await promise).task.language, "fr");
-      assert.deepEqual(models, ["gpt-6-luna", "gpt-6.1-sol"]);
+      assert.deepEqual(models, ["gpt-6-luna", "gpt-6.2-sol"]);
       const finalEvent = events.find(
         ({ event }) =>
           event ===
@@ -226,7 +226,7 @@ test("ambiguity escalates to Sol and failed required review never returns the Lu
       );
       assert.deepEqual(finalEvent?.fields.provider, {
         kind: "openai",
-        model: "gpt-6.1-sol",
+        model: "gpt-6.2-sol",
       });
       assert.ok(!JSON.stringify(events).includes("Sensitive provider body"));
     } finally {
@@ -345,7 +345,7 @@ test("actual rating and task-generation call sites select Sol xhigh with their d
     });
     assert.deepEqual(
       requests.map((request) => request.model),
-      ["gpt-6.1-sol", "gpt-6.1-sol"],
+      ["gpt-6.2-sol", "gpt-6.2-sol"],
     );
     assert.deepEqual(
       requests.map((request) => request.max_output_tokens),
