@@ -142,6 +142,13 @@ export const LibraryPage = () => {
             <p className="mt-5 max-w-xl text-base text-slate-300">
               {t("studio.library.body")}
             </p>
+            <button
+              type="button"
+              className="studio-primary mt-6"
+              onClick={() => inputRef.current?.focus()}
+            >
+              {t("library.searchLabel")}
+            </button>
           </div>
           <StudioArtwork
             scene="shelter"

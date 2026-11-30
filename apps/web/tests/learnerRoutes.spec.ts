@@ -169,6 +169,41 @@ test.describe("requirements-mapped learner routes", () => {
     await expect(page.getByText("Task not found.")).toBeVisible();
   });
 
+  for (const { width, language, label } of [
+    { width: 360, language: "fr", label: "Rechercher des tâches" },
+    { width: 768, language: "en", label: "Search tasks" },
+    { width: 1100, language: "en", label: "Search tasks" },
+  ]) {
+    test(`the library introduction leads directly to search at ${width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 720 });
+      await page.addInitScript((locale) => {
+        localStorage.setItem("i18nextLng", locale);
+      }, language);
+      await installLearnerRoutes(page);
+      await page.goto("/?q=reflect&language=en");
+
+      const shortcut = page.getByRole("button", { name: label, exact: true });
+      const search = page.getByRole("searchbox", { name: label, exact: true });
+      await expect(shortcut).toBeInViewport({ ratio: 1 });
+
+      if (width === 1100) {
+        await shortcut.focus();
+        await page.keyboard.press("Enter");
+      } else {
+        await shortcut.click();
+      }
+
+      await expect(search).toBeFocused();
+      await expect(search).toBeInViewport({ ratio: 1 });
+      await expect(search).toHaveValue("reflect");
+      await expect(page).toHaveURL(/\/\?q=reflect&language=en$/);
+      await expect(page.getByText(task.title)).toBeVisible();
+      await expectNoHorizontalOverflow(page);
+    });
+  }
+
   test("library covers loading, filtering, sorting, history, empty, error, and retry states", async ({
     page,
   }) => {
