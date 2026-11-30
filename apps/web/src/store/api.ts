@@ -9,7 +9,8 @@ import type {
   TaskExample,
   TaskInteractionExample,
   EvaluationResult,
-  CreditPackId,
+  CreditCheckoutRequest,
+  CreditPackOffer,
   CreditInputMode,
 } from "@deliberate/shared";
 
@@ -34,6 +35,7 @@ export type UserProfile = {
 export type UserSettings = {
   aiMode: "local_prefer" | "openai_only" | "local_only" | "studio_credits";
   studioCreditsAvailable?: boolean;
+  studioCreditPurchasesAvailable?: boolean;
   localAiBaseUrl: string | null;
   localSttUrl: string | null;
   localLlmUrl: string | null;
@@ -51,7 +53,7 @@ export type StudioCreditWallet = {
   rateVersion: string;
   maxAudioSeconds: number;
   ceilingMicros: Record<CreditInputMode, number>;
-  packs: Array<{ id: CreditPackId; cents: number }>;
+  packs: CreditPackOffer[];
   activity: Array<{
     id: string;
     kind: "purchase" | "assessment";
@@ -373,7 +375,7 @@ export const api = createApi({
     }),
     createStudioCreditCheckout: builder.mutation<
       { checkoutUrl: string; orderId: string },
-      { packId: CreditPackId; orderId: string }
+      CreditCheckoutRequest
     >({
       query: (body) => ({ url: "/me/credits/checkout", method: "POST", body }),
     }),

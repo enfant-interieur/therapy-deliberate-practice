@@ -729,7 +729,12 @@ export const createApiApp = ({
         settings.openai_key_ciphertext && settings.openai_key_iv,
       ),
       hasServerOpenAiKey: sharedLearnerKeyAvailable(),
-      ...(studioProvidersReady ? { studioCreditsAvailable: true } : {}),
+      ...(studioProvidersReady && studioCredits
+        ? {
+            studioCreditsAvailable: true,
+            studioCreditPurchasesAvailable: studioCredits.packs.length > 0,
+          }
+        : {}),
     };
   };
 

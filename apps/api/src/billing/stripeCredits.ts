@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { z } from "zod";
-import type { CreditPackId } from "@deliberate/shared";
+import type { CreditCheckoutRequest, CreditPackId } from "@deliberate/shared";
 import type { ApiDatabase } from "../db/types";
 import type { CreditLedgerMode, StudioCreditConfig } from "./creditConfig";
 
@@ -13,6 +13,7 @@ type CreditOrder = {
   ledger_mode: CreditLedgerMode;
   pack_id: CreditPackId;
   principal_cents: number;
+  granted_credits: number | null;
   return_origin: string;
   stripe_session_id: string | null;
   stripe_payment_intent_id: string | null;
@@ -85,40 +86,49 @@ export const makeCreditCheckout = async ({
   db,
   config,
   fetchStripe,
-  orderId,
   userId,
-  pack,
+  selection,
 }: {
   db: ApiDatabase;
   config: StudioCreditConfig;
   fetchStripe: typeof fetch;
-  orderId: string;
   userId: string;
-  pack: { id: CreditPackId; cents: number };
+  selection: CreditCheckoutRequest;
 }) => {
   const now = Date.now();
-  await db.run(sql`
-    INSERT INTO studio_credit_orders (id, user_id, ledger_mode, pack_id, principal_cents, return_origin, created_at)
-    SELECT ${orderId}, ${userId}, ${config.mode}, ${pack.id}, ${pack.cents}, ${config.returnOrigin}, ${now}
-    WHERE (SELECT COUNT(*) FROM studio_credit_orders
-      WHERE user_id = ${userId} AND ledger_mode = ${config.mode} AND created_at > ${now - CHECKOUT_AGE_MS}) < 5
-    ON CONFLICT(id) DO NOTHING
-  `);
+  const { orderId, packId, priceCents, credits } = selection;
+  const pack = config.packs.find((item) => item.id === packId);
+  const currentOffer = pack?.priceCents === priceCents && pack.credits === credits;
+  if (currentOffer) {
+    await db.run(sql`
+      INSERT INTO studio_credit_orders
+        (id, user_id, ledger_mode, pack_id, principal_cents, granted_credits, return_origin, created_at)
+      SELECT ${orderId}, ${userId}, ${config.mode}, ${pack.id}, ${pack.priceCents}, ${pack.credits}, ${config.returnOrigin}, ${now}
+      WHERE (SELECT COUNT(*) FROM studio_credit_orders
+        WHERE user_id = ${userId} AND ledger_mode = ${config.mode} AND created_at > ${now - CHECKOUT_AGE_MS}) < 5
+      ON CONFLICT(id) DO NOTHING
+    `);
+  }
   const order = await getOwnedCreditOrder(db, orderId, userId, config.mode);
+  if (config.packs.length === 0 && !order?.stripe_session_id)
+    return { kind: "paused" } as const;
+  if (!order) return { kind: currentOffer ? "conflict" : "changed" } as const;
   if (
-    !order ||
-    order.pack_id !== pack.id ||
-    order.paid_at ||
+    order.pack_id !== packId ||
+    order.paid_at !== null ||
     now - order.created_at >= CHECKOUT_AGE_MS
   )
-    return null;
+    return { kind: "conflict" } as const;
+  const grantedCredits = order.granted_credits ?? order.principal_cents;
+  if (order.principal_cents !== priceCents || grantedCredits !== credits)
+    return { kind: "changed" } as const;
   const body = new URLSearchParams({
     mode: "payment",
     "payment_method_types[0]": "card",
     "line_items[0][quantity]": "1",
     "line_items[0][price_data][currency]": "usd",
     "line_items[0][price_data][unit_amount]": String(order.principal_cents),
-    "line_items[0][price_data][product_data][name]": `${order.principal_cents} Practice Credits | Crédits de pratique`,
+    "line_items[0][price_data][product_data][name]": `${grantedCredits} Practice Credits | Crédits de pratique`,
     "metadata[studio_credit_order_id]": order.id,
     "payment_intent_data[metadata][studio_credit_order_id]": order.id,
     "adaptive_pricing[enabled]": "false",
@@ -126,17 +136,16 @@ export const makeCreditCheckout = async ({
     success_url: `${order.return_origin}/credits?checkout=returned&order=${order.id}`,
     cancel_url: `${order.return_origin}/credits?checkout=cancelled&order=${order.id}`,
   });
+  const sessionId = order.stripe_session_id;
   const checkout = await callStripe(
     config,
     fetchStripe,
-    "checkout/sessions",
+    sessionId ? `checkout/sessions/${sessionId}` : "checkout/sessions",
     checkoutSchema,
-    {
-      body,
-      requestId: `studio-credits-${order.id}`,
-    },
+    sessionId ? undefined : { body, requestId: `studio-credits-${order.id}` },
   );
   if (
+    (sessionId && checkout.id !== sessionId) ||
     checkout.metadata.studio_credit_order_id !== order.id ||
     checkout.amount_total !== order.principal_cents ||
     checkout.livemode !== (order.ledger_mode === "live") ||
@@ -152,7 +161,7 @@ export const makeCreditCheckout = async ({
   `);
   if (!saved)
     throw new Error("The Checkout session could not be bound to its order.");
-  return checkout.url;
+  return { kind: "checkout", url: checkout.url } as const;
 };
 
 const stripeEventSchema = z.object({

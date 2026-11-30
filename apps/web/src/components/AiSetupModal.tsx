@@ -150,11 +150,13 @@ export const AiSetupModal = ({
     }
   };
 
-  const studioAccess = settings.studioCreditsAvailable
-    ? "prepaid"
-    : settings.hasServerOpenAiKey && !settings.hasPersonalOpenAiKey
-      ? "shared"
-      : "unavailable";
+  const studioAccess =
+    settings.studioCreditsAvailable &&
+    settings.studioCreditPurchasesAvailable !== false
+      ? "prepaid"
+      : settings.hasServerOpenAiKey && !settings.hasPersonalOpenAiKey
+        ? "shared"
+        : "unavailable";
 
   const useStudio = () => {
     if (studioAccess === "unavailable") return;

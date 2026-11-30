@@ -1,7 +1,8 @@
 export const STUDIO_CREDITS_MODE = "studio_credits" as const;
-export const CREDIT_RATE_VERSION = "2026-11-30-standard-v1";
+export const CREDIT_RATE_VERSION = "2026-11-30-standard-v2";
+export const LEGACY_CREDIT_RATE_VERSION = "2026-11-30-standard-v1";
 export const MICROS_PER_CREDIT = 10_000;
-export const CREDIT_MARKUP_PERCENT = 5;
+export const CREDIT_PACK_MARGIN_PERCENT = 5;
 export const CREDIT_MAX_INPUT_TOKENS = 20_000;
 export const CREDIT_MAX_OUTPUT_TOKENS = 16_384;
 export const CREDIT_MAX_AUDIO_SECONDS = 120;
@@ -31,8 +32,15 @@ export const practiceComputeNanos = (
     (audioSamples * TRANSCRIPTION_NANOS_PER_SECOND) / CREDIT_AUDIO_SAMPLE_RATE,
   );
 
-export const practicePriceMicros = (computeNanos: number) =>
-  Math.ceil((computeNanos * (100 + CREDIT_MARKUP_PERCENT)) / 100_000);
+export const practicePriceMicros = (
+  computeNanos: number,
+  rateVersion = CREDIT_RATE_VERSION,
+) =>
+  Math.ceil(
+    rateVersion === LEGACY_CREDIT_RATE_VERSION
+      ? (computeNanos * 105) / 100_000
+      : computeNanos / 1000,
+  );
 
 export const practiceCeilingMicros = (mode: CreditInputMode) =>
   practicePriceMicros(
@@ -49,12 +57,25 @@ export const practiceCeilingMicros = (mode: CreditInputMode) =>
   );
 
 export const STUDIO_CREDIT_PACKS = [
-  { id: "essential", cents: 500 },
-  { id: "practice", cents: 1_500 },
-  { id: "workshop", cents: 3_000 },
+  { id: "essential", priceCents: 500 },
+  { id: "practice", priceCents: 1_500 },
+  { id: "workshop", priceCents: 3_000 },
 ] as const;
 
 export type CreditPackId = (typeof STUDIO_CREDIT_PACKS)[number]["id"];
+
+export type CreditPackOffer = {
+  id: CreditPackId;
+  priceCents: number;
+  credits: number;
+};
+
+export type CreditCheckoutRequest = {
+  orderId: string;
+  packId: CreditPackId;
+  priceCents: number;
+  credits: number;
+};
 
 export type CreditConsent = {
   rateVersion: string;

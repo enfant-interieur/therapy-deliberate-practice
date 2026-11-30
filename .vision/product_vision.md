@@ -10,7 +10,7 @@ Accounts are owned by the application through Better Auth, backed by Cloudflare 
 
 After sign-in, learners who need an AI connection choose Studio AI or Custom setup in one dialog. Studio AI uses the Studio’s hosted connection and offers prepaid Practice Credits when payments are enabled. Custom setup opens the OpenAI API key form and also offers desktop pairing.
 
-Practice Credits are an optional prepaid way to use the Studio’s individual feedback. Learners approve a maximum for each response and use only the measured inference price plus a five percent Studio markup. Stripe Checkout collects payments and the account shows balance and activity. Local practice and personal provider users use their own connections.
+Practice Credits are an optional prepaid way to use the Studio’s individual feedback. The pack price covers inference and other direct costs and reserves five percent for the Studio. Learners see the price and the credits included before payment. Each response uses credits at the provider’s published rates up to a maximum the learner approves. Stripe Checkout collects payments and the account shows balance and activity. Local practice and personal provider users use their own connections.
 
 ## Main product surfaces
 

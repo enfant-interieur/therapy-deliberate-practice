@@ -23,6 +23,8 @@ const checkoutRequestSchema = z
   .object({
     packId: z.enum(STUDIO_CREDIT_PACKS.map((pack) => pack.id)),
     orderId: z.uuid(),
+    priceCents: z.number().int().min(1).max(3000),
+    credits: z.number().int().min(1).max(3000),
   })
   .strict();
 
@@ -58,7 +60,7 @@ export const registerStudioCreditRoutes = (
         typed: practiceCeilingMicros("typed"),
         audio: practiceCeilingMicros("audio"),
       },
-      packs: STUDIO_CREDIT_PACKS,
+      packs: config.packs,
     });
   });
 
@@ -77,23 +79,30 @@ export const registerStudioCreditRoutes = (
       );
       if (!request.success)
         return c.json({ code: "CREDIT_CHECKOUT_INVALID" }, 400);
-      const { orderId, packId } = request.data;
-      const pack = STUDIO_CREDIT_PACKS.find((item) => item.id === packId)!;
       const account = await getCreditAccount(db, user.id, config.mode);
       if (account.blocked)
         return c.json({ code: "CREDIT_ACCOUNT_BLOCKED" }, 409);
       try {
-        const checkoutUrl = await makeCreditCheckout({
+        const result = await makeCreditCheckout({
           db,
           config,
           fetchStripe,
-          orderId,
           userId: user.id,
-          pack,
+          selection: request.data,
         });
-        return checkoutUrl
-          ? c.json({ checkoutUrl, orderId })
-          : c.json({ code: "CREDIT_CHECKOUT_CONFLICT" }, 409);
+        if (result.kind === "checkout") {
+          return c.json({
+            checkoutUrl: result.url,
+            orderId: request.data.orderId,
+          });
+        }
+        if (result.kind === "paused")
+          return c.json({ code: "CREDIT_CHECKOUT_PAUSED" }, 503);
+        const code =
+          result.kind === "changed"
+            ? "CREDIT_PACK_CHANGED"
+            : "CREDIT_CHECKOUT_CONFLICT";
+        return c.json({ code }, 409);
       } catch {
         return c.json({ code: "CREDIT_CHECKOUT_UNAVAILABLE" }, 502);
       }

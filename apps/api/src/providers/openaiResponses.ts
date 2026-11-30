@@ -289,15 +289,20 @@ export const createStructuredResponse = async <T>({
           ? CREDIT_MAX_OUTPUT_TOKENS
           : maxOutputTokens,
         store: false,
-        ...(onCreditUsage ? { service_tier: "default" as const } : {}),
+        ...(onCreditUsage
+          ? {
+              service_tier: "default" as const,
+              prompt_cache_options: { mode: "explicit" as const },
+            }
+          : {}),
       },
       { timeout: timeoutMs, maxRetries: 0, signal },
     );
     if (onCreditUsage) {
       const usage = response.usage;
       const inputTokens = usage?.input_tokens ?? -1;
-      const cachedInputTokens =
-        usage?.input_tokens_details?.cached_tokens ?? -1;
+      const cachedInputTokens = usage?.input_tokens_details?.cached_tokens;
+      const cacheWriteTokens = usage?.input_tokens_details?.cache_write_tokens;
       const outputTokens = usage?.output_tokens ?? -1;
       const modelMatches =
         response.model === model ||
@@ -307,13 +312,11 @@ export const createStructuredResponse = async <T>({
         response.status !== "completed" ||
         response.service_tier !== "default" ||
         !modelMatches ||
-        ![inputTokens, cachedInputTokens, outputTokens].every(
-          Number.isSafeInteger,
-        ) ||
+        ![inputTokens, outputTokens].every(Number.isSafeInteger) ||
         inputTokens <= 0 ||
         inputTokens > CREDIT_MAX_INPUT_TOKENS ||
-        cachedInputTokens < 0 ||
-        cachedInputTokens > inputTokens ||
+        cachedInputTokens !== 0 ||
+        cacheWriteTokens !== 0 ||
         outputTokens <= 0 ||
         outputTokens > CREDIT_MAX_OUTPUT_TOKENS
       ) {

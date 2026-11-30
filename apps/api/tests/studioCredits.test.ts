@@ -11,14 +11,18 @@ import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import {
   CREDIT_RATE_VERSION,
+  LEGACY_CREDIT_RATE_VERSION,
   STUDIO_CREDITS_MODE,
+  type CreditCheckoutRequest,
+  type CreditPackOffer,
   practiceCeilingMicros,
   practiceComputeNanos,
   practicePriceMicros,
   type EvaluationInput,
 } from "@deliberate/shared";
 import { createApiApp, type ApiDependencies } from "../src/app";
-import { resolveEnv } from "../src/env";
+import { resolveEnv, type RuntimeEnv } from "../src/env";
+import { resolveCreditConfig } from "../src/billing/creditConfig";
 import { ensureSchema } from "../src/db/init";
 import { createSqliteDb } from "../src/db/sqlite";
 import {
@@ -41,13 +45,20 @@ import { authTestBindings, createManagedSessionHeaders } from "./authFixture";
 
 const signingSecret = "whsec_fixture_for_unit_tests";
 const selectedMode = STUDIO_CREDITS_MODE;
+const essential = {
+  packId: "essential",
+  priceCents: 500,
+  credits: 400,
+} as const;
+const essentialMicros = 4_000_000;
+const afterRefundMicros = 3_200_000;
 const quote = (inputMode: "typed" | "audio") => ({
   rateVersion: CREDIT_RATE_VERSION,
   maxMicros: practiceCeilingMicros(inputMode),
 });
 const usage = {
   inputTokens: 2_400,
-  cachedInputTokens: 1_000,
+  cachedInputTokens: 0,
   outputTokens: 1_000,
 };
 const fixtureEvaluation = (input: EvaluationInput) => ({
@@ -95,13 +106,16 @@ const createHarness = async (context: TestContext, synthetic = true) => {
   const dbPath = path.join(directory, "app.sqlite");
   ensureSchema(dbPath);
   const db = createSqliteDb(dbPath);
-  const env = resolveEnv({
+  const bindings = {
     ...authTestBindings,
     STUDIO_CREDITS_MODE: "test",
     STRIPE_CREDITS_SECRET_KEY: "rk_test_fixture",
     STRIPE_CREDITS_WEBHOOK_SECRET: signingSecret,
     STUDIO_CREDITS_OPENAI_API_KEY: "ignored-must-not-reach-a-provider",
-  });
+    STUDIO_CREDITS_VARIABLE_COST_BPS: "500",
+    STUDIO_CREDITS_FIXED_COST_USD_CENTS: "50",
+  };
+  const env = resolveEnv(bindings);
   assert.equal(env.studioCredits?.openAiKey, "");
   const now = Date.now();
   await db.insert(users).values({
@@ -193,6 +207,10 @@ const createHarness = async (context: TestContext, synthetic = true) => {
       orderId = body.get("metadata[studio_credit_order_id]") ?? undefined;
       assert.equal(body.get("line_items[0][price_data][unit_amount]"), "500");
       assert.equal(
+        body.get("line_items[0][price_data][product_data][name]"),
+        "400 Practice Credits | Crédits de pratique",
+      );
+      assert.equal(
         body.get("payment_intent_data[metadata][studio_credit_order_id]"),
         orderId,
       );
@@ -283,22 +301,24 @@ const createHarness = async (context: TestContext, synthetic = true) => {
       };
     },
   };
-  const app = createApiApp({
-    env,
-    db,
-    fetchStripe,
-    providerOverrides: synthetic ? providerOverrides : undefined,
-    tts: {
-      storage: {
-        headObject: async () => ({ exists: false }),
-        putObject: async () => ({}),
-        getObject: async () => ({
-          body: new Uint8Array(),
-          contentType: "audio/wav",
-        }),
+  const makeApp = (runtime: RuntimeEnv) =>
+    createApiApp({
+      env: runtime,
+      db,
+      fetchStripe,
+      providerOverrides: synthetic ? providerOverrides : undefined,
+      tts: {
+        storage: {
+          headObject: async () => ({ exists: false }),
+          putObject: async () => ({}),
+          getObject: async () => ({
+            body: new Uint8Array(),
+            contentType: "audio/wav",
+          }),
+        },
       },
-    },
-  });
+    });
+  let app = makeApp(env);
   const headers = await createManagedSessionHeaders(db, env, "learner-1");
   const otherHeaders = await createManagedSessionHeaders(db, env, "learner-2");
   const call = (
@@ -323,14 +343,16 @@ const createHarness = async (context: TestContext, synthetic = true) => {
       balanceMicros: number;
       availableMicros: number;
       blocked: boolean;
-      activity: unknown[];
+      packs: CreditPackOffer[];
+      activity: Array<{ amountMicros: number; reversalMicros: number }>;
     }>;
   };
   const initialOrderId = crypto.randomUUID();
-  const checkout = () =>
+  const checkout = (terms: Partial<CreditCheckoutRequest> = {}) =>
     call("/api/v1/me/credits/checkout", {
-      packId: "essential",
+      ...essential,
       orderId: initialOrderId,
+      ...terms,
     });
   const event = (
     type: string,
@@ -396,6 +418,15 @@ const createHarness = async (context: TestContext, synthetic = true) => {
     markPaid,
     paidRequest,
     initialOrderId,
+    setCosts: (bps: string, fixed: string) => {
+      app = makeApp(
+        resolveEnv({
+          ...bindings,
+          STUDIO_CREDITS_VARIABLE_COST_BPS: bps,
+          STUDIO_CREDITS_FIXED_COST_USD_CENTS: fixed,
+        }),
+      );
+    },
     evaluationCalled,
     pauseNextRefundRead: () => {
       const gate = {
@@ -421,15 +452,144 @@ const createHarness = async (context: TestContext, synthetic = true) => {
 };
 
 test("credit ceilings, cached tokens and recorded audio price are calculated in integers", () => {
-  assert.equal(practiceCeilingMicros("typed"), 214_032);
-  assert.equal(practiceCeilingMicros("audio"), 223_482);
+  assert.equal(practiceCeilingMicros("typed"), 203_840);
+  assert.equal(practiceCeilingMicros("audio"), 212_840);
   assert.equal(
     practicePriceMicros(practiceComputeNanos(usage, 16_000)),
+    14_875,
+  );
+  assert.equal(
+    practicePriceMicros(
+      practiceComputeNanos({ ...usage, cachedInputTokens: 1_000 }, 16_000),
+      LEGACY_CREDIT_RATE_VERSION,
+    ),
     13_624,
   );
   assert.equal(countCreditAudioSamples(pcmWav(16_000), "audio/wav"), 16_000);
   assert.equal(countCreditAudioSamples(pcmWav(1_920_001), "audio/wav"), null);
   assert.equal(countCreditAudioSamples(pcmWav(100), "audio/ogg"), null);
+});
+
+test("pack grants reserve the full direct cost budget and five percent of each sale", () => {
+  const config = {
+    mode: "live",
+    stripeKey: "rk_live_fixture",
+    stripeWebhookSecret: signingSecret,
+    openAiKey: "synthetic-only",
+    authBaseUrl: "https://app.example.com",
+  };
+  const packs = resolveCreditConfig({
+    ...config,
+    variableCostBps: "500",
+    fixedCostCents: "50",
+  })!.packs;
+  assert.deepEqual(packs, [
+    { id: "essential", priceCents: 500, credits: 400 },
+    { id: "practice", priceCents: 1_500, credits: 1_300 },
+    { id: "workshop", priceCents: 3_000, credits: 2_650 },
+  ]);
+  for (const { priceCents, credits } of packs) {
+    assert.equal(
+      priceCents - credits - (priceCents * 0.05 + 50),
+      priceCents * 0.05,
+    );
+  }
+  const rounded = resolveCreditConfig({
+    ...config,
+    variableCostBps: "325",
+    fixedCostCents: "30",
+  })!.packs;
+  assert.deepEqual(
+    rounded.map((pack) => pack.credits),
+    [428, 1346, 2722],
+  );
+  for (const variableCostBps of [undefined, "", "-2", "325.5", "10001"]) {
+    assert.deepEqual(
+      resolveCreditConfig({
+        ...config,
+        variableCostBps,
+        fixedCostCents: "50",
+      })?.packs,
+      [],
+    );
+  }
+  assert.deepEqual(
+    resolveCreditConfig({
+      ...config,
+      variableCostBps: "500",
+    })?.packs,
+    [],
+  );
+  assert.deepEqual(
+    resolveCreditConfig({
+      ...config,
+      variableCostBps: "500",
+      fixedCostCents: "450",
+    })?.packs,
+    [],
+  );
+});
+
+test("checkout rejects stale terms before creating an order and honors the saved offer on retry", async (context) => {
+  const h = await createHarness(context);
+  assert.equal((await h.pick()).status, 200);
+  for (const terms of [{ priceCents: 499 }, { credits: 500 }]) {
+    const stale = await h.checkout(terms);
+    assert.equal(stale.status, 409);
+    assert.deepEqual(await stale.json(), { code: "CREDIT_PACK_CHANGED" });
+  }
+  assert.equal(h.calls.stripeCheckout, 0);
+  assert.equal(
+    await h.db.get(sql`SELECT id FROM studio_credit_orders`),
+    undefined,
+  );
+
+  assert.equal((await h.checkout()).status, 200);
+  h.setCosts("550", "50");
+  assert.equal((await h.wallet()).packs[0].credits, 397);
+  assert.equal((await h.checkout()).status, 200);
+  assert.equal(h.calls.stripeCheckout, 1);
+  const changedOrder = await h.checkout({ credits: 397 });
+  assert.equal(changedOrder.status, 409);
+  assert.equal(h.calls.stripeCheckout, 1);
+  assert.equal(
+    (
+      await h.db.get<{ granted_credits: number }>(
+        sql`SELECT granted_credits FROM studio_credit_orders`,
+      )
+    )?.granted_credits,
+    400,
+  );
+});
+
+test("pausing purchases leaves signed payment confirmation and practice available", async (context) => {
+  const h = await createHarness(context);
+  assert.equal((await h.pick()).status, 200);
+  assert.equal((await h.checkout()).status, 200);
+  h.setCosts("", "50");
+  const settings = await h.call("/api/v1/me/settings");
+  assert.equal(settings.status, 200);
+  assert.equal(
+    ((await settings.json()) as { studioCreditPurchasesAvailable: boolean })
+      .studioCreditPurchasesAvailable,
+    false,
+  );
+  const paused = await h.checkout({ orderId: crypto.randomUUID() });
+  assert.equal(paused.status, 503);
+  assert.deepEqual(await paused.json(), { code: "CREDIT_CHECKOUT_PAUSED" });
+  assert.equal((await h.checkout()).status, 200);
+  assert.equal((await h.checkout({ credits: 397 })).status, 409);
+  assert.equal(h.calls.stripeCheckout, 1);
+  assert.deepEqual((await h.wallet()).packs, []);
+
+  h.markPaid();
+  assert.equal((await h.event("checkout.session.completed")).status, 200);
+  assert.equal((await h.wallet()).balanceMicros, essentialMicros);
+  assert.equal(
+    (await h.call("/api/v1/practice/run", h.paidRequest())).status,
+    200,
+  );
+  assert.equal(h.calls.evaluate, 1);
 });
 
 test("signed checkout owns the purchase, tolerates duplicates and precedes one exact typed and spoken debit", async (context) => {
@@ -442,7 +602,7 @@ test("signed checkout owns the purchase, tolerates duplicates and precedes one e
     (
       await h.call(
         "/api/v1/me/credits/checkout",
-        { orderId: h.initialOrderId, packId: "essential" },
+        { ...essential, orderId: h.initialOrderId },
         { other: true },
       )
     ).status,
@@ -479,7 +639,7 @@ test("signed checkout owns the purchase, tolerates duplicates and precedes one e
   for (let count = 0; count < 2; count += 1) {
     assert.equal((await h.event("checkout.session.completed")).status, 200);
   }
-  assert.equal((await h.wallet()).balanceMicros, 5_000_000);
+  assert.equal((await h.wallet()).balanceMicros, essentialMicros);
   const { credit_consent: _consent, ...withoutConsent } = paid;
   assert.equal((await run(withoutConsent)).status, 409);
   assert.equal(
@@ -539,7 +699,7 @@ test("signed checkout owns the purchase, tolerates duplicates and precedes one e
   assert.equal(h.calls.evaluate, 2);
   assert.equal(
     (await h.wallet()).balanceMicros,
-    5_000_000 - typed - spokenCost,
+    essentialMicros - typed - spokenCost,
   );
 
   assert.equal((await h.pick(false, "local_only")).status, 200);
@@ -561,7 +721,10 @@ test("out-of-order reversals reconcile current Stripe state and release failed r
     503,
   );
   assert.equal((await h.event("checkout.session.completed")).status, 200);
-  assert.equal((await h.wallet()).balanceMicros, 4_000_000);
+  const partlyRefunded = await h.wallet();
+  assert.equal(partlyRefunded.balanceMicros, afterRefundMicros);
+  assert.equal(partlyRefunded.activity[0].amountMicros, essentialMicros);
+  assert.equal(partlyRefunded.activity[0].reversalMicros, 800_000);
 
   h.setRefunds([
     { id: "re_one", amount: 100, status: "succeeded" },
@@ -575,7 +738,7 @@ test("out-of-order reversals reconcile current Stripe state and release failed r
   ]);
   assert.equal((await h.event("refund.failed")).status, 200);
   assert.equal((await h.wallet()).blocked, false);
-  assert.equal((await h.wallet()).balanceMicros, 4_000_000);
+  assert.equal((await h.wallet()).balanceMicros, afterRefundMicros);
 
   h.setDisputes([{ id: "dp_one", amount: 500, status: "needs_response" }]);
   assert.equal((await h.event("charge.dispute.created")).status, 200);
@@ -584,7 +747,7 @@ test("out-of-order reversals reconcile current Stripe state and release failed r
   assert.equal((await h.event("charge.dispute.closed")).status, 200);
   assert.equal((await h.event("charge.dispute.created")).status, 200);
   assert.equal((await h.wallet()).blocked, false);
-  assert.equal((await h.wallet()).balanceMicros, 4_000_000);
+  assert.equal((await h.wallet()).balanceMicros, afterRefundMicros);
 
   h.setDisputes([{ id: "dp_two", amount: 500, status: "lost" }]);
   assert.equal((await h.event("charge.dispute.closed")).status, 200);
@@ -614,8 +777,8 @@ test(
     }
     assert.equal((await olderPayment).status, 200);
     const wallet = await h.wallet();
-    assert.equal(wallet.balanceMicros, 4_000_000);
-    assert.equal(wallet.availableMicros, 4_000_000);
+    assert.equal(wallet.balanceMicros, afterRefundMicros);
+    assert.equal(wallet.availableMicros, afterRefundMicros);
     assert.equal(wallet.blocked, false);
     assert.equal(wallet.activity.length, 1);
   },
@@ -640,7 +803,7 @@ test("checking an unreceived attempt permits a retry without charging the delaye
   assert.deepEqual(await missing.json(), { status: "retry" });
   assert.equal((await h.call("/api/v1/practice/run", payload)).status, 409);
   assert.equal(h.calls.evaluate, 0);
-  assert.equal((await h.wallet()).balanceMicros, 5_000_000);
+  assert.equal((await h.wallet()).balanceMicros, essentialMicros);
 });
 
 test("practice failures release their reservation while concurrent requests cannot start a second paid run", async (context) => {
@@ -665,7 +828,7 @@ test("practice failures release their reservation while concurrent requests cann
     delayed.resolve();
   }
   assert.equal((await first).status, 422);
-  assert.equal((await h.wallet()).availableMicros, 5_000_000);
+  assert.equal((await h.wallet()).availableMicros, essentialMicros);
   assert.equal((await h.call("/api/v1/practice/run", paid)).status, 409);
   assert.equal(h.calls.evaluate, 1);
 });
@@ -681,7 +844,7 @@ test("test payment configuration without synthetic adapters cannot run paid infe
   assert.deepEqual(h.calls, { stripeCheckout: 0, evaluate: 0, transcribe: 0 });
 });
 
-test("D1 uses current unexpired reservations and rolls back a late completion", async () => {
+test("D1 migrates old grants and rates, rounds partial reversals and rolls back a late completion", async () => {
   const worker = new Miniflare(
     convertV4MiniflareOptions({
       modules: true,
@@ -720,6 +883,50 @@ test("D1 uses current unexpired reservations and rolls back a late completion", 
       INSERT INTO studio_credit_orders (id, user_id, ledger_mode, pack_id, principal_cents, return_origin, created_at, paid_at)
       VALUES ('order', 'owner', 'test', 'essential', 500, 'http://localhost', ${Date.now()}, ${Date.now()})
     `);
+    await db.run(sql`
+      INSERT INTO studio_credit_attempts
+        (id, user_id, ledger_mode, session_item_id, input_mode, response_digest,
+         rate_version, maximum_micros, state, created_at, expires_at)
+      VALUES ('legacy', 'owner', 'test', 'item', 'typed', 'old-hash', ${LEGACY_CREDIT_RATE_VERSION},
+        214032, 'held', ${Date.now()}, ${Date.now() + 60_000})
+    `);
+    const packMigration = readFileSync(
+      new URL(
+        "../../worker/migrations/0021_studio_credit_pack_grants.sql",
+        import.meta.url,
+      ),
+      "utf8",
+    );
+    await handle.batch(
+      packMigration
+        .replace(/--.*$/gm, "")
+        .split(";")
+        .map((statement) => statement.trim())
+        .filter(Boolean)
+        .map((statement) => handle.prepare(statement)),
+    );
+    assert.equal(
+      (await getCreditAccount(db, "owner", "test")).balanceMicros,
+      5_000_000,
+    );
+    await db.run(sql`
+      INSERT INTO studio_credit_orders
+        (id, user_id, ledger_mode, pack_id, principal_cents, granted_credits, return_origin, created_at, paid_at, reversed_cents)
+      VALUES ('new-order', 'another', 'test', 'practice', 1500, 1300, 'http://localhost',
+        ${Date.now()}, ${Date.now()}, 1)
+    `);
+    assert.equal(
+      (await getCreditAccount(db, "another", "test")).balanceMicros,
+      13_000_000 - 8_667,
+    );
+    await db.run(
+      sql`UPDATE studio_credit_orders SET reversed_cents = 1500 WHERE id = 'new-order'`,
+    );
+    assert.equal(
+      (await getCreditAccount(db, "another", "test")).balanceMicros,
+      0,
+    );
+
     const reserve = (id: string) =>
       reserveCreditAttempt(db, {
         id,
@@ -746,6 +953,20 @@ test("D1 uses current unexpired reservations and rolls back a late completion", 
           .set({ completed: Date.now() })
           .where(eq(attemptsTable.id, row.id)),
       ]);
+    const legacy = await getCreditAttempt(db, "legacy");
+    assert.ok(legacy);
+    await db.run(
+      sql`INSERT INTO attempts VALUES ('legacy', 'owner', 'item', NULL)`,
+    );
+    await complete(legacy);
+    const legacyCharge = practicePriceMicros(
+      modelCost,
+      LEGACY_CREDIT_RATE_VERSION,
+    );
+    assert.equal(
+      (await getCreditAttempt(db, "legacy"))?.charged_micros,
+      legacyCharge,
+    );
     const first = await reserve("old");
     assert.equal(first.kind, "reserved");
     if (first.kind !== "reserved") throw new Error("Expected a hold.");
@@ -771,7 +992,7 @@ test("D1 uses current unexpired reservations and rolls back a late completion", 
     assert.equal((await reserve("new")).kind, "replay");
     assert.equal(
       (await getCreditAccount(db, "owner", "test")).balanceMicros,
-      5_000_000 - practicePriceMicros(modelCost),
+      5_000_000 - legacyCharge - practicePriceMicros(modelCost),
     );
     assert.equal(
       (await getCreditAccount(db, "owner", "live")).balanceMicros,

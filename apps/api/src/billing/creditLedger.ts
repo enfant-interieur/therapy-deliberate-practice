@@ -178,7 +178,7 @@ export const stageCreditCost = (
   attempt: CreditAttempt,
   computeNanos: number,
 ) => {
-  const amount = practicePriceMicros(computeNanos);
+  const amount = practicePriceMicros(computeNanos, attempt.rate_version);
   if (
     !Number.isSafeInteger(computeNanos) ||
     amount <= 0 ||
@@ -229,9 +229,10 @@ export const getCreditActivity = (
     reversalMicros: number;
     computeNanos: number | null;
   }>(sql`
-    SELECT id, 'purchase' AS kind, paid_at AS at, principal_cents * 10000 AS amountMicros,
-      reversed_cents * 10000 AS reversalMicros, NULL AS computeNanos
-    FROM studio_credit_orders WHERE user_id = ${userId} AND ledger_mode = ${mode} AND paid_at IS NOT NULL
+    SELECT id, 'purchase' AS kind, paid_at AS at, granted_micros AS amountMicros,
+      reversed_micros AS reversalMicros, NULL AS computeNanos
+    FROM studio_credit_order_amounts
+    WHERE user_id = ${userId} AND ledger_mode = ${mode} AND paid_at IS NOT NULL
     UNION ALL
     SELECT id, 'assessment', settled_at, charged_micros, 0, compute_nanos
     FROM studio_credit_attempts WHERE user_id = ${userId} AND ledger_mode = ${mode} AND state = 'settled'

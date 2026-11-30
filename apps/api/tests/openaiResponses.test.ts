@@ -115,6 +115,8 @@ test("metered feedback counts the full structured prompt and verifies Standard u
   const usage: unknown[] = [];
   let count = 20_000;
   let tier = "default";
+  let reads = 0;
+  let writes = 0;
   const client = {
     responses: {
       inputTokens: {
@@ -138,7 +140,10 @@ test("metered feedback counts the full structured prompt and verifies Standard u
           service_tier: tier,
           usage: {
             input_tokens: 20_000,
-            input_tokens_details: { cached_tokens: 1200 },
+            input_tokens_details: {
+              cached_tokens: reads,
+              cache_write_tokens: writes,
+            },
             output_tokens: 16_384,
           },
         };
@@ -158,7 +163,7 @@ test("metered feedback counts the full structured prompt and verifies Standard u
   };
   await createStructuredResponse(request);
   assert.deepEqual(usage, [
-    { inputTokens: 20_000, cachedInputTokens: 1200, outputTokens: 16_384 },
+    { inputTokens: 20_000, cachedInputTokens: 0, outputTokens: 16_384 },
   ]);
   assert.deepEqual(
     calls.map((call) => call.kind),
@@ -168,6 +173,8 @@ test("metered feedback counts the full structured prompt and verifies Standard u
   assert.equal(calls[0].body.instructions, calls[1].body.instructions);
   assert.equal(calls[1].body.max_output_tokens, 16_384);
   assert.equal(calls[1].body.service_tier, "default");
+  assert.deepEqual(calls[1].body.prompt_cache_options, { mode: "explicit" });
+  assert.equal(calls[1].body.input, "response");
   assert.equal(calls[1].body.store, false);
   assert.ok(calls.every((call) => call.options.maxRetries === 0));
 
@@ -179,6 +186,12 @@ test("metered feedback counts the full structured prompt and verifies Standard u
   );
   count = 20_000;
   tier = "priority";
+  await assert.rejects(createStructuredResponse(request));
+  tier = "default";
+  writes = 3_000;
+  await assert.rejects(createStructuredResponse(request));
+  writes = 0;
+  reads = 1_200;
   await assert.rejects(createStructuredResponse(request));
   assert.equal(usage.length, 1);
 });

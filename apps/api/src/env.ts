@@ -9,6 +9,8 @@ export type EnvBindings = {
   AI_MODE?: string;
   OPENAI_API_KEY?: string;
   STUDIO_CREDITS_MODE?: string;
+  STUDIO_CREDITS_VARIABLE_COST_BPS?: string;
+  STUDIO_CREDITS_FIXED_COST_USD_CENTS?: string;
   STUDIO_CREDITS_OPENAI_API_KEY?: string;
   STRIPE_CREDITS_SECRET_KEY?: string;
   STRIPE_CREDITS_WEBHOOK_SECRET?: string;
@@ -115,6 +117,8 @@ export const resolveEnv = (bindings: EnvBindings): RuntimeEnv => ({
   openaiApiKey: bindings.OPENAI_API_KEY ?? "",
   studioCredits: resolveCreditConfig({
     mode: bindings.STUDIO_CREDITS_MODE,
+    variableCostBps: bindings.STUDIO_CREDITS_VARIABLE_COST_BPS,
+    fixedCostCents: bindings.STUDIO_CREDITS_FIXED_COST_USD_CENTS,
     openAiKey:
       bindings.STUDIO_CREDITS_OPENAI_API_KEY === bindings.OPENAI_API_KEY
         ? undefined

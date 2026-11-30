@@ -2,7 +2,7 @@ import path from "node:path";
 import { test, type Page } from "@playwright/test";
 import {
   CREDIT_RATE_VERSION,
-  STUDIO_CREDIT_PACKS,
+  type CreditPackOffer,
   practiceCeilingMicros,
 } from "@deliberate/shared";
 import type { UserSettings } from "../src/store/api";
@@ -18,6 +18,11 @@ const creditQuote = {
   typed: practiceCeilingMicros("typed"),
   audio: practiceCeilingMicros("audio"),
 };
+const packOffers: CreditPackOffer[] = [
+  { id: "essential", priceCents: 500, credits: 400 },
+  { id: "practice", priceCents: 1_500, credits: 1_300 },
+  { id: "workshop", priceCents: 3_000, credits: 2_650 },
+];
 const syntheticTask = {
   id: "credit-task",
   slug: "credit-task",
@@ -70,6 +75,7 @@ const installCredits = async (
   let settings: UserSettings = {
     aiMode: initial,
     studioCreditsAvailable: true,
+    studioCreditPurchasesAvailable: true,
     localAiBaseUrl: DEFAULT_GATEWAY_ORIGIN,
     localSttUrl: null,
     localLlmUrl: null,
@@ -88,6 +94,7 @@ const installCredits = async (
   let savedFeedback: unknown;
 
   let currentBalance = balance;
+  let currentPacks = packOffers;
   await page.route("**/api/v1/me/settings", async (route) => {
     if (route.request().method() === "PUT")
       settings = { ...settings, ...route.request().postDataJSON() };
@@ -104,7 +111,7 @@ const installCredits = async (
       rateVersion: CREDIT_RATE_VERSION,
       maxAudioSeconds: 120,
       ceilingMicros: creditQuote,
-      packs: STUDIO_CREDIT_PACKS,
+      packs: currentPacks,
       activity: [],
       order: order
         ? { id: order, status: orderPaid ? "paid" : "pending" }
@@ -114,6 +121,14 @@ const installCredits = async (
   await page.route("**/api/v1/me/credits/checkout", (route) => {
     const payload = route.request().postDataJSON();
     calls.checkout.push(payload);
+    const pack = currentPacks.find((offer) => offer.id === payload.packId);
+    if (!currentPacks.length)
+      return fulfillJson(route, { code: "CREDIT_CHECKOUT_PAUSED" }, 503);
+    if (
+      pack?.priceCents !== payload.priceCents ||
+      pack?.credits !== payload.credits
+    )
+      return fulfillJson(route, { code: "CREDIT_PACK_CHANGED" }, 409);
     return fulfillJson(route, {
       checkoutUrl: "https://checkout.stripe.com/c/pay/cs_test_fixture",
       orderId: payload.orderId,
@@ -166,7 +181,7 @@ const installCredits = async (
   await page.route("**/api/v1/practice/run", (route) => {
     const payload = route.request().postDataJSON();
     calls.practice.push(payload);
-    const charge = payload.input_mode === "audio" ? 13_624 : 13_545;
+    const charge = payload.input_mode === "audio" ? 14_875 : 14_800;
     if (payload.credit_consent) currentBalance -= charge;
     const response = {
       requestId: "synthetic-practice",
@@ -182,7 +197,7 @@ const installCredits = async (
         ? {
             credit_receipt: {
               chargedMicros: charge,
-              computeNanos: 12_900_000,
+              computeNanos: charge * 1000,
               rateVersion: CREDIT_RATE_VERSION,
             },
           }
@@ -234,12 +249,16 @@ const installCredits = async (
   });
   return {
     calls,
+    setPackOffers: (offers: CreditPackOffer[]) => {
+      currentPacks = offers;
+      settings.studioCreditPurchasesAvailable = offers.length > 0;
+    },
     interruptNextResponse: () => {
       loseNextReply = true;
     },
     confirmOrder: () => {
       orderPaid = true;
-      currentBalance = 5_000_000;
+      currentBalance = 4_000_000;
     },
   };
 };
@@ -292,21 +311,26 @@ test("new learners can choose Studio, select a pack, and see completion only whe
     page.getByRole("heading", { name: "Practice Credits" }),
   ).toBeVisible();
   await expect(
-    page.getByText("At least 22 spoken responses with feedback"),
+    page.getByText("At least 18 spoken responses with feedback"),
   ).toBeVisible();
-  await expect(page.getByText(/published rate plus 5%/)).toBeVisible();
+  await expect(page.getByText(/sets aside 5% to run the Studio/)).toBeVisible();
   await expectNoSeriousAccessibilityViolations(page);
   await takePreview(page, "practice-credits-desktop.png");
-  await page.getByText("1,500 credits", { exact: true }).click();
+  await page.getByText("1,300 credits", { exact: true }).click();
   await expect(
-    page.getByRole("radio", { name: /Practice.*1,500 credits/ }),
+    page.getByRole("radio", { name: /Practice.*1,300 credits/ }),
   ).toBeChecked();
   await page.getByRole("button", { name: /Continue to payment.*15/ }).click();
   await expect(
     page.getByRole("heading", { name: "Synthetic secure checkout" }),
   ).toBeVisible();
   expect(fixture.calls.checkout).toEqual([
-    { packId: "practice", orderId: expect.any(String) },
+    {
+      packId: "practice",
+      orderId: expect.any(String),
+      priceCents: 1500,
+      credits: 1300,
+    },
   ]);
 
   await page.goto("/credits?checkout=cancelled&order=" + exampleOrder);
@@ -321,7 +345,7 @@ test("new learners can choose Studio, select a pack, and see completion only whe
   await page.getByRole("button", { name: "Check again" }).click();
   await expect(page.getByText(/Payment confirmed/)).toBeVisible();
   await expect(
-    page.getByRole("link", { name: "Practice Credits. Balance 500" }),
+    page.getByRole("link", { name: "Practice Credits. Balance 400" }),
   ).toBeVisible();
   await expect(page.locator(".credit-counter-arrival img")).toHaveCount(4);
 });
@@ -356,6 +380,80 @@ test("the French mobile wallet fits at 360 px and has a reduced-motion state", a
   await takePreview(page, "practice-credits-mobile.png");
 });
 
+test("a changed offer is shown for confirmation before the browser opens Stripe", async ({
+  page,
+}) => {
+  const fixture = await installCredits(page, "studio_credits");
+  await page.goto("/credits");
+  await expect(
+    page.getByRole("radio", { name: /Essential.*400 credits.*USD/ }),
+  ).toBeChecked();
+  fixture.setPackOffers([
+    { ...packOffers[0], credits: 397 },
+    ...packOffers.slice(1),
+  ]);
+  const checkout = page.getByRole("button", { name: /Continue to payment.*5/ });
+  await checkout.click();
+  await expect(page.getByRole("alert")).toContainText("This pack has changed");
+  await expect(
+    page.getByRole("radio", { name: /Essential.*397 credits/ }),
+  ).toBeChecked();
+  await expect(page).toHaveURL(/\/credits$/);
+  expect(fixture.calls.checkout).toHaveLength(1);
+  await checkout.click();
+  await expect(
+    page.getByRole("heading", { name: "Synthetic secure checkout" }),
+  ).toBeVisible();
+  expect(fixture.calls.checkout).toEqual([
+    {
+      packId: "essential",
+      priceCents: 500,
+      credits: 400,
+      orderId: expect.any(String),
+    },
+    {
+      packId: "essential",
+      priceCents: 500,
+      credits: 397,
+      orderId: expect.any(String),
+    },
+  ]);
+  const [first, second] = fixture.calls.checkout as Array<{ orderId: string }>;
+  expect(first.orderId).not.toBe(second.orderId);
+});
+
+test("when sales pause the wallet keeps the balance and removes the payment action", async ({
+  page,
+}) => {
+  const fixture = await installCredits(page, "studio_credits", 700_000);
+  fixture.setPackOffers([]);
+  await page.goto("/credits");
+  await expect(
+    page.getByRole("heading", {
+      name: "Credit purchases are temporarily paused",
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Practice Credits. Balance 70" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: /Continue to payment/ }),
+  ).toHaveCount(0);
+  expect(fixture.calls.checkout).toHaveLength(0);
+});
+
+test("paused purchases do not appear as an available Studio setup", async ({
+  page,
+}) => {
+  const fixture = await installCredits(page, "local_prefer");
+  fixture.setPackOffers([]);
+  await page.goto("/");
+  const setup = page.getByRole("dialog");
+  await expect(setup.getByRole("button", { name: "Custom setup" })).toBeVisible();
+  await expect(setup.getByRole("button", { name: "Studio AI" })).toHaveCount(0);
+  await expect(setup.getByText(/prepaid credits from US/)).toHaveCount(0);
+});
+
 test("written feedback discloses the maximum, submits the exact quote and draws no avatar by default", async ({
   page,
 }) => {
@@ -368,7 +466,7 @@ test("written feedback discloses the maximum, submits the exact quote and draws 
   await page.getByRole("radio", { name: /^Type/ }).check();
   await page.getByLabel("Written response", { exact: true }).fill(answer);
   const action = page.getByRole("button", {
-    name: "Get feedback · up to 21.41 credits",
+    name: "Get feedback · up to 20.39 credits",
   });
   await expect(action).toBeEnabled();
   expect(fixture.calls.practice).toHaveLength(0);
@@ -379,11 +477,11 @@ test("written feedback discloses the maximum, submits the exact quote and draws 
       attempt_id: expect.any(String),
       input_mode: "typed",
       transcript_text: answer,
-      credit_consent: { rateVersion: CREDIT_RATE_VERSION, maxMicros: 214_032 },
+      credit_consent: { rateVersion: CREDIT_RATE_VERSION, maxMicros: 203_840 },
     }),
   ]);
   await expect(
-    page.getByText("Feedback saved. 1.3545 credits used."),
+    page.getByText("Feedback saved. 1.48 credits used."),
   ).toBeVisible();
 });
 
@@ -448,7 +546,9 @@ test("spoken feedback sends no audio on stop and requires the displayed-price ac
   const fixture = await installCredits(page, "studio_credits", 700_000);
   await installSyntheticMicrophone(page);
   await page.goto("/practice/credit-task?session=credit-session");
-  await expect(page.getByText(/Maximum 22.35 credits/)).toBeVisible();
+  await expect(
+    page.getByText(/Full feedback uses up to 21.29 credits/),
+  ).toBeVisible();
   await page
     .getByRole("button", { name: "Start recording", exact: true })
     .click();
@@ -456,19 +556,19 @@ test("spoken feedback sends no audio on stop and requires the displayed-price ac
     .getByRole("button", { name: "Stop recording", exact: true })
     .click();
   const action = page.getByRole("button", {
-    name: "Transcribe and assess · up to 22.35 credits",
+    name: "Transcribe and assess · up to 21.29 credits",
   });
   await expect(action).toBeEnabled();
   expect(fixture.calls.practice).toHaveLength(0);
   await action.click();
   await expect(
-    page.getByText("Feedback saved. 1.3624 credits used."),
+    page.getByText("Feedback saved. 1.4875 credits used."),
   ).toBeVisible();
   expect(fixture.calls.practice).toEqual([
     expect.objectContaining({
       input_mode: "audio",
       audio_mime: "audio/wav",
-      credit_consent: { rateVersion: CREDIT_RATE_VERSION, maxMicros: 223_482 },
+      credit_consent: { rateVersion: CREDIT_RATE_VERSION, maxMicros: 212_840 },
     }),
   ]);
   expect(
@@ -494,7 +594,7 @@ test("an interrupted spoken response can be recovered after reload and re-record
     exact: true,
   });
   const send = page.getByRole("button", {
-    name: "Transcribe and assess · up to 22.35 credits",
+    name: "Transcribe and assess · up to 21.29 credits",
   });
   const recovery = page.getByRole("button", { name: "Check feedback status" });
   await record.click();
@@ -510,7 +610,7 @@ test("an interrupted spoken response can be recovered after reload and re-record
   await expect(send).toBeDisabled();
   await recovery.click();
   await expect(
-    page.getByText("Feedback saved. 1.3624 credits used."),
+    page.getByText("Feedback saved. 1.4875 credits used."),
   ).toBeVisible();
   expect(fixture.calls.practice).toHaveLength(1);
   expect(fixture.calls.checks).toEqual([
@@ -548,7 +648,7 @@ test("a personally funded learner keeps the ordinary practice action and never l
   await expect(
     page.getByRole("link", { name: /Practice Credits/ }),
   ).toHaveCount(0);
-  await expect(page.getByText(/credits for full feedback/)).toHaveCount(0);
+  await expect(page.getByText(/Full feedback uses up to/)).toHaveCount(0);
   await page
     .getByRole("button", { name: "Evaluate written response", exact: true })
     .click();

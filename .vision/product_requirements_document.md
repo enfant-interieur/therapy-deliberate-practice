@@ -50,7 +50,7 @@ Controls need accessible names, visible focus, touch-friendly targets, status th
 
 ## Practice Credits
 
-When enabled, Studio Credits are an account-owned hosted inference path. Verified learners can buy a USD pack through hosted Stripe Checkout and authorize a server-quoted maximum per individual response. The assessed response and measured Standard inference charge plus five percent commit together. Keep payment and usage metadata separate from practice content. Reversals and expiring holds must preserve account boundaries and prevent duplicate spend. The option stays disabled until the business payment and dedicated hosted provider configuration are verified.
+When enabled, Studio Credits are an account-owned hosted inference path. Verified learners can buy a USD pack through hosted Stripe Checkout and authorize a server-quoted maximum per individual response. Each pack shows the price and grant and reserves five percent of the price after budgeted direct costs and full redemption. The assessed response and measured Standard inference charge commit together. Keep payment and usage metadata separate from practice content. Reversals and expiring holds must preserve account boundaries and prevent duplicate spend. The option starts disabled. The business payment and dedicated hosted provider configuration must be verified before launch. New purchases require a verified USD cost budget, and outstanding paid balances and payment events remain supported when purchases are paused.
 
 ## Packaging, deployment, and publication
 

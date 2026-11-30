@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import {
   STUDIO_CREDITS_MODE,
   MICROS_PER_CREDIT,
+  type CreditCheckoutRequest,
   type CreditPackId,
 } from "@deliberate/shared";
 import {
@@ -44,7 +45,7 @@ export const PracticeCreditsPage = () => {
     useCreateStudioCreditCheckoutMutation();
   const [selectedId, setSelectedId] = useState<CreditPackId>("essential");
   const [checkoutIssue, setCheckoutIssue] = useState<string | null>(null);
-  const pending = useRef<{ pack: CreditPackId; id: string } | null>(null);
+  const pending = useRef<CreditCheckoutRequest | null>(null);
   const busy = useRef(false);
   const radioName = useId();
   const currentOrder = wallet?.order;
@@ -88,27 +89,41 @@ export const PracticeCreditsPage = () => {
     setCheckoutIssue(null);
     busy.current = true;
     const request =
-      pending.current?.pack === selectedPack.id
+      pending.current?.packId === selectedPack.id &&
+      pending.current.priceCents === selectedPack.priceCents &&
+      pending.current.credits === selectedPack.credits
         ? pending.current
-        : { pack: selectedPack.id, id: crypto.randomUUID() };
+        : {
+            orderId: crypto.randomUUID(),
+            packId: selectedPack.id,
+            priceCents: selectedPack.priceCents,
+            credits: selectedPack.credits,
+          };
     pending.current = request;
     try {
-      const result = await checkoutMutation({
-        packId: request.pack,
-        orderId: request.id,
-      }).unwrap();
+      const result = await checkoutMutation(request).unwrap();
       const url = new URL(result.checkoutUrl);
       if (url.origin !== "https://checkout.stripe.com")
         throw new Error(t("credits.checkoutError"));
       window.location.assign(url.href);
     } catch (error) {
       const code = readCreditError(error);
-      if (code === "CREDIT_CHECKOUT_CONFLICT") pending.current = null;
-      setCheckoutIssue(
-        code === "CREDIT_ACCOUNT_BLOCKED"
-          ? "credits.blocked"
-          : "credits.checkoutError",
-      );
+      if (code === "CREDIT_PACK_CHANGED" || code === "CREDIT_CHECKOUT_PAUSED") {
+        pending.current = null;
+        setCheckoutIssue(
+          code === "CREDIT_PACK_CHANGED"
+            ? "credits.packChanged"
+            : "credits.salesPaused",
+        );
+        await refetch();
+      } else {
+        if (code === "CREDIT_CHECKOUT_CONFLICT") pending.current = null;
+        setCheckoutIssue(
+          code === "CREDIT_ACCOUNT_BLOCKED"
+            ? "credits.blocked"
+            : "credits.checkoutError",
+        );
+      }
     } finally {
       busy.current = false;
     }
@@ -174,54 +189,64 @@ export const PracticeCreditsPage = () => {
         className="credit-purchase"
         aria-labelledby="credit-purchase-title"
       >
-        <h2 id="credit-purchase-title">{t("credits.choosePack")}</h2>
-        <fieldset
-          disabled={checkoutLoading || wallet.blocked || waiting}
-          className="credit-pack-grid"
-        >
-          <legend className="sr-only">{t("credits.choosePack")}</legend>
-          {wallet.packs.map((pack, index) => {
-            const rounds = Math.floor(
-              (pack.cents * MICROS_PER_CREDIT) / wallet.ceilingMicros.audio,
-            );
-            return (
-              <label className="credit-pack" key={pack.id}>
-                <input
-                  type="radio"
-                  name={radioName}
-                  value={pack.id}
-                  checked={selectedId === pack.id}
-                  onChange={() => setSelectedId(pack.id)}
-                />
-                <span className="credit-pack-visual">
-                  <CreditTokenStack count={index + 1} />
-                </span>
-                <span className="credit-pack-name">
-                  {t(`credits.packs.${pack.id}`)}
-                </span>
-                <strong>
-                  {t("credits.count", {
-                    amount: formatCredits(
-                      pack.cents * MICROS_PER_CREDIT,
-                      language,
-                    ),
-                  })}
-                </strong>
-                <span className="credit-pack-price">
-                  {formatCreditDollars(pack.cents, language)}
-                </span>
-                <span className="credit-pack-rounds">
-                  {t("credits.rounds", { count: rounds })}
-                </span>
-              </label>
-            );
-          })}
-        </fieldset>
-        {checkoutIssue && (
-          <p className="credit-note" role="alert">
-            {t(checkoutIssue)}
-          </p>
+        <h2 id="credit-purchase-title">
+          {t(
+            wallet.packs.length ? "credits.choosePack" : "credits.salesPaused",
+          )}
+        </h2>
+        {wallet.packs.length === 0 ? (
+          <p className="credit-note">{t("credits.pausedBalance")}</p>
+        ) : (
+          <fieldset
+            disabled={checkoutLoading || wallet.blocked || waiting}
+            className="credit-pack-grid"
+          >
+            <legend className="sr-only">{t("credits.choosePack")}</legend>
+            {wallet.packs.map((pack, index) => {
+              const rounds = Math.floor(
+                (pack.credits * MICROS_PER_CREDIT) / wallet.ceilingMicros.audio,
+              );
+              return (
+                <label className="credit-pack" key={pack.id}>
+                  <input
+                    type="radio"
+                    name={radioName}
+                    value={pack.id}
+                    checked={selectedId === pack.id}
+                    onChange={() => setSelectedId(pack.id)}
+                  />
+                  <span className="credit-pack-visual">
+                    <CreditTokenStack count={index + 1} />
+                  </span>
+                  <span className="credit-pack-name">
+                    {t(`credits.packs.${pack.id}`)}
+                  </span>
+                  <strong>
+                    {t("credits.count", {
+                      amount: formatCredits(
+                        pack.credits * MICROS_PER_CREDIT,
+                        language,
+                      ),
+                    })}
+                  </strong>
+                  <span className="credit-pack-price">
+                    {formatCreditDollars(pack.priceCents, language)}
+                  </span>
+                  <span className="credit-pack-rounds">
+                    {t("credits.rounds", { count: rounds })}
+                  </span>
+                </label>
+              );
+            })}
+          </fieldset>
         )}
+        {checkoutIssue &&
+          (wallet.packs.length > 0 ||
+            checkoutIssue !== "credits.salesPaused") && (
+            <p className="credit-note" role="alert">
+              {t(checkoutIssue)}
+            </p>
+          )}
         {selectedPack && (
           <div className="credit-checkout">
             <button
@@ -235,7 +260,7 @@ export const PracticeCreditsPage = () => {
                   ? "credits.openingCheckout"
                   : "credits.checkout",
                 {
-                  price: formatCreditDollars(selectedPack.cents, language),
+                  price: formatCreditDollars(selectedPack.priceCents, language),
                 },
               )}
             </button>
