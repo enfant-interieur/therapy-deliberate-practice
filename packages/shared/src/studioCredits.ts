@@ -70,6 +70,9 @@ export type CreditPackOffer = {
   credits: number;
 };
 
+export type CreditCheckoutStatus =
+  "pending" | "paid" | "in_review" | "partially_reversed" | "reversed";
+
 export type CreditCheckoutRequest = {
   orderId: string;
   packId: CreditPackId;

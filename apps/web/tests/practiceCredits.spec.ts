@@ -2,6 +2,7 @@ import path from "node:path";
 import { test, type Page } from "@playwright/test";
 import {
   CREDIT_RATE_VERSION,
+  type CreditCheckoutStatus,
   type CreditPackOffer,
   practiceCeilingMicros,
 } from "@deliberate/shared";
@@ -89,7 +90,8 @@ const installCredits = async (
     practice: [] as Record<string, unknown>[],
     checks: [] as Array<{ url: string; body: unknown }>,
   };
-  let orderPaid = false;
+  let orderStatus: CreditCheckoutStatus = "pending";
+  let accountBlocked = false;
   let loseNextReply = false;
   let savedFeedback: unknown;
   let nextCheckoutFailure: Promise<void> | undefined;
@@ -108,16 +110,14 @@ const installCredits = async (
     return fulfillJson(route, {
       balanceMicros: currentBalance,
       availableMicros: currentBalance,
-      blocked: false,
+      blocked: accountBlocked,
       testMode: true,
       rateVersion: CREDIT_RATE_VERSION,
       maxAudioSeconds: 120,
       ceilingMicros: creditQuote,
       packs: currentPacks,
       activity: [],
-      order: order
-        ? { id: order, status: orderPaid ? "paid" : "pending" }
-        : null,
+      order: order ? { id: order, status: orderStatus } : null,
     });
   });
   await page.route("**/api/v1/me/credits/checkout", async (route) => {
@@ -275,8 +275,17 @@ const installCredits = async (
       loseNextReply = true;
     },
     confirmOrder: () => {
-      orderPaid = true;
+      orderStatus = "paid";
       currentBalance = 4_000_000;
+    },
+    showOrder: (
+      status: CreditCheckoutStatus,
+      balance: number,
+      blocked = false,
+    ) => {
+      orderStatus = status;
+      currentBalance = balance;
+      accountBlocked = blocked;
     },
   };
 };
@@ -372,6 +381,56 @@ test("new learners can choose Studio, select a pack, and see completion only whe
     page.getByRole("link", { name: "Practice Credits. Balance 400" }),
   ).toBeVisible();
   await expect(page.locator(".credit-counter-arrival img")).toHaveCount(4);
+});
+
+test("old checkout links show the recorded outcome and only offer usable actions", async ({
+  page,
+}) => {
+  const fixture = await installCredits(page, "studio_credits");
+  const returned = `/credits?checkout=returned&order=${exampleOrder}`;
+  const cancelled = `/credits?checkout=cancelled&order=${exampleOrder}`;
+  const paymentButton = page.getByRole("button", {
+    name: /Continue to payment/,
+  });
+  const nextStep = page.getByRole("link", { name: "Find an exercise" });
+
+  fixture.showOrder("in_review", 4_000_000, true);
+  await page.goto(cancelled);
+  await expect(page.getByText(/This payment is under review/)).toBeVisible();
+  await expect(page.getByText(/Spending is paused/)).toHaveCount(0);
+  await expect(
+    page.getByText(/Checkout cancelled|Payment confirmed/),
+  ).toHaveCount(0);
+  await expect(paymentButton).toBeDisabled();
+  await expect(nextStep).toHaveCount(0);
+
+  fixture.showOrder("partially_reversed", 3_200_000);
+  await page.getByRole("button", { name: "Check again" }).click();
+  await expect(page.getByText(/Payment adjusted/)).toBeVisible();
+  await expect(
+    page.getByText(/Checkout cancelled|Payment confirmed/),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("link", { name: "Practice Credits. Balance 320" }),
+  ).toBeVisible();
+  await expect(paymentButton).toBeEnabled();
+
+  fixture.showOrder("reversed", 0);
+  await page.goto(returned);
+  await expect(page.getByText(/Payment reversed/)).toBeVisible();
+  await expect(page.getByText(/Payment confirmed/)).toHaveCount(0);
+  await expect(nextStep).toHaveCount(0);
+  await takePreview(page, "practice-credits-reversed.png");
+
+  fixture.showOrder("paid", 4_000_000, true);
+  await page.goto(cancelled);
+  await expect(
+    page.getByText("Payment confirmed. Your credits were added."),
+  ).toBeVisible();
+  await expect(page.getByText(/Spending is paused/)).toBeVisible();
+  await expect(paymentButton).toBeDisabled();
+  await expect(nextStep).toHaveCount(0);
+  expect(fixture.calls.checkout).toHaveLength(0);
 });
 
 test("the French mobile wallet fits at 360 px and has a reduced-motion state", async ({

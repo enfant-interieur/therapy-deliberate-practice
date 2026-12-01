@@ -49,21 +49,27 @@ export const PracticeCreditsPage = () => {
   const pending = useRef<CreditCheckoutRequest | null>(null);
   const busy = useRef(false);
   const radioName = useId();
-  const currentOrder = wallet?.order;
-  const waiting = checkout === "returned" && currentOrder?.status === "pending";
-  const confirmed = checkout === "returned" && currentOrder?.status === "paid";
+  const fromCheckout = checkout === "returned" || checkout === "cancelled";
+  const orderStatus = fromCheckout ? wallet?.order?.status : undefined;
+  const waiting = checkout === "returned" && orderStatus === "pending";
+  const inReview = orderStatus === "in_review";
+  const needsStatusCheck = waiting || inReview;
+  const confirmed = orderStatus === "paid";
+  const reversed = orderStatus === "reversed";
+  const adjusted = orderStatus === "partially_reversed";
+  const orderSettled = confirmed || reversed || adjusted;
   useEffect(() => {
-    if (confirmed) dispatch(api.util.invalidateTags(["StudioCredits"]));
-  }, [confirmed, dispatch]);
+    if (orderSettled) dispatch(api.util.invalidateTags(["StudioCredits"]));
+  }, [orderSettled, dispatch]);
   useEffect(() => {
-    if (!waiting) return;
+    if (!needsStatusCheck) return;
     const polling = window.setInterval(() => void refetch(), 2000);
     const stop = window.setTimeout(() => window.clearInterval(polling), 30_000);
     return () => {
       window.clearInterval(polling);
       window.clearTimeout(stop);
     };
-  }, [waiting, refetch]);
+  }, [needsStatusCheck, refetch]);
 
   useEffect(() => {
     const unlockOnRestore = (event: PageTransitionEvent) => {
@@ -96,8 +102,15 @@ export const PracticeCreditsPage = () => {
   }
   const selectedPack = wallet.packs.find((pack) => pack.id === selectedId);
 
+  const canPractise =
+    !wallet.blocked &&
+    wallet.availableMicros >=
+      Math.min(wallet.ceilingMicros.typed, wallet.ceilingMicros.audio);
   const checkoutDisabled =
-    checkoutLoading || Boolean(checkoutLink) || wallet.blocked || waiting;
+    checkoutLoading ||
+    Boolean(checkoutLink) ||
+    wallet.blocked ||
+    needsStatusCheck;
 
   const beginCheckout = async () => {
     if (!selectedPack || busy.current) return;
@@ -166,7 +179,7 @@ export const PracticeCreditsPage = () => {
         <div className="credit-hero-art">
           <CreditTokenStack
             count={4}
-            className={confirmed ? "credit-counter-arrival" : ""}
+            className={confirmed && canPractise ? "credit-counter-arrival" : ""}
           />
         </div>
       </header>
@@ -176,14 +189,16 @@ export const PracticeCreditsPage = () => {
           {t("credits.testMode")}
         </p>
       )}
-      {checkout === "cancelled" && currentOrder?.status !== "paid" && (
+      {checkout === "cancelled" &&
+        (!orderStatus || orderStatus === "pending") &&
+        !wallet.blocked && (
+          <p className="credit-note" role="status">
+            {t("credits.cancelled")}
+          </p>
+        )}
+      {needsStatusCheck && (
         <p className="credit-note" role="status">
-          {t("credits.cancelled")}
-        </p>
-      )}
-      {waiting && (
-        <p className="credit-note" role="status">
-          {t("credits.pending")}{" "}
+          {t(inReview ? "credits.paymentInReview" : "credits.pending")}{" "}
           <button type="button" onClick={() => void refetch()}>
             {t("credits.refresh")}
           </button>
@@ -192,17 +207,24 @@ export const PracticeCreditsPage = () => {
       {confirmed && (
         <div className="credit-note credit-note-success">
           <p role="status">{t("credits.confirmed")}</p>
-          <Link className="credit-next-step" to="/">
-            {t("credits.findExercise")}
-          </Link>
+          {canPractise && (
+            <Link className="credit-next-step" to="/">
+              {t("credits.findExercise")}
+            </Link>
+          )}
         </div>
       )}
-      {checkout === "returned" && !currentOrder && (
+      {(reversed || adjusted) && (
+        <p className="credit-note" role="status">
+          {t(reversed ? "credits.paymentReversed" : "credits.paymentAdjusted")}
+        </p>
+      )}
+      {checkout === "returned" && !orderStatus && (
         <p className="credit-note" role="status">
           {t("credits.orderUnavailable")}
         </p>
       )}
-      {wallet.blocked && (
+      {wallet.blocked && !inReview && (
         <p className="credit-note" role="alert">
           {t("credits.blocked")}
         </p>

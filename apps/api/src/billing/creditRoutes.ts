@@ -14,6 +14,7 @@ import type { StudioCreditConfig } from "./creditConfig";
 import { getCreditAccount, getCreditActivity } from "./creditLedger";
 import {
   applyStripeCreditEvent,
+  getCreditCheckoutStatus,
   getOwnedCreditOrder,
   makeCreditCheckout,
   parseStripeCreditEvent,
@@ -51,7 +52,7 @@ export const registerStudioCreditRoutes = (
       ...account,
       activity,
       order: order
-        ? { id: order.id, status: order.paid_at === null ? "pending" : "paid" }
+        ? { id: order.id, status: getCreditCheckoutStatus(order) }
         : null,
       testMode: config.mode === "test",
       rateVersion: CREDIT_RATE_VERSION,

@@ -1,6 +1,10 @@
 import { sql } from "drizzle-orm";
 import { z } from "zod";
-import type { CreditCheckoutRequest, CreditPackId } from "@deliberate/shared";
+import type {
+  CreditCheckoutRequest,
+  CreditCheckoutStatus,
+  CreditPackId,
+} from "@deliberate/shared";
 import type { ApiDatabase } from "../db/types";
 import type { CreditLedgerMode, StudioCreditConfig } from "./creditConfig";
 
@@ -19,6 +23,20 @@ type CreditOrder = {
   stripe_payment_intent_id: string | null;
   created_at: number;
   paid_at: number | null;
+  reversed_cents: number;
+  payment_hold: number;
+  reconciliation_pending: number;
+};
+
+export const getCreditCheckoutStatus = (
+  order: CreditOrder,
+): CreditCheckoutStatus => {
+  if (order.paid_at === null) return "pending";
+  if (order.payment_hold || order.reconciliation_pending) return "in_review";
+  if (order.reversed_cents === 0) return "paid";
+  return order.reversed_cents >= order.principal_cents
+    ? "reversed"
+    : "partially_reversed";
 };
 
 const stripeId = (prefix: string) =>
@@ -98,7 +116,8 @@ export const makeCreditCheckout = async ({
   const now = Date.now();
   const { orderId, packId, priceCents, credits } = selection;
   const pack = config.packs.find((item) => item.id === packId);
-  const currentOffer = pack?.priceCents === priceCents && pack.credits === credits;
+  const currentOffer =
+    pack?.priceCents === priceCents && pack.credits === credits;
   if (currentOffer) {
     await db.run(sql`
       INSERT INTO studio_credit_orders

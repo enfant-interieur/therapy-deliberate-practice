@@ -14,6 +14,7 @@ import {
   LEGACY_CREDIT_RATE_VERSION,
   STUDIO_CREDITS_MODE,
   type CreditCheckoutRequest,
+  type CreditCheckoutStatus,
   type CreditPackOffer,
   practiceCeilingMicros,
   practiceComputeNanos,
@@ -338,8 +339,11 @@ const createHarness = async (context: TestContext, synthetic = true) => {
     });
   const pick = (other = false, mode = selectedMode as string) =>
     call("/api/v1/me/settings", { aiMode: mode }, { other, method: "PUT" });
-  const wallet = async () => {
-    const response = await call("/api/v1/me/credits");
+  const wallet = async (orderId?: string) => {
+    const path = orderId
+      ? `/api/v1/me/credits?order=${orderId}`
+      : "/api/v1/me/credits";
+    const response = await call(path);
     assert.equal(response.status, 200);
     return response.json() as Promise<{
       balanceMicros: number;
@@ -347,6 +351,7 @@ const createHarness = async (context: TestContext, synthetic = true) => {
       blocked: boolean;
       packs: CreditPackOffer[];
       activity: Array<{ amountMicros: number; reversalMicros: number }>;
+      order: { id: string; status: CreditCheckoutStatus } | null;
     }>;
   };
   const initialOrderId = crypto.randomUUID();
@@ -641,7 +646,9 @@ test("signed checkout owns the purchase, tolerates duplicates and precedes one e
   for (let count = 0; count < 2; count += 1) {
     assert.equal((await h.event("checkout.session.completed")).status, 200);
   }
-  assert.equal((await h.wallet()).balanceMicros, essentialMicros);
+  const purchased = await h.wallet(h.initialOrderId);
+  assert.deepEqual(purchased.order, { id: h.initialOrderId, status: "paid" });
+  assert.equal(purchased.balanceMicros, essentialMicros);
   const { credit_consent: _consent, ...withoutConsent } = paid;
   assert.equal((await run(withoutConsent)).status, 409);
   assert.equal(
@@ -716,31 +723,50 @@ test("out-of-order reversals reconcile current Stripe state and release failed r
   h.markPaid();
   h.setRefunds([{ id: "re_one", amount: 100, status: "succeeded" }]);
   assert.equal((await h.event("charge.refunded")).status, 200);
-  assert.equal((await h.wallet()).balanceMicros, 0);
+  const unconfirmed = await h.wallet(h.initialOrderId);
+  assert.equal(unconfirmed.order?.status, "pending");
+  assert.equal(unconfirmed.balanceMicros, 0);
   assert.equal(
     (await h.event("checkout.session.completed", { differentSession: true }))
       .status,
     503,
   );
   assert.equal((await h.event("checkout.session.completed")).status, 200);
-  const partlyRefunded = await h.wallet();
+  const partlyRefunded = await h.wallet(h.initialOrderId);
+  assert.equal(partlyRefunded.order?.status, "partially_reversed");
   assert.equal(partlyRefunded.balanceMicros, afterRefundMicros);
   assert.equal(partlyRefunded.activity[0].amountMicros, essentialMicros);
   assert.equal(partlyRefunded.activity[0].reversalMicros, 800_000);
+
+  const pausedRead = h.pauseNextRefundRead();
+  const reconciliation = h.event("checkout.session.completed");
+  try {
+    await pausedRead.reached.promise;
+    const reviewing = await h.wallet(h.initialOrderId);
+    assert.equal(reviewing.order?.status, "in_review");
+    assert.equal(reviewing.blocked, true);
+  } finally {
+    pausedRead.release.resolve();
+  }
+  assert.equal((await reconciliation).status, 200);
 
   h.setRefunds([
     { id: "re_one", amount: 100, status: "succeeded" },
     { id: "re_two", amount: 200, status: "pending" },
   ]);
   assert.equal((await h.event("refund.created")).status, 200);
-  assert.equal((await h.wallet()).blocked, true);
+  const held = await h.wallet(h.initialOrderId);
+  assert.equal(held.order?.status, "in_review");
+  assert.equal(held.blocked, true);
   h.setRefunds([
     { id: "re_one", amount: 100, status: "succeeded" },
     { id: "re_two", amount: 200, status: "failed" },
   ]);
   assert.equal((await h.event("refund.failed")).status, 200);
-  assert.equal((await h.wallet()).blocked, false);
-  assert.equal((await h.wallet()).balanceMicros, afterRefundMicros);
+  const released = await h.wallet(h.initialOrderId);
+  assert.equal(released.order?.status, "partially_reversed");
+  assert.equal(released.blocked, false);
+  assert.equal(released.balanceMicros, afterRefundMicros);
 
   h.setDisputes([{ id: "dp_one", amount: 500, status: "needs_response" }]);
   assert.equal((await h.event("charge.dispute.created")).status, 200);
@@ -753,8 +779,10 @@ test("out-of-order reversals reconcile current Stripe state and release failed r
 
   h.setDisputes([{ id: "dp_two", amount: 500, status: "lost" }]);
   assert.equal((await h.event("charge.dispute.closed")).status, 200);
-  assert.equal((await h.wallet()).balanceMicros, 0);
-  assert.equal((await h.wallet()).activity.length, 1);
+  const fullyReversed = await h.wallet(h.initialOrderId);
+  assert.equal(fullyReversed.order?.status, "reversed");
+  assert.equal(fullyReversed.balanceMicros, 0);
+  assert.equal(fullyReversed.activity.length, 1);
 });
 
 test(

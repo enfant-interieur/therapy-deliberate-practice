@@ -10,6 +10,7 @@ import type {
   TaskInteractionExample,
   EvaluationResult,
   CreditCheckoutRequest,
+  CreditCheckoutStatus,
   CreditPackOffer,
   CreditInputMode,
 } from "@deliberate/shared";
@@ -62,7 +63,7 @@ export type StudioCreditWallet = {
     reversalMicros: number;
     computeNanos: number | null;
   }>;
-  order: { id: string; status: "paid" | "pending" } | null;
+  order: { id: string; status: CreditCheckoutStatus } | null;
 };
 
 export type UserSettingsInput = {
