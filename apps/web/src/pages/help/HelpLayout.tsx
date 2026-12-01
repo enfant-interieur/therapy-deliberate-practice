@@ -14,6 +14,9 @@ type HelpContext = {
   openAiSetup?: () => void;
 };
 
+const normalizeHelpSearch = (text: string) =>
+  text.toLowerCase().normalize("NFD").replace(/\p{Mark}/gu, "");
+
 export const HelpLayout = () => {
   const location = useLocation();
   const { t } = useTranslation();
@@ -130,10 +133,12 @@ export const HelpLayout = () => {
   );
 
   const filteredPages = useMemo(() => {
-    const normalized = query.trim().toLowerCase();
+    const normalized = normalizeHelpSearch(query.trim());
     if (!normalized) return helpPages;
     return helpPages.filter((page) =>
-      `${page.title} ${page.description}`.toLowerCase().includes(normalized),
+      normalizeHelpSearch(`${page.title} ${page.description}`).includes(
+        normalized,
+      ),
     );
   }, [helpPages, query]);
 

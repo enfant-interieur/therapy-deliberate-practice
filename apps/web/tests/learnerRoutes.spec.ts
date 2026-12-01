@@ -517,6 +517,71 @@ test.describe("requirements-mapped learner routes", () => {
     await expectNoSeriousAccessibilityViolations(page);
   });
 
+  for (const { width, locale, searchLabel, queries, about, noMatches } of [
+    {
+      width: 360,
+      locale: "fr",
+      searchLabel: "Trouver des réponses",
+      queries: ["a propos", "À PROPOS", "a\u0300 propos"],
+      about: "À propos",
+      noMatches: "Aucune correspondance. Essayez un autre mot-clé.",
+    },
+    {
+      width: 1100,
+      locale: "fr",
+      searchLabel: "Trouver des réponses",
+      queries: ["a propos", "À PROPOS", "a\u0300 propos"],
+      about: "À propos",
+      noMatches: "Aucune correspondance. Essayez un autre mot-clé.",
+    },
+    {
+      width: 1100,
+      locale: "en",
+      searchLabel: "Find answers",
+      queries: ["ABOUT", "privacy posture"],
+      about: "About",
+      noMatches: "No matches. Try another keyword.",
+    },
+  ]) {
+    test(`Help search finds the About article in ${locale} at ${width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.addInitScript((language) => {
+        localStorage.setItem("i18nextLng", language);
+      }, locale);
+      await page.goto("/help");
+
+      if (width === 360) {
+        await page
+          .getByRole("button", { name: "Ouvrir la navigation d'aide" })
+          .press("Enter");
+      }
+      const search = page.getByRole("searchbox", { name: searchLabel });
+      const helpNav = page.getByRole("navigation", {
+        name: /help sections|sections d'aide/i,
+      });
+      const result = helpNav.getByRole("link", { name: about });
+      await search.fill("zz-no-match");
+      await expect(helpNav.getByText(noMatches)).toBeVisible();
+      await expect(result).toHaveCount(0);
+
+      for (const query of queries) {
+        await search.fill(query);
+        await expect(search).toHaveValue(query);
+        await expect(result).toBeVisible();
+      }
+
+      await result.press("Enter");
+      await expect(page).toHaveURL(/\/help\/about$/);
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await expect(
+        page.getByRole("heading", { name: "Therapy Studio" }),
+      ).toBeVisible();
+      await expectNoHorizontalOverflow(page);
+    });
+  }
+
   test("Help removes route animation when reduced motion is requested", async ({
     page,
   }) => {
