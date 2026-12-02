@@ -8,6 +8,7 @@ import {
 } from "@deliberate/shared";
 import type { UserSettings } from "../src/store/api";
 import {
+  createManagedSession,
   DEFAULT_GATEWAY_ORIGIN,
   expect,
   expectNoSeriousAccessibilityViolations,
@@ -71,8 +72,9 @@ const installCredits = async (
   page: Page,
   initial: UserSettings["aiMode"],
   balance = 0,
+  { dismissAiSetup = false } = {},
 ) => {
-  await installAuthenticatedBrowser(page, { dismissAiSetup: false });
+  const auth = await installAuthenticatedBrowser(page, { dismissAiSetup });
   let settings: UserSettings = {
     aiMode: initial,
     studioCreditsAvailable: true,
@@ -85,6 +87,7 @@ const installCredits = async (
     hasPersonalOpenAiKey: initial === "openai_only",
   };
   const calls = {
+    settings: [] as unknown[],
     summary: 0,
     checkout: [] as unknown[],
     practice: [] as Record<string, unknown>[],
@@ -100,8 +103,11 @@ const installCredits = async (
   let currentBalance = balance;
   let currentPacks = packOffers;
   await page.route("**/api/v1/me/settings", async (route) => {
-    if (route.request().method() === "PUT")
-      settings = { ...settings, ...route.request().postDataJSON() };
+    if (route.request().method() === "PUT") {
+      const update = route.request().postDataJSON();
+      calls.settings.push(update);
+      settings = { ...settings, ...update };
+    }
     return fulfillJson(route, settings);
   });
   await page.route(/\/api\/v1\/me\/credits(?:\?|$)/, (route) => {
@@ -260,7 +266,11 @@ const installCredits = async (
     );
   });
   return {
+    auth,
     calls,
+    setSettings: (update: Partial<UserSettings>) => {
+      settings = { ...settings, ...update };
+    },
     failCheckoutAfter: (delay: Promise<void>) => {
       nextCheckoutFailure = delay;
     },
@@ -306,8 +316,42 @@ test("new learners can choose Studio, select a pack, and see completion only whe
 }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   const fixture = await installCredits(page, "local_prefer");
-  await page.goto("/");
+  fixture.auth.setAuthenticated(false);
+  const session = createManagedSession();
+  await page.route("**/api/auth/sign-up/email", (route) =>
+    fulfillJson(route, {
+      token: null,
+      user: { ...session.user, emailVerified: false },
+    }),
+  );
+  await page.route("**/api/auth/sign-in/email", (route) => {
+    fixture.auth.setSession(session);
+    return fulfillJson(route, { token: "fixture", user: session.user });
+  });
+
   const setup = page.getByRole("dialog");
+  await page.goto("/signup");
+  await page.getByLabel("Email", { exact: true }).fill(session.user.email);
+  await page
+    .getByLabel("Password", { exact: true })
+    .fill("synthetic passphrase");
+  await page
+    .getByLabel("Confirm password", { exact: true })
+    .fill("synthetic passphrase");
+  await page
+    .getByRole("button", { name: "Create an account", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Check your inbox" }),
+  ).toBeVisible();
+  await expect(setup).toHaveCount(0);
+
+  await page.goto("/login?verified=1");
+  await page.getByLabel("Email", { exact: true }).fill(session.user.email);
+  await page
+    .getByLabel("Password", { exact: true })
+    .fill("synthetic passphrase");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(setup.getByRole("button", { name: "Studio AI" })).toBeVisible();
   await expect(
     setup.getByRole("button", { name: "Custom setup" }),
@@ -340,6 +384,8 @@ test("new learners can choose Studio, select a pack, and see completion only whe
   await expect(
     page.getByText("At least 18 spoken responses with feedback"),
   ).toBeVisible();
+  expect(fixture.calls.settings).toEqual([{ aiMode: "studio_credits" }]);
+  expect(fixture.calls.checkout).toHaveLength(0);
   await expect(page.getByText(/sets aside 5% to run the Studio/)).toBeVisible();
   await expectNoSeriousAccessibilityViolations(page);
   await takePreview(page, "practice-credits-desktop.png");
@@ -381,6 +427,55 @@ test("new learners can choose Studio, select a pack, and see completion only whe
     page.getByRole("link", { name: "Practice Credits. Balance 400" }),
   ).toBeVisible();
   await expect(page.locator(".credit-counter-arrival img")).toHaveCount(4);
+});
+
+test("returning Studio learners can activate credits after an earlier dismissal and reopen the wallet from Settings", async ({
+  page,
+}) => {
+  const fixture = await installCredits(page, "openai_only", 0, {
+    dismissAiSetup: true,
+  });
+  fixture.setSettings({
+    studioCreditsAvailable: false,
+    studioCreditPurchasesAvailable: false,
+    hasOpenAiKey: true,
+    hasPersonalOpenAiKey: false,
+    hasServerOpenAiKey: true,
+  });
+  const setup = page.getByRole("dialog");
+  const manageCredits = page.getByRole("link", {
+    name: "Manage Practice Credits",
+  });
+  await page.goto("/settings");
+  await expect(
+    page.getByText(/You’re using the Studio connection/),
+  ).toBeVisible();
+  await expect(setup).toHaveCount(0);
+  await expect(manageCredits).toHaveCount(0);
+
+  fixture.setSettings({
+    studioCreditsAvailable: true,
+    studioCreditPurchasesAvailable: true,
+    hasOpenAiKey: false,
+    hasServerOpenAiKey: false,
+  });
+  await page.reload();
+  await setup.getByRole("button", { name: "Studio AI" }).click();
+  await expect(page).toHaveURL(/\/credits$/);
+  await expect(
+    page.getByRole("heading", { name: "Practice Credits" }),
+  ).toBeVisible();
+
+  await page.goto("/settings");
+  await expect(setup).toHaveCount(0);
+  await expect(page.getByText("No key saved", { exact: true })).toBeVisible();
+  await expect(manageCredits).toHaveAttribute("href", "/credits");
+  await manageCredits.click();
+  await expect(
+    page.getByRole("heading", { name: "Practice Credits" }),
+  ).toBeVisible();
+  expect(fixture.calls.settings).toEqual([{ aiMode: "studio_credits" }]);
+  expect(fixture.calls.checkout).toHaveLength(0);
 });
 
 test("old checkout links show the recorded outcome and only offer usable actions", async ({

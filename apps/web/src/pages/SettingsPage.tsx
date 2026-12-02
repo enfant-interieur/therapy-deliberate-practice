@@ -1,7 +1,8 @@
 import { CloudModelGuide } from "../components/CloudModelGuide";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useLocation, useOutletContext } from "react-router-dom";
+import { Link, useLocation, useOutletContext } from "react-router-dom";
+import { STUDIO_CREDITS_MODE } from "@deliberate/shared";
 import {
   useDeleteOpenAiKeyMutation,
   useGetMeSettingsQuery,
@@ -161,6 +162,15 @@ export const SettingsPage = () => {
   const location = useLocation();
   const setup = useOutletContext<{ openAiSetup?: () => void }>();
   const settings = useAppSelector((state) => state.settings);
+  const hasPersonalOpenAiKey =
+    data?.hasPersonalOpenAiKey ??
+    (!data?.hasServerOpenAiKey && settings.hasOpenAiKey);
+  const usesSharedStudioConnection =
+    data?.aiMode === "openai_only" &&
+    data.hasServerOpenAiKey &&
+    !hasPersonalOpenAiKey;
+  const usesPracticeCredits =
+    data?.aiMode === STUDIO_CREDITS_MODE && data.studioCreditsAvailable;
   const [saveSettings, { isLoading: isSavingSettings }] =
     useUpdateMeSettingsMutation();
   const [updateKey, { isLoading: isSavingKey }] = useUpdateOpenAiKeyMutation();
@@ -375,7 +385,7 @@ export const SettingsPage = () => {
     setValidationStatus(null);
     const typed = openAiKey.trim();
 
-    if (!typed && !settings.hasOpenAiKey) {
+    if (!typed && !hasPersonalOpenAiKey) {
       setValidationStatus(t("settings.openAi.validateStatus.missing"));
       return;
     }
@@ -646,14 +656,35 @@ export const SettingsPage = () => {
           {t("settings.title")}
         </h2>
         <p className="mt-3 text-sm text-slate-300">{t("settings.subtitle")}</p>
-        {data && setup?.openAiSetup && (
-          <button
-            type="button"
-            className="mt-5 min-h-11 rounded-full bg-[var(--studio-action)] px-5 py-2 text-sm font-semibold text-slate-950 hover:bg-[var(--studio-action-hover)]"
-            onClick={setup.openAiSetup}
-          >
-            {t("aiSetup.settingsAction")}
-          </button>
+        {usesSharedStudioConnection && (
+          <p className="mt-3 text-sm text-slate-300">
+            {t("aiSetup.sharedActive")}
+          </p>
+        )}
+        {(usesPracticeCredits || (data && setup?.openAiSetup)) && (
+          <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
+            {usesPracticeCredits && (
+              <Link
+                to="/credits"
+                className="inline-flex min-h-11 items-center rounded-full bg-[var(--studio-action)] px-5 py-2 text-sm font-semibold text-slate-950 hover:bg-[var(--studio-action-hover)]"
+              >
+                {t("credits.manage")}
+              </Link>
+            )}
+            {data && setup?.openAiSetup && (
+              <button
+                type="button"
+                className={
+                  usesPracticeCredits
+                    ? "min-h-11 px-2 text-sm font-semibold text-slate-300 underline underline-offset-4 hover:text-white"
+                    : "min-h-11 rounded-full bg-[var(--studio-action)] px-5 py-2 text-sm font-semibold text-slate-950 hover:bg-[var(--studio-action-hover)]"
+                }
+                onClick={setup.openAiSetup}
+              >
+                {t("aiSetup.settingsAction")}
+              </button>
+            )}
+          </div>
         )}
       </section>
 
@@ -920,21 +951,19 @@ export const SettingsPage = () => {
               {t("settings.openAi.title")}
             </h3>
             <p className="text-sm text-slate-300">
-              {data?.hasServerOpenAiKey && !data.hasPersonalOpenAiKey
-                ? t("settings.openAi.serverConnected")
-                : settings.hasOpenAiKey
-                  ? t("settings.openAi.connected")
-                  : t("settings.openAi.disconnected")}
+              {hasPersonalOpenAiKey
+                ? t("settings.openAi.connected")
+                : t("settings.openAi.disconnected")}
             </p>
           </div>
           <span
             className={`rounded-full px-3 py-1 text-xs font-semibold ${
-              settings.hasOpenAiKey
+              hasPersonalOpenAiKey
                 ? "bg-emerald-400/20 text-emerald-300"
-                : "bg-amber-400/20 text-amber-200"
+                : "bg-slate-800 text-slate-300"
             }`}
           >
-            {settings.hasOpenAiKey
+            {hasPersonalOpenAiKey
               ? t("settings.openAi.status.connected")
               : t("settings.openAi.status.disconnected")}
           </span>
@@ -984,7 +1013,7 @@ export const SettingsPage = () => {
             <button
               className="rounded-full border border-rose-400/40 px-6 py-2 text-sm text-rose-200"
               onClick={handleRemoveKey}
-              disabled={isDeletingKey || data?.hasPersonalOpenAiKey === false}
+              disabled={isDeletingKey || !hasPersonalOpenAiKey}
             >
               {isDeletingKey
                 ? t("settings.openAi.removeLoading")

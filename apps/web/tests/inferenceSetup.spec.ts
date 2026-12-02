@@ -68,7 +68,7 @@ const installInference = async (
 const setup = (page: Page) =>
   page.getByRole("dialog", { name: "Choose how you’ll practise" });
 
-test("signup explains the choice and verified sign-in can activate Studio OpenAI in one action", async ({
+test("signup explains the choice and verified sign-in can use the shared Studio connection", async ({
   page,
 }) => {
   const auth = await installAnonymousBrowser(page);
@@ -94,7 +94,9 @@ test("signup explains the choice and verified sign-in can activate Studio OpenAI
 
   await page.goto("/signup");
   await expect(
-    page.getByText(/after signing in, choose Studio AI/i),
+    page.getByText(
+      /after signing in, you can use the Studio or your own AI setup/i,
+    ),
   ).toBeVisible();
   await expect(setup(page)).toHaveCount(0);
   await page.getByLabel("Email", { exact: true }).fill("learner@example.test");
@@ -121,13 +123,21 @@ test("signup explains the choice and verified sign-in can activate Studio OpenAI
   const dialog = setup(page);
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole("heading")).toBeFocused();
-  await expect(dialog.getByRole("button", { name: "Studio AI" })).toBeVisible();
+  await expect(
+    dialog.getByRole("button", { name: "Studio connection" }),
+  ).toBeVisible();
+  await expect(
+    dialog.getByRole("button", { name: "Studio AI", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    dialog.getByText(/credit purchases are unavailable/i),
+  ).toBeVisible();
   await expect(
     dialog.getByRole("button", { name: "Custom setup" }),
   ).toBeVisible();
   await expect(dialog.getByText("Use my computer")).toHaveCount(0);
   await expectNoSeriousAccessibilityViolations(page);
-  await dialog.getByRole("button", { name: "Studio AI" }).click();
+  await dialog.getByRole("button", { name: "Studio connection" }).click();
   await expect(dialog).toHaveCount(0);
   expect(inference.savedModes).toEqual([
     { aiMode: "openai_only", openAiKeySource: "studio" },
@@ -139,6 +149,13 @@ test("signup explains the choice and verified sign-in can activate Studio OpenAI
   ).toBeVisible();
   await expect(dialog).toHaveCount(0);
   await page.goto("/settings");
+  await expect(
+    page.getByText(/You’re using the Studio connection/),
+  ).toBeVisible();
+  await expect(page.getByText("No key saved", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Manage Practice Credits" }),
+  ).toHaveCount(0);
   await page.getByRole("button", { name: "Change how practice runs" }).click();
   await expect(dialog).toBeVisible();
 });

@@ -14,6 +14,12 @@ export const resolveSetupGateway = (settings: UserSettings) =>
     llmUrl: settings.localLlmUrl,
   });
 
+export const canBuyStudioCredits = (settings: UserSettings | undefined) =>
+  Boolean(
+    settings?.studioCreditsAvailable &&
+    settings.studioCreditPurchasesAvailable !== false,
+  );
+
 export const hasInferenceSetup = (settings: UserSettings) => {
   if (settings.aiMode === STUDIO_CREDITS_MODE)
     return Boolean(settings.studioCreditsAvailable);
@@ -28,17 +34,17 @@ export const hasInferenceSetup = (settings: UserSettings) => {
   }
 };
 
-export const wasSetupDismissed = (sessionId: string) => {
+export const wasSetupDismissed = (dismissalId: string) => {
   try {
-    return window.sessionStorage.getItem(DISMISSAL_KEY) === sessionId;
+    return window.sessionStorage.getItem(DISMISSAL_KEY) === dismissalId;
   } catch {
     return false;
   }
 };
 
-export const rememberSetupDismissal = (sessionId: string) => {
+export const rememberSetupDismissal = (dismissalId: string) => {
   try {
-    window.sessionStorage.setItem(DISMISSAL_KEY, sessionId);
+    window.sessionStorage.setItem(DISMISSAL_KEY, dismissalId);
   } catch {
     // The shell also retains the dismissal for the current tab while mounted.
   }

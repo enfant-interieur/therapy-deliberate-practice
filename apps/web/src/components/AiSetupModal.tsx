@@ -8,7 +8,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { STUDIO_CREDITS_MODE } from "@deliberate/shared";
 import { useAccessibleDialog } from "../hooks/useAccessibleDialog";
-import { resolveSetupGateway } from "../inference/setup";
+import { canBuyStudioCredits, resolveSetupGateway } from "../inference/setup";
 import {
   checkLocalRuntimeHealth,
   getLocalRuntimeDetails,
@@ -150,13 +150,16 @@ export const AiSetupModal = ({
     }
   };
 
-  const studioAccess =
-    settings.studioCreditsAvailable &&
-    settings.studioCreditPurchasesAvailable !== false
-      ? "prepaid"
-      : settings.hasServerOpenAiKey && !settings.hasPersonalOpenAiKey
-        ? "shared"
-        : "unavailable";
+  const studioAccess = canBuyStudioCredits(settings)
+    ? "prepaid"
+    : settings.hasServerOpenAiKey && !settings.hasPersonalOpenAiKey
+      ? "shared"
+      : "unavailable";
+  const studioTitle = t(
+    studioAccess === "shared"
+      ? "aiSetup.choose.sharedTitle"
+      : "aiSetup.choose.studio",
+  );
 
   const useStudio = () => {
     if (studioAccess === "unavailable") return;
@@ -305,14 +308,12 @@ export const AiSetupModal = ({
                 <button
                   type="button"
                   className="ai-setup-path ai-setup-path--primary"
-                  aria-label={t("aiSetup.choose.studio")}
+                  aria-label={studioTitle}
                   aria-describedby={studioDescriptionId}
                   onClick={useStudio}
                   disabled={busy}
                 >
-                  <strong>
-                    {busy ? t("aiSetup.working") : t("aiSetup.choose.studio")}
-                  </strong>
+                  <strong>{busy ? t("aiSetup.working") : studioTitle}</strong>
                   <span id={studioDescriptionId}>{studioDescription}</span>
                 </button>
               )}

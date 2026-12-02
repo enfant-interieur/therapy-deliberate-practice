@@ -445,13 +445,12 @@
       "saveError": "Impossible d'enregistrer vos paramètres. Réessayez."
     },
     "openAi": {
-      "serverConnected": "OpenAI est fourni par ce serveur. Sa clé reste sur le serveur ; vous pouvez aussi connecter une clé personnelle.",
-      "title": "Clé API OpenAI",
-      "connected": "Votre clé est connectée et prête pour les appels OpenAI.",
-      "disconnected": "Connectez votre clé pour débloquer la pratique via OpenAI.",
+      "title": "Clé API OpenAI personnelle",
+      "connected": "Testez ou modifiez la clé enregistrée sur votre compte.",
+      "disconnected": "Ajoutez une clé si vous souhaitez utiliser votre propre compte OpenAI.",
       "status": {
-        "connected": "Connectée",
-        "disconnected": "Non connectée"
+        "connected": "Clé enregistrée",
+        "disconnected": "Aucune clé enregistrée"
       },
       "placeholder": "sk-...",
       "keyLabel": "Clé API OpenAI",
@@ -857,8 +856,9 @@
       "description": "Choisissez une connexion pour transcrire et évaluer vos réponses.",
       "studio": "IA du Studio",
       "prepaid": "Utilisez l’IA du Studio avec des crédits prépayés dès 5 USD.",
-      "shared": "Pratiquez avec la connexion mise à disposition par le Studio.",
-      "unavailable": "L’IA du Studio est indisponible ici pour le moment.",
+      "sharedTitle": "Connexion du Studio",
+      "shared": "Entraînez-vous avec la connexion du Studio. L’achat de crédits est temporairement indisponible.",
+      "unavailable": "L’achat de crédits de pratique est temporairement indisponible.",
       "custom": "Configuration personnalisée",
       "customDetail": "Connectez une clé API OpenAI ou utilisez votre ordinateur."
     },
@@ -900,7 +900,8 @@
     "skip": "Voir les exercices",
     "working": "Connexion en cours…",
     "back": "Retour",
-    "settingsAction": "Modifier le mode de pratique"
+    "settingsAction": "Modifier le mode de pratique",
+    "sharedActive": "Vous utilisez la connexion du Studio. L’achat de crédits est temporairement indisponible."
   },
   "practice": {
     "title": "Session de pratique",
@@ -1852,7 +1853,7 @@
     },
     "simple": {
       "signinIntroduction": "Retrouvez votre espace de pratique.",
-      "signupIntroduction": "Après la connexion, choisissez l’IA du Studio ou votre propre configuration pour transcrire et évaluer vos réponses.",
+      "signupIntroduction": "Après la connexion, vous pourrez choisir le Studio ou votre propre configuration pour transcrire et évaluer vos réponses.",
       "resetIntroduction": "Recevez un lien pour choisir un nouveau mot de passe.",
       "forgotTitle": "Mot de passe oublié ?",
       "sendLink": "Envoyer le lien",
@@ -1871,6 +1872,7 @@
   },
   "credits": {
     "title": "Crédits de pratique",
+    "manage": "Gérer mes crédits de pratique",
     "description": "Prépayez vos évaluations. Un crédit couvre 0,01 USD d’utilisation de l’IA.",
     "back": "Retour aux exercices",
     "balanceLabel": "crédits sur votre compte",

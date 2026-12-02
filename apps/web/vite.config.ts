@@ -25,11 +25,6 @@ export default defineConfig(({ command }) => {
                 test: /node_modules[\\/](?:i18next|react-i18next|i18next-browser-languagedetector)[\\/]/,
                 priority: 20,
               },
-              {
-                name: "vendor",
-                test: /node_modules[\\/]/,
-                priority: 10,
-              },
             ],
           },
         },

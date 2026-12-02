@@ -19,6 +19,7 @@ import { CreditBalanceLink } from "../credits/CreditBalanceLink";
 import { creditSprite } from "../credits/creditPresentation";
 import { STUDIO_CREDITS_MODE } from "@deliberate/shared";
 import {
+  canBuyStudioCredits,
   hasInferenceSetup,
   rememberSetupDismissal,
   wasSetupDismissed,
@@ -74,11 +75,14 @@ export const AppShell = () => {
   const [requestedSetupSession, setRequestedSetupSession] = useState<
     string | null
   >(null);
-  const [dismissedSetupSession, setDismissedSetupSession] = useState<
-    string | null
-  >(null);
+  const [dismissedSetupId, setDismissedSetupId] = useState<string | null>(null);
+  // An earlier dismissal should not conceal a newly available credits option.
+  const setupDismissalId =
+    sessionId && canBuyStudioCredits(settingsData)
+      ? sessionId + ":studio-credits"
+      : sessionId;
   const shouldOfferSetup =
-    sessionId &&
+    setupDismissalId &&
     authChecked &&
     isAuthenticated &&
     settingsData &&
@@ -88,8 +92,8 @@ export const AppShell = () => {
         location.pathname !== "/help/local-suite" &&
         !location.pathname.startsWith("/admin") &&
         !isAppShellHidden &&
-        dismissedSetupSession !== sessionId &&
-        !wasSetupDismissed(sessionId) &&
+        dismissedSetupId !== setupDismissalId &&
+        !wasSetupDismissed(setupDismissalId) &&
         !hasInferenceSetup(settingsData)));
   const userMenuRef = useRef<HTMLDivElement | null>(null);
   useAuthSync();
@@ -194,9 +198,9 @@ export const AppShell = () => {
   };
 
   const closeAiSetup = () => {
-    if (sessionId) {
-      rememberSetupDismissal(sessionId);
-      setDismissedSetupSession(sessionId);
+    if (setupDismissalId) {
+      rememberSetupDismissal(setupDismissalId);
+      setDismissedSetupId(setupDismissalId);
     }
     setRequestedSetupSession(null);
   };

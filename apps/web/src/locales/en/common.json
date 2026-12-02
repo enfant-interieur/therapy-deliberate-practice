@@ -445,13 +445,12 @@
       "saveError": "We couldn't save your settings. Try again."
     },
     "openAi": {
-      "serverConnected": "OpenAI is provided by this server. Its key stays on the backend; you can optionally connect a personal key.",
-      "title": "OpenAI API key",
-      "connected": "Your key is connected and ready for OpenAI calls.",
-      "disconnected": "Connect your key to unlock OpenAI-powered practice.",
+      "title": "Personal OpenAI API key",
+      "connected": "Test or update the key saved to your account.",
+      "disconnected": "Add a key if you want to use your own OpenAI account.",
       "status": {
-        "connected": "Connected",
-        "disconnected": "Not connected"
+        "connected": "Key saved",
+        "disconnected": "No key saved"
       },
       "placeholder": "sk-...",
       "keyLabel": "OpenAI API key",
@@ -857,8 +856,9 @@
       "description": "Choose a connection for feedback and transcription.",
       "studio": "Studio AI",
       "prepaid": "Use the Studio’s AI with prepaid credits from US$5.",
-      "shared": "Practise using the connection provided by the Studio.",
-      "unavailable": "Studio AI is currently unavailable here.",
+      "sharedTitle": "Studio connection",
+      "shared": "Practise through the Studio while credit purchases are unavailable.",
+      "unavailable": "Practice Credit purchases are currently unavailable.",
       "custom": "Custom setup",
       "customDetail": "Connect an OpenAI API key or use your own computer."
     },
@@ -900,7 +900,8 @@
     "skip": "Browse for now",
     "working": "Connecting…",
     "back": "Back",
-    "settingsAction": "Change how practice runs"
+    "settingsAction": "Change how practice runs",
+    "sharedActive": "You’re using the Studio connection. Credit purchases are currently unavailable."
   },
   "practice": {
     "title": "Practice session",
@@ -1852,7 +1853,7 @@
     },
     "simple": {
       "signinIntroduction": "Welcome back to your practice space.",
-      "signupIntroduction": "After signing in, choose Studio AI or connect your own setup for feedback and transcription.",
+      "signupIntroduction": "After signing in, you can use the Studio or your own AI setup for feedback and transcription.",
       "resetIntroduction": "We’ll send you a link to choose a new password.",
       "forgotTitle": "Forgot your password?",
       "sendLink": "Send the link",
@@ -1871,6 +1872,7 @@
   },
   "credits": {
     "title": "Practice Credits",
+    "manage": "Manage Practice Credits",
     "description": "Prepay for full feedback. Each credit covers one US cent of AI usage.",
     "back": "Back to exercises",
     "balanceLabel": "credits in your account",
