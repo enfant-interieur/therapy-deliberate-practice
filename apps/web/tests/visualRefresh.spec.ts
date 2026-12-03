@@ -177,7 +177,10 @@ test("failed decorative image preserves the hero and library actions", async ({
     }),
   ).toBeVisible();
   await expect(
-    page.getByRole("link", { name: "Start practice" }),
+    page.getByRole("link", {
+      name: "Start practice — Make space for a difficult feeling",
+      exact: true,
+    }),
   ).toBeVisible();
   await expectNoOverflow(page);
 });
@@ -221,7 +224,7 @@ test("French copy and long task text remain reachable with 200 percent text resi
   expect(searchBounds?.width).toBeGreaterThanOrEqual(240);
   await search.fill("émotion");
   await expect(search).toHaveValue("émotion");
-  const action = page.getByRole("link", { name: "Commencer la pratique" });
+  const action = page.getByRole("link", { name: /^Commencer la pratique — / });
   await action.scrollIntoViewIfNeeded();
   await expect(action).toBeVisible();
   await expectNoOverflow(page);

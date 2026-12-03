@@ -157,7 +157,9 @@ test.describe("requirements-mapped learner routes", () => {
 
     await expect(page.getByText(task.title)).toBeVisible();
     await expectNoSeriousAccessibilityViolations(page);
-    await page.getByRole("link", { name: "View details" }).focus();
+    await page
+      .getByRole("link", { name: `View details — ${task.title}`, exact: true })
+      .focus();
     await page.keyboard.press("Enter");
     await expect(page.getByRole("heading", { name: task.title })).toBeVisible();
     await expectNoHorizontalOverflow(page);
@@ -167,6 +169,41 @@ test.describe("requirements-mapped learner routes", () => {
     );
     await page.goto("/tasks/draft-private");
     await expect(page.getByText("Task not found.")).toBeVisible();
+  });
+
+  test("French mobile library links identify their task and destination", async ({
+    page,
+  }) => {
+    const frenchTask = {
+      ...task,
+      id: "task-routed-fr",
+      slug: "routed-reflection-fr",
+      title: "Reformuler une préoccupation",
+      language: "fr",
+    };
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.addInitScript(() => localStorage.setItem("i18nextLng", "fr"));
+    await installLearnerRoutes(page);
+    await page.route("**/api/v1/tasks?*", (route) =>
+      fulfillJson(route, [task, frenchTask]),
+    );
+    await page.goto("/");
+
+    for (const entry of [task, frenchTask]) {
+      const detail = page.getByRole("link", {
+        name: `Voir les détails — ${entry.title}`,
+        exact: true,
+      });
+      const practice = page.getByRole("link", {
+        name: `Commencer la pratique — ${entry.title}`,
+        exact: true,
+      });
+      await expect(detail).toHaveAttribute("href", `/tasks/${entry.id}`);
+      await expect(practice).toHaveAttribute("href", `/practice/${entry.id}`);
+      await expect(detail).toHaveText("Voir les détails");
+      await expect(practice).toHaveText("Commencer la pratique");
+    }
+    await expectNoHorizontalOverflow(page);
   });
 
   for (const { width, language, label } of [

@@ -273,6 +273,7 @@ export const LibraryPage = () => {
                   to={`/tasks/${task.id}`}
                   state={{ libraryReturnTo }}
                   className="studio-secondary"
+                  aria-label={`${t("library.viewDetails")} — ${task.title}`}
                 >
                   {t("library.viewDetails")}
                 </Link>
@@ -280,6 +281,7 @@ export const LibraryPage = () => {
                   to={`/practice/${task.id}`}
                   state={{ libraryReturnTo }}
                   className="studio-primary"
+                  aria-label={`${t("library.startPractice")} — ${task.title}`}
                 >
                   {t("library.startPractice")}
                 </Link>
