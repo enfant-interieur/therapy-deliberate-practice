@@ -166,7 +166,7 @@ export const LibraryPage = () => {
             <h2 className="text-2xl font-semibold">{t("library.title")}</h2>
             <p className="text-sm text-slate-300">{t("library.subtitle")}</p>
           </div>
-          <div className="studio-library-search min-w-0 w-full lg:max-w-xl">
+          <div className="min-w-0 w-full lg:max-w-xl">
             <LibrarySearchBar
               ref={inputRef}
               query={searchState.q}

@@ -228,14 +228,6 @@ textarea::placeholder {
   margin-top: auto;
   padding-top: 1.5rem;
 }
-.studio-library-search form > div:first-child {
-  flex-wrap: wrap;
-  border-radius: 1rem;
-}
-.studio-library-search input[type="search"] {
-  flex-basis: 12rem;
-  min-width: min(12rem, calc(100% - 2.5rem));
-}
 .studio-primary {
   display: inline-flex;
   align-items: center;

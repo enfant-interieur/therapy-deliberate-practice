@@ -241,6 +241,60 @@ test.describe("requirements-mapped learner routes", () => {
     });
   }
 
+  for (const { width, locale, searchLabel, clearLabel, advancedLabel } of [
+    {
+      width: 360,
+      locale: "fr",
+      searchLabel: "Rechercher des tâches",
+      clearLabel: "Effacer la recherche",
+      advancedLabel: "Avancé",
+    },
+    {
+      width: 1100,
+      locale: "en",
+      searchLabel: "Search tasks",
+      clearLabel: "Clear search",
+      advancedLabel: "Advanced",
+    },
+  ]) {
+    test(`library search controls have 44px targets at ${width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.addInitScript((language) => {
+        localStorage.setItem("i18nextLng", language);
+      }, locale);
+      await installLearnerRoutes(page);
+      await page.goto("/?q=reflect");
+
+      const search = page.getByRole("searchbox", { name: searchLabel });
+      const clear = page.getByRole("button", { name: clearLabel });
+      const language = page.locator("#library-language-select");
+      const advanced = page.getByRole("button", { name: advancedLabel });
+      const bounds = await Promise.all(
+        [search, clear, language, advanced].map((control) =>
+          control.boundingBox(),
+        ),
+      );
+      const shortTargets = bounds.flatMap((bound, index) =>
+        bound && bound.width >= 44 && bound.height >= 44
+          ? []
+          : [{ index, width: bound?.width, height: bound?.height }],
+      );
+      expect(shortTargets).toEqual([]);
+      expect(bounds[0]?.y).toBe(bounds[1]?.y);
+      await expectNoHorizontalOverflow(page);
+
+      await language.selectOption("fr");
+      await expect(page).toHaveURL(/language=fr/);
+      await advanced.press("Enter");
+      await expect(advanced).toHaveAttribute("aria-expanded", "true");
+      await clear.click();
+      await expect(search).toHaveValue("");
+      await expect(language).toHaveValue("fr");
+    });
+  }
+
   test("library covers loading, filtering, sorting, history, empty, error, and retry states", async ({
     page,
   }) => {
