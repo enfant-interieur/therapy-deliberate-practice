@@ -1894,7 +1894,10 @@ export const createApiApp = ({
   registerStudioCreditRoutes(
     app,
     db,
-    studioProvidersReady ? studioCredits : undefined,
+    {
+      learnerConfig: studioProvidersReady ? studioCredits : undefined,
+      liveWebhook: env.liveStripeCreditWebhook,
+    },
     async (userId) => (await getUserSettingsRow(userId))?.ai_mode,
     fetchStripe,
   );

@@ -6,7 +6,11 @@ import type {
   CreditPackId,
 } from "@deliberate/shared";
 import type { ApiDatabase } from "../db/types";
-import type { CreditLedgerMode, StudioCreditConfig } from "./creditConfig";
+import type {
+  CreditLedgerMode,
+  StripeCreditWebhookConfig,
+  StudioCreditConfig,
+} from "./creditConfig";
 
 const STRIPE_API_VERSION = "2026-11-18.endive";
 const CHECKOUT_AGE_MS = 60 * 60_000;
@@ -60,7 +64,7 @@ export const getOwnedCreditOrder = async (
 };
 
 const callStripe = async <Output>(
-  config: StudioCreditConfig,
+  config: StripeCreditWebhookConfig,
   fetchStripe: typeof fetch,
   path: string,
   schema: z.ZodType<Output>,
@@ -201,7 +205,7 @@ type StripeCreditEvent = z.infer<typeof stripeEventSchema>;
 
 export const parseStripeCreditEvent = async (
   request: Request,
-  config: StudioCreditConfig,
+  config: StripeCreditWebhookConfig,
   now = Date.now(),
 ): Promise<StripeCreditEvent | null> => {
   const header = request.headers.get("Stripe-Signature");
@@ -324,7 +328,7 @@ const terminalRefunds = new Set(["succeeded", "failed", "canceled"]);
 
 export const applyStripeCreditEvent = async (
   db: ApiDatabase,
-  config: StudioCreditConfig,
+  config: StripeCreditWebhookConfig,
   fetchStripe: typeof fetch,
   event: StripeCreditEvent,
 ) => {

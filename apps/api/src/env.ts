@@ -1,5 +1,6 @@
 import {
-  resolveCreditConfig,
+  resolveCreditEnvironment,
+  type StripeCreditWebhookConfig,
   type StudioCreditConfig,
 } from "./billing/creditConfig";
 
@@ -54,6 +55,7 @@ export type RuntimeEnv = {
   aiMode: ProviderMode;
   openaiApiKey: string;
   studioCredits?: StudioCreditConfig;
+  liveStripeCreditWebhook?: StripeCreditWebhookConfig;
   openaiKeyEncryptionSecret: string;
   adminEmails: string[];
   adminGroups: string[];
@@ -115,7 +117,7 @@ const parseCsv = (value?: string) =>
 export const resolveEnv = (bindings: EnvBindings): RuntimeEnv => ({
   aiMode: normalizeMode(bindings.AI_MODE),
   openaiApiKey: bindings.OPENAI_API_KEY ?? "",
-  studioCredits: resolveCreditConfig({
+  ...resolveCreditEnvironment({
     mode: bindings.STUDIO_CREDITS_MODE,
     variableCostBps: bindings.STUDIO_CREDITS_VARIABLE_COST_BPS,
     fixedCostCents: bindings.STUDIO_CREDITS_FIXED_COST_USD_CENTS,

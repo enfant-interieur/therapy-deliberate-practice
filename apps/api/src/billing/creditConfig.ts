@@ -8,13 +8,21 @@ import {
 
 export type CreditLedgerMode = "test" | "live";
 
-export type StudioCreditConfig = {
+export type StripeCreditWebhookConfig = {
   mode: CreditLedgerMode;
-  openAiKey: string;
   stripeKey: string;
   stripeWebhookSecret: string;
+};
+
+export type StudioCreditConfig = StripeCreditWebhookConfig & {
+  openAiKey: string;
   returnOrigin: string;
   packs: CreditPackOffer[];
+};
+
+type CreditEnvironment = {
+  studioCredits?: StudioCreditConfig;
+  liveStripeCreditWebhook?: StripeCreditWebhookConfig;
 };
 
 const readUnsignedInteger = (value?: string) =>
@@ -50,7 +58,7 @@ const resolveCreditPacks = (
     : [];
 };
 
-export const resolveCreditConfig = (input: {
+type CreditEnvironmentInput = {
   mode?: string;
   openAiKey?: string;
   stripeKey?: string;
@@ -59,14 +67,18 @@ export const resolveCreditConfig = (input: {
   environment?: string;
   variableCostBps?: string;
   fixedCostCents?: string;
-}): StudioCreditConfig | undefined => {
-  const { mode, stripeKey, stripeWebhookSecret, openAiKey = "" } = input;
-  if (mode !== "test" && mode !== "live") return undefined;
-  if (!stripeKey || !new RegExp(`^(sk|rk)_${mode}_`).test(stripeKey))
-    return undefined;
-  if (!stripeWebhookSecret?.startsWith("whsec_")) return undefined;
-  if (mode === "live" && !openAiKey) return undefined;
-  if (mode === "test" && input.environment === "production") return undefined;
+};
+
+export const resolveCreditEnvironment = (
+  input: CreditEnvironmentInput,
+): CreditEnvironment => {
+  const { stripeKey, stripeWebhookSecret, openAiKey = "" } = input;
+  const webhookOnly = input.mode === "webhook_only";
+  const mode = webhookOnly ? "live" : input.mode;
+  if (mode !== "test" && mode !== "live") return {};
+  if (!stripeKey || !new RegExp(`^(sk|rk)_${mode}_`).test(stripeKey)) return {};
+  if (!stripeWebhookSecret?.startsWith("whsec_")) return {};
+  if (mode === "test" && input.environment === "production") return {};
   try {
     const origin = new URL(input.authBaseUrl ?? "");
     const https = origin.protocol === "https:";
@@ -78,16 +90,28 @@ export const resolveCreditConfig = (input: {
       origin.password ||
       (!https && !(mode === "test" && loopback && origin.protocol === "http:"))
     )
-      return undefined;
-    return {
+      return {};
+    const stripe: StripeCreditWebhookConfig = {
       mode,
-      openAiKey: mode === "live" ? openAiKey : "",
       stripeKey,
       stripeWebhookSecret,
-      returnOrigin: origin.origin,
-      packs: resolveCreditPacks(input.variableCostBps, input.fixedCostCents),
+    };
+    const liveStripeCreditWebhook = mode === "live" ? stripe : undefined;
+    if (webhookOnly || (mode === "live" && !openAiKey))
+      return { liveStripeCreditWebhook };
+    return {
+      liveStripeCreditWebhook,
+      studioCredits: {
+        ...stripe,
+        openAiKey: mode === "live" ? openAiKey : "",
+        returnOrigin: origin.origin,
+        packs: resolveCreditPacks(input.variableCostBps, input.fixedCostCents),
+      },
     };
   } catch {
-    return undefined;
+    return {};
   }
 };
+
+export const resolveCreditConfig = (input: CreditEnvironmentInput) =>
+  resolveCreditEnvironment(input).studioCredits;

@@ -22,8 +22,11 @@ import {
   type EvaluationInput,
 } from "@deliberate/shared";
 import { createApiApp, type ApiDependencies } from "../src/app";
-import { resolveEnv, type RuntimeEnv } from "../src/env";
-import { resolveCreditConfig } from "../src/billing/creditConfig";
+import { resolveEnv, type EnvBindings, type RuntimeEnv } from "../src/env";
+import {
+  resolveCreditConfig,
+  type CreditLedgerMode,
+} from "../src/billing/creditConfig";
 import { ensureSchema } from "../src/db/init";
 import { createSqliteDb } from "../src/db/sqlite";
 import {
@@ -101,7 +104,18 @@ const pcmWav = (samples: number) => {
   return bytes.toString("base64");
 };
 
-const createHarness = async (context: TestContext, synthetic = true) => {
+const createHarness = async (
+  context: TestContext,
+  synthetic = true,
+  ledgerMode: CreditLedgerMode = "test",
+) => {
+  const isLive = ledgerMode === "live";
+  const checkoutSessionId = "cs_" + ledgerMode + "_example";
+  const sharedKey = "shared-openai-fixture";
+  const studioKey = "dedicated-openai-fixture";
+  const returnOrigin = isLive
+    ? "https://therapy.example.test"
+    : "http://localhost";
   const directory = await mkdtemp(path.join(tmpdir(), "studio-credits-test-"));
   context.after(() => rm(directory, { recursive: true, force: true }));
   const dbPath = path.join(directory, "app.sqlite");
@@ -109,15 +123,17 @@ const createHarness = async (context: TestContext, synthetic = true) => {
   const db = createSqliteDb(dbPath);
   const bindings = {
     ...authTestBindings,
-    STUDIO_CREDITS_MODE: "test",
-    STRIPE_CREDITS_SECRET_KEY: "rk_test_fixture",
+    AUTH_BASE_URL: returnOrigin,
+    ...(isLive ? { OPENAI_API_KEY: sharedKey } : {}),
+    STUDIO_CREDITS_MODE: ledgerMode,
+    STRIPE_CREDITS_SECRET_KEY: "rk_" + ledgerMode + "_fixture",
     STRIPE_CREDITS_WEBHOOK_SECRET: signingSecret,
-    STUDIO_CREDITS_OPENAI_API_KEY: "ignored-must-not-reach-a-provider",
+    STUDIO_CREDITS_OPENAI_API_KEY: studioKey,
     STUDIO_CREDITS_VARIABLE_COST_BPS: "500",
     STUDIO_CREDITS_FIXED_COST_USD_CENTS: "50",
   };
   const env = resolveEnv(bindings);
-  assert.equal(env.studioCredits?.openAiKey, "");
+  assert.equal(env.studioCredits?.openAiKey, isLive ? studioKey : "");
   const now = Date.now();
   await db.insert(users).values({
     id: "learner-1",
@@ -188,15 +204,15 @@ const createHarness = async (context: TestContext, synthetic = true) => {
   const evaluationCalled = Promise.withResolvers<void>();
   type RecurringReversal = { id: string; amount: number; status: string };
   const session = () => ({
-    id: "cs_test_example",
-    livemode: false,
+    id: checkoutSessionId,
+    livemode: isLive,
     mode: "payment",
     currency: "usd",
     amount_total: 500,
     payment_status: settlementConfirmed ? "paid" : "unpaid",
     payment_intent: settlementConfirmed ? "pi_fixture" : null,
     metadata: { studio_credit_order_id: orderId },
-    url: "https://checkout.stripe.com/c/pay/cs_test_example",
+    url: "https://checkout.stripe.com/c/pay/" + checkoutSessionId,
   });
 
   const fetchStripe: typeof fetch = async (resource, init) => {
@@ -221,13 +237,10 @@ const createHarness = async (context: TestContext, synthetic = true) => {
         new Headers(init?.headers).get("Idempotency-Key"),
         "studio-credits-" + orderId,
       );
-      assert.equal(
-        new URL(body.get("success_url")!).origin,
-        "http://localhost",
-      );
+      assert.equal(new URL(body.get("success_url")!).origin, returnOrigin);
       return Response.json(session());
     }
-    if (url.pathname === "/v1/checkout/sessions/cs_test_example")
+    if (url.pathname === "/v1/checkout/sessions/" + checkoutSessionId)
       return Response.json(session());
     if (url.pathname === "/v1/payment_intents/pi_fixture")
       return Response.json({
@@ -235,7 +248,7 @@ const createHarness = async (context: TestContext, synthetic = true) => {
         amount: 500,
         amount_received: 500,
         currency: "usd",
-        livemode: false,
+        livemode: isLive,
         status: "succeeded",
         latest_charge: "ch_fixture",
         metadata: { studio_credit_order_id: orderId },
@@ -263,7 +276,10 @@ const createHarness = async (context: TestContext, synthetic = true) => {
   const health = { local: false, openai: true };
   const providerOverrides: ApiDependencies["providerOverrides"] = {
     selectLlmProvider: async (config) => {
-      assert.equal(config.openai.apiKey, "stripe-test-synthetic-only");
+      assert.equal(
+        config.openai.apiKey,
+        isLive ? sharedKey : "stripe-test-synthetic-only",
+      );
       return {
         health,
         provider: {
@@ -288,7 +304,10 @@ const createHarness = async (context: TestContext, synthetic = true) => {
       };
     },
     selectSttProvider: async (config) => {
-      assert.equal(config.openai.apiKey, "stripe-test-synthetic-only");
+      assert.equal(
+        config.openai.apiKey,
+        isLive ? sharedKey : "stripe-test-synthetic-only",
+      );
       return {
         health,
         provider: {
@@ -322,6 +341,9 @@ const createHarness = async (context: TestContext, synthetic = true) => {
       },
     });
   let app = makeApp(env);
+  const reconfigure = (overrides: Partial<EnvBindings>) => {
+    app = makeApp(resolveEnv({ ...bindings, ...overrides }));
+  };
   const headers = await createManagedSessionHeaders(db, env, "learner-1");
   const otherHeaders = await createManagedSessionHeaders(db, env, "learner-2");
   const call = (
@@ -368,21 +390,26 @@ const createHarness = async (context: TestContext, synthetic = true) => {
       live?: boolean;
       clock?: number;
       differentSession?: boolean;
+      withoutPayment?: boolean;
     } = {},
   ) => {
     const content = JSON.stringify({
-      livemode: settings.live ?? false,
+      livemode: settings.live ?? isLive,
       type,
       data: {
         object: {
           id: type.startsWith("checkout")
             ? settings.differentSession
-              ? "cs_test_other"
-              : "cs_test_example"
+              ? "cs_" + ledgerMode + "_other"
+              : checkoutSessionId
             : "ch_fixture",
-          payment_intent: "pi_fixture",
-          metadata: { studio_credit_order_id: orderId },
-          payment_status: "paid",
+          payment_intent: settings.withoutPayment ? null : "pi_fixture",
+          metadata: settings.withoutPayment
+            ? {}
+            : { studio_credit_order_id: orderId },
+          payment_status: settings.withoutPayment
+            ? "no_payment_required"
+            : "paid",
         },
       },
     });
@@ -425,14 +452,12 @@ const createHarness = async (context: TestContext, synthetic = true) => {
     markPaid,
     paidRequest,
     initialOrderId,
+    reconfigure,
     setCosts: (bps: string, fixed: string) => {
-      app = makeApp(
-        resolveEnv({
-          ...bindings,
-          STUDIO_CREDITS_VARIABLE_COST_BPS: bps,
-          STUDIO_CREDITS_FIXED_COST_USD_CENTS: fixed,
-        }),
-      );
+      reconfigure({
+        STUDIO_CREDITS_VARIABLE_COST_BPS: bps,
+        STUDIO_CREDITS_FIXED_COST_USD_CENTS: fixed,
+      });
     },
     evaluationCalled,
     pauseNextRefundRead: () => {
@@ -872,6 +897,68 @@ test("test payment configuration without synthetic adapters cannot run paid infe
   );
   assert.equal((await h.event("checkout.session.completed")).status, 404);
   assert.deepEqual(h.calls, { stripeCheckout: 0, evaluate: 0, transcribe: 0 });
+});
+
+test("webhook-only mode accepts signed live events while shared practice is available and paid access stays closed", async (context) => {
+  const h = await createHarness(context, true, "live");
+  h.reconfigure({ STUDIO_CREDITS_MODE: "webhook_only" });
+
+  const settings = await (await h.call("/api/v1/me/settings")).json();
+  assert.equal(settings.hasServerOpenAiKey, true);
+  assert.equal(settings.studioCreditsAvailable, undefined);
+  assert.equal((await h.pick()).status, 503);
+  assert.equal((await h.call("/api/v1/me/credits")).status, 404);
+  assert.equal((await h.checkout()).status, 404);
+  assert.equal(
+    (await h.call("/api/v1/practice/run", h.paidRequest())).status,
+    503,
+  );
+  assert.equal((await h.pick(false, "openai_only")).status, 200);
+  const sharedPractice = await h.call("/api/v1/practice/run", {
+    session_item_id: "item-1",
+    input_mode: "typed",
+    transcript_text: "It is understandable to feel concerned.",
+    mode: "openai_only",
+  });
+  assert.equal(sharedPractice.status, 200);
+
+  const type = "checkout.session.completed";
+  assert.equal((await h.event(type, { bad: true })).status, 400);
+  assert.equal((await h.event(type, { live: false })).status, 400);
+  const accepted = await h.event(type, { withoutPayment: true });
+  assert.equal(accepted.status, 200);
+  assert.deepEqual(await accepted.json(), { received: true });
+  const rows = await h.db.get<{ orders: number; attempts: number }>(sql`
+    SELECT (SELECT COUNT(*) FROM studio_credit_orders) AS orders,
+           (SELECT COUNT(*) FROM studio_credit_attempts) AS attempts
+  `);
+  assert.deepEqual(rows, { orders: 0, attempts: 0 });
+  assert.deepEqual(h.calls, { stripeCheckout: 0, evaluate: 1, transcribe: 0 });
+
+  h.reconfigure({ STUDIO_CREDITS_MODE: "off" });
+  assert.equal((await h.event(type)).status, 404);
+});
+
+test("a missing live OpenAI key closes paid access while signed refunds reconcile existing credits", async (context) => {
+  const h = await createHarness(context, true, "live");
+  assert.equal((await h.pick()).status, 200);
+  assert.equal((await h.checkout()).status, 200);
+  h.markPaid();
+  assert.equal((await h.event("checkout.session.completed")).status, 200);
+  assert.equal((await h.wallet()).balanceMicros, essentialMicros);
+
+  h.reconfigure({ STUDIO_CREDITS_OPENAI_API_KEY: undefined });
+  assert.equal((await h.call("/api/v1/me/credits")).status, 404);
+  assert.equal((await h.checkout()).status, 404);
+  assert.equal(
+    (await h.call("/api/v1/practice/run", h.paidRequest())).status,
+    503,
+  );
+  h.setRefunds([{ id: "re_fixture", status: "succeeded", amount: 100 }]);
+  assert.equal((await h.event("refund.updated")).status, 200);
+  const ledger = await getCreditAccount(h.db, "learner-1", "live");
+  assert.equal(ledger.balanceMicros, afterRefundMicros);
+  assert.deepEqual(h.calls, { stripeCheckout: 1, evaluate: 0, transcribe: 0 });
 });
 
 test("D1 migrates old grants and rates, rounds partial reversals and rolls back a late completion", async () => {

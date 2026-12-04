@@ -10,7 +10,10 @@ import {
 } from "@deliberate/shared";
 import type { ApiHonoEnv } from "../httpTypes";
 import type { ApiDatabase } from "../db/types";
-import type { StudioCreditConfig } from "./creditConfig";
+import type {
+  StripeCreditWebhookConfig,
+  StudioCreditConfig,
+} from "./creditConfig";
 import { getCreditAccount, getCreditActivity } from "./creditLedger";
 import {
   applyStripeCreditEvent,
@@ -32,7 +35,13 @@ const checkoutRequestSchema = z
 export const registerStudioCreditRoutes = (
   app: Hono<ApiHonoEnv>,
   db: ApiDatabase,
-  config: StudioCreditConfig | undefined,
+  {
+    learnerConfig: config,
+    liveWebhook,
+  }: {
+    learnerConfig?: StudioCreditConfig;
+    liveWebhook?: StripeCreditWebhookConfig;
+  },
   getMode: (userId: string) => Promise<string | undefined>,
   fetchStripe: typeof fetch = fetch,
 ) => {
@@ -111,12 +120,13 @@ export const registerStudioCreditRoutes = (
   );
 
   app.post("/api/v1/billing/stripe/webhook", async (c) => {
-    if (!config) return c.notFound();
+    const webhook = liveWebhook ?? config;
+    if (!webhook) return c.notFound();
     c.header("Cache-Control", "no-store");
-    const event = await parseStripeCreditEvent(c.req.raw, config);
+    const event = await parseStripeCreditEvent(c.req.raw, webhook);
     if (!event) return c.json({ code: "CREDIT_EVENT_SIGNATURE_INVALID" }, 400);
     try {
-      await applyStripeCreditEvent(db, config, fetchStripe, event);
+      await applyStripeCreditEvent(db, webhook, fetchStripe, event);
     } catch {
       console.warn(
         JSON.stringify({
