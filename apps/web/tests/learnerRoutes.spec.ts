@@ -321,11 +321,12 @@ test.describe("requirements-mapped learner routes", () => {
     });
 
     await page.goto("/");
-    await expect(
-      page.getByRole("status", { name: "Loading tasks..." }),
-    ).toHaveCount(4);
+    const resultStatus = page.getByRole("status");
+    await expect(resultStatus).toHaveText("Loading tasks...");
+    await expect(page.getByText("Showing 0 tasks")).toHaveCount(0);
     releaseInitialRequest();
     await expect(page.getByText(task.title)).toBeVisible();
+    await expect(resultStatus).toHaveText("Showing 1 tasks");
 
     await page.getByRole("button", { name: "Advanced" }).click();
     await page.getByLabel("Sort").selectOption("oldest");
@@ -335,12 +336,14 @@ test.describe("requirements-mapped learner routes", () => {
     const search = page.getByLabel("Search tasks");
     await search.fill("empty");
     await expect(page.getByText("No tasks match your filters.")).toBeVisible();
+    await expect(resultStatus).toHaveText("Showing 0 tasks");
     await expect(page).toHaveURL(/q=empty/);
 
     await page.goto("/?q=error&sort=oldest");
     await expect(page.getByRole("alert")).toContainText(
       "We couldn't load the task library.",
     );
+    await expect(resultStatus).toBeEmpty();
     shouldFail = false;
     await page.getByRole("button", { name: "Try again" }).click();
     await expect(page.getByText(task.title)).toBeVisible();
@@ -354,6 +357,49 @@ test.describe("requirements-mapped learner routes", () => {
     await expect(page).toHaveURL(/q=error/);
     await expect(page.getByText(task.title)).toBeVisible();
     await expectNoSeriousAccessibilityViolations(page);
+  });
+
+  test("French mobile library signals a pending search after empty results", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.addInitScript(() => localStorage.setItem("i18nextLng", "fr"));
+    await installLearnerRoutes(page);
+    let finishSearch: () => void = () => undefined;
+    const searchResponse = new Promise<void>((resolve) => {
+      finishSearch = resolve;
+    });
+    await page.route("**/api/v1/tasks?*", async (route) => {
+      const query = new URL(route.request().url()).searchParams.get("q");
+      if (query === "empty") {
+        await fulfillJson(route, []);
+        return;
+      }
+      await searchResponse;
+      await fulfillJson(route, [task]);
+    });
+    await page.goto("/?q=empty");
+
+    const noResults = page.getByText(
+      "Aucune tâche ne correspond à vos filtres.",
+    );
+    const resultStatus = page.getByRole("status");
+    await expect(noResults).toBeVisible();
+    await expect(resultStatus).toHaveText("Affichage de 0 tâches");
+
+    const search = page.getByRole("searchbox", {
+      name: "Rechercher des tâches",
+    });
+    await search.fill("reflect");
+    await expect(resultStatus).toHaveText("Chargement des tâches...");
+    await expect(noResults).toHaveCount(0);
+    await expect(search).toBeFocused();
+
+    finishSearch();
+    await expect(resultStatus).toHaveText("Affichage de 1 tâches");
+    await expect(page.getByRole("heading", { name: task.title })).toBeVisible();
+    await expect(page).toHaveURL(/q=reflect/);
+    await expectNoHorizontalOverflow(page);
   });
 
   test("history, leaderboard, public profile, settings retention, and no-release Help fit pairwise layouts", async ({

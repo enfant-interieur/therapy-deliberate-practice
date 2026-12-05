@@ -5,7 +5,7 @@ import {
 } from "../../pages/library/searchState";
 
 type ActiveFilterChipsProps = {
-  total: number;
+  resultsSummary: string;
   filters: LibrarySearchState;
   onRemoveFilter: (next: Partial<LibrarySearchState>) => void;
   onClearAll: () => void;
@@ -21,7 +21,7 @@ const sortLabels: Record<LibrarySortOption, string> = {
 };
 
 export const ActiveFilterChips = ({
-  total,
+  resultsSummary,
   filters,
   onRemoveFilter,
   onClearAll,
@@ -84,39 +84,33 @@ export const ActiveFilterChips = ({
     });
   }
 
-  if (chips.length === 0) {
-    return (
-      <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-slate-300">
-        <span>{t("library.resultsSummary", { count: total })}</span>
-      </div>
-    );
-  }
-
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <span className="text-sm text-slate-300">
-        {t("library.resultsSummary", { count: total })}
+      <span role="status" className="text-sm text-slate-300">
+        {resultsSummary}
       </span>
-      <div className="min-w-0 max-w-full flex flex-wrap items-center gap-2">
-        {chips.map((chip) => (
+      {chips.length > 0 && (
+        <div className="min-w-0 max-w-full flex flex-wrap items-center gap-2">
+          {chips.map((chip) => (
+            <button
+              key={chip.key}
+              type="button"
+              onClick={chip.onRemove}
+              className="inline-flex max-w-full items-center gap-2 rounded-full border border-white/10 bg-slate-900/60 px-3 py-1 text-xs text-slate-200 transition hover:border-white/30"
+            >
+              <span className="min-w-0 break-words text-left">{chip.label}</span>
+              <span className="shrink-0 text-slate-400">×</span>
+            </button>
+          ))}
           <button
-            key={chip.key}
             type="button"
-            onClick={chip.onRemove}
-            className="inline-flex max-w-full items-center gap-2 rounded-full border border-white/10 bg-slate-900/60 px-3 py-1 text-xs text-slate-200 transition hover:border-white/30"
+            onClick={onClearAll}
+            className="text-xs text-slate-400 transition hover:text-slate-200"
           >
-            <span className="min-w-0 break-words text-left">{chip.label}</span>
-            <span className="shrink-0 text-slate-400">×</span>
+            {t("library.filters.clearAll")}
           </button>
-        ))}
-        <button
-          type="button"
-          onClick={onClearAll}
-          className="text-xs text-slate-400 transition hover:text-slate-200"
-        >
-          {t("library.filters.clearAll")}
-        </button>
-      </div>
+        </div>
+      )}
     </div>
   );
 };
