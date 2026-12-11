@@ -302,10 +302,18 @@ test.describe("residual publication-readiness stories", () => {
     });
     await detailLink.focus();
     await page.keyboard.press("Enter");
-    await expect(page.getByRole("heading", { name: task.title })).toBeVisible();
+    const detail = page.getByRole("main");
+    const title = detail.getByRole("heading", { level: 1 });
+    await expect(title).toHaveText(task.title);
     await expectNoHorizontalOverflow(page);
 
     await page.setViewportSize({ width: 360, height: 800 });
+    await expect(title).toBeVisible();
+    await expect(detail.getByRole("heading", { level: 2 })).toHaveText([
+      "Objectif général",
+      "Critères",
+      "Exemples de réponses du thérapeute",
+    ]);
     await expect(
       page.getByText(task.interaction_examples[0].patient_text),
     ).toBeVisible();

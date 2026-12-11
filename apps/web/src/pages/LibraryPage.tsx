@@ -41,6 +41,7 @@ export const LibraryPage = () => {
   const {
     data = [],
     isLoading,
+    isFetching,
     isError,
     refetch,
   } = useGetTasksQuery({
@@ -53,6 +54,12 @@ export const LibraryPage = () => {
     difficulty_max: searchState.difficulty_max ?? undefined,
     sort: searchState.sort,
   });
+  const isSearchPending = isFetching || debouncedQuery !== searchState.q;
+  const resultsSummary = isSearchPending
+    ? t("library.loading")
+    : isError
+      ? ""
+      : t("library.resultsSummary", { count: data.length });
 
   useEffect(() => {
     setSearchState(parsedState);
@@ -166,7 +173,7 @@ export const LibraryPage = () => {
             <h2 className="text-2xl font-semibold">{t("library.title")}</h2>
             <p className="text-sm text-slate-300">{t("library.subtitle")}</p>
           </div>
-          <div className="studio-library-search min-w-0 w-full lg:max-w-xl">
+          <div className="min-w-0 w-full lg:max-w-xl">
             <LibrarySearchBar
               ref={inputRef}
               query={searchState.q}
@@ -196,7 +203,7 @@ export const LibraryPage = () => {
         </div>
         <div className="mt-6 space-y-4">
           <ActiveFilterChips
-            total={data.length}
+            resultsSummary={resultsSummary}
             filters={searchState}
             onRemoveFilter={handleRemoveFilter}
             onClearAll={handleClearAll}
@@ -217,8 +224,7 @@ export const LibraryPage = () => {
           Array.from({ length: 4 }).map((_, index) => (
             <div
               key={`skeleton-${index}`}
-              role="status"
-              aria-label={t("library.loading")}
+              aria-hidden="true"
               className="h-64 animate-pulse rounded-3xl border border-white/10 bg-slate-900/40 p-6"
             >
               <div className="h-4 w-24 rounded-full bg-slate-800/80" />
@@ -273,6 +279,7 @@ export const LibraryPage = () => {
                   to={`/tasks/${task.id}`}
                   state={{ libraryReturnTo }}
                   className="studio-secondary"
+                  aria-label={`${t("library.viewDetails")} — ${task.title}`}
                 >
                   {t("library.viewDetails")}
                 </Link>
@@ -280,13 +287,14 @@ export const LibraryPage = () => {
                   to={`/practice/${task.id}`}
                   state={{ libraryReturnTo }}
                   className="studio-primary"
+                  aria-label={`${t("library.startPractice")} — ${task.title}`}
                 >
                   {t("library.startPractice")}
                 </Link>
               </div>
             </article>
           ))}
-        {!isLoading && isError && (
+        {!isSearchPending && isError && (
           <div
             role="alert"
             className="col-span-full rounded-3xl border border-rose-400/30 bg-rose-950/20 p-8 text-center"
@@ -306,7 +314,7 @@ export const LibraryPage = () => {
             </button>
           </div>
         )}
-        {!isLoading && !isError && data.length === 0 && (
+        {!isSearchPending && !isError && data.length === 0 && (
           <div className="col-span-full rounded-3xl border border-white/10 bg-slate-900/40 p-8 text-center">
             <p className="text-sm text-slate-300">
               {t("library.emptyState.title")}

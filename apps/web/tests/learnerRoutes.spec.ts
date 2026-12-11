@@ -157,9 +157,19 @@ test.describe("requirements-mapped learner routes", () => {
 
     await expect(page.getByText(task.title)).toBeVisible();
     await expectNoSeriousAccessibilityViolations(page);
-    await page.getByRole("link", { name: "View details" }).focus();
+    await page
+      .getByRole("link", { name: `View details — ${task.title}`, exact: true })
+      .focus();
     await page.keyboard.press("Enter");
-    await expect(page.getByRole("heading", { name: task.title })).toBeVisible();
+    const detail = page.getByRole("main");
+    await expect(detail.getByRole("heading", { level: 1 })).toHaveText(
+      task.title,
+    );
+    await expect(detail.getByRole("heading", { level: 2 })).toHaveText([
+      "General objective",
+      "Criteria",
+      "Example therapist answers",
+    ]);
     await expectNoHorizontalOverflow(page);
 
     await page.route("**/api/v1/tasks/draft-private*", (route) =>
@@ -167,6 +177,41 @@ test.describe("requirements-mapped learner routes", () => {
     );
     await page.goto("/tasks/draft-private");
     await expect(page.getByText("Task not found.")).toBeVisible();
+  });
+
+  test("French mobile library links identify their task and destination", async ({
+    page,
+  }) => {
+    const frenchTask = {
+      ...task,
+      id: "task-routed-fr",
+      slug: "routed-reflection-fr",
+      title: "Reformuler une préoccupation",
+      language: "fr",
+    };
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.addInitScript(() => localStorage.setItem("i18nextLng", "fr"));
+    await installLearnerRoutes(page);
+    await page.route("**/api/v1/tasks?*", (route) =>
+      fulfillJson(route, [task, frenchTask]),
+    );
+    await page.goto("/");
+
+    for (const entry of [task, frenchTask]) {
+      const detail = page.getByRole("link", {
+        name: `Voir les détails — ${entry.title}`,
+        exact: true,
+      });
+      const practice = page.getByRole("link", {
+        name: `Commencer la pratique — ${entry.title}`,
+        exact: true,
+      });
+      await expect(detail).toHaveAttribute("href", `/tasks/${entry.id}`);
+      await expect(practice).toHaveAttribute("href", `/practice/${entry.id}`);
+      await expect(detail).toHaveText("Voir les détails");
+      await expect(practice).toHaveText("Commencer la pratique");
+    }
+    await expectNoHorizontalOverflow(page);
   });
 
   for (const { width, language, label } of [
@@ -204,6 +249,60 @@ test.describe("requirements-mapped learner routes", () => {
     });
   }
 
+  for (const { width, locale, searchLabel, clearLabel, advancedLabel } of [
+    {
+      width: 360,
+      locale: "fr",
+      searchLabel: "Rechercher des tâches",
+      clearLabel: "Effacer la recherche",
+      advancedLabel: "Avancé",
+    },
+    {
+      width: 1100,
+      locale: "en",
+      searchLabel: "Search tasks",
+      clearLabel: "Clear search",
+      advancedLabel: "Advanced",
+    },
+  ]) {
+    test(`library search controls have 44px targets at ${width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.addInitScript((language) => {
+        localStorage.setItem("i18nextLng", language);
+      }, locale);
+      await installLearnerRoutes(page);
+      await page.goto("/?q=reflect");
+
+      const search = page.getByRole("searchbox", { name: searchLabel });
+      const clear = page.getByRole("button", { name: clearLabel });
+      const language = page.locator("#library-language-select");
+      const advanced = page.getByRole("button", { name: advancedLabel });
+      const bounds = await Promise.all(
+        [search, clear, language, advanced].map((control) =>
+          control.boundingBox(),
+        ),
+      );
+      const shortTargets = bounds.flatMap((bound, index) =>
+        bound && bound.width >= 44 && bound.height >= 44
+          ? []
+          : [{ index, width: bound?.width, height: bound?.height }],
+      );
+      expect(shortTargets).toEqual([]);
+      expect(bounds[0]?.y).toBe(bounds[1]?.y);
+      await expectNoHorizontalOverflow(page);
+
+      await language.selectOption("fr");
+      await expect(page).toHaveURL(/language=fr/);
+      await advanced.press("Enter");
+      await expect(advanced).toHaveAttribute("aria-expanded", "true");
+      await clear.click();
+      await expect(search).toHaveValue("");
+      await expect(language).toHaveValue("fr");
+    });
+  }
+
   test("library covers loading, filtering, sorting, history, empty, error, and retry states", async ({
     page,
   }) => {
@@ -230,11 +329,12 @@ test.describe("requirements-mapped learner routes", () => {
     });
 
     await page.goto("/");
-    await expect(
-      page.getByRole("status", { name: "Loading tasks..." }),
-    ).toHaveCount(4);
+    const resultStatus = page.getByRole("status");
+    await expect(resultStatus).toHaveText("Loading tasks...");
+    await expect(page.getByText("Showing 0 tasks")).toHaveCount(0);
     releaseInitialRequest();
     await expect(page.getByText(task.title)).toBeVisible();
+    await expect(resultStatus).toHaveText("Showing 1 tasks");
 
     await page.getByRole("button", { name: "Advanced" }).click();
     await page.getByLabel("Sort").selectOption("oldest");
@@ -244,12 +344,14 @@ test.describe("requirements-mapped learner routes", () => {
     const search = page.getByLabel("Search tasks");
     await search.fill("empty");
     await expect(page.getByText("No tasks match your filters.")).toBeVisible();
+    await expect(resultStatus).toHaveText("Showing 0 tasks");
     await expect(page).toHaveURL(/q=empty/);
 
     await page.goto("/?q=error&sort=oldest");
     await expect(page.getByRole("alert")).toContainText(
       "We couldn't load the task library.",
     );
+    await expect(resultStatus).toBeEmpty();
     shouldFail = false;
     await page.getByRole("button", { name: "Try again" }).click();
     await expect(page.getByText(task.title)).toBeVisible();
@@ -263,6 +365,49 @@ test.describe("requirements-mapped learner routes", () => {
     await expect(page).toHaveURL(/q=error/);
     await expect(page.getByText(task.title)).toBeVisible();
     await expectNoSeriousAccessibilityViolations(page);
+  });
+
+  test("French mobile library signals a pending search after empty results", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.addInitScript(() => localStorage.setItem("i18nextLng", "fr"));
+    await installLearnerRoutes(page);
+    let finishSearch: () => void = () => undefined;
+    const searchResponse = new Promise<void>((resolve) => {
+      finishSearch = resolve;
+    });
+    await page.route("**/api/v1/tasks?*", async (route) => {
+      const query = new URL(route.request().url()).searchParams.get("q");
+      if (query === "empty") {
+        await fulfillJson(route, []);
+        return;
+      }
+      await searchResponse;
+      await fulfillJson(route, [task]);
+    });
+    await page.goto("/?q=empty");
+
+    const noResults = page.getByText(
+      "Aucune tâche ne correspond à vos filtres.",
+    );
+    const resultStatus = page.getByRole("status");
+    await expect(noResults).toBeVisible();
+    await expect(resultStatus).toHaveText("Affichage de 0 tâches");
+
+    const search = page.getByRole("searchbox", {
+      name: "Rechercher des tâches",
+    });
+    await search.fill("reflect");
+    await expect(resultStatus).toHaveText("Chargement des tâches...");
+    await expect(noResults).toHaveCount(0);
+    await expect(search).toBeFocused();
+
+    finishSearch();
+    await expect(resultStatus).toHaveText("Affichage de 1 tâches");
+    await expect(page.getByRole("heading", { name: task.title })).toBeVisible();
+    await expect(page).toHaveURL(/q=reflect/);
+    await expectNoHorizontalOverflow(page);
   });
 
   test("history, leaderboard, public profile, settings retention, and no-release Help fit pairwise layouts", async ({
@@ -516,6 +661,71 @@ test.describe("requirements-mapped learner routes", () => {
     ).toBeVisible();
     await expectNoSeriousAccessibilityViolations(page);
   });
+
+  for (const { width, locale, searchLabel, queries, about, noMatches } of [
+    {
+      width: 360,
+      locale: "fr",
+      searchLabel: "Trouver des réponses",
+      queries: ["a propos", "À PROPOS", "a\u0300 propos"],
+      about: "À propos",
+      noMatches: "Aucune correspondance. Essayez un autre mot-clé.",
+    },
+    {
+      width: 1100,
+      locale: "fr",
+      searchLabel: "Trouver des réponses",
+      queries: ["a propos", "À PROPOS", "a\u0300 propos"],
+      about: "À propos",
+      noMatches: "Aucune correspondance. Essayez un autre mot-clé.",
+    },
+    {
+      width: 1100,
+      locale: "en",
+      searchLabel: "Find answers",
+      queries: ["ABOUT", "privacy posture"],
+      about: "About",
+      noMatches: "No matches. Try another keyword.",
+    },
+  ]) {
+    test(`Help search finds the About article in ${locale} at ${width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.addInitScript((language) => {
+        localStorage.setItem("i18nextLng", language);
+      }, locale);
+      await page.goto("/help");
+
+      if (width === 360) {
+        await page
+          .getByRole("button", { name: "Ouvrir la navigation d'aide" })
+          .press("Enter");
+      }
+      const search = page.getByRole("searchbox", { name: searchLabel });
+      const helpNav = page.getByRole("navigation", {
+        name: /help sections|sections d'aide/i,
+      });
+      const result = helpNav.getByRole("link", { name: about });
+      await search.fill("zz-no-match");
+      await expect(helpNav.getByText(noMatches)).toBeVisible();
+      await expect(result).toHaveCount(0);
+
+      for (const query of queries) {
+        await search.fill(query);
+        await expect(search).toHaveValue(query);
+        await expect(result).toBeVisible();
+      }
+
+      await result.press("Enter");
+      await expect(page).toHaveURL(/\/help\/about$/);
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await expect(
+        page.getByRole("heading", { name: "Therapy Studio" }),
+      ).toBeVisible();
+      await expectNoHorizontalOverflow(page);
+    });
+  }
 
   test("Help removes route animation when reduced motion is requested", async ({
     page,
