@@ -161,7 +161,15 @@ test.describe("requirements-mapped learner routes", () => {
       .getByRole("link", { name: `View details — ${task.title}`, exact: true })
       .focus();
     await page.keyboard.press("Enter");
-    await expect(page.getByRole("heading", { name: task.title })).toBeVisible();
+    const detail = page.getByRole("main");
+    await expect(detail.getByRole("heading", { level: 1 })).toHaveText(
+      task.title,
+    );
+    await expect(detail.getByRole("heading", { level: 2 })).toHaveText([
+      "General objective",
+      "Criteria",
+      "Example therapist answers",
+    ]);
     await expectNoHorizontalOverflow(page);
 
     await page.route("**/api/v1/tasks/draft-private*", (route) =>

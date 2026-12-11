@@ -51,9 +51,9 @@ export const ExerciseDetailPage = () => {
         <p className="break-words text-xs uppercase tracking-[0.3em] text-teal-300">
           {data.skill_domain}
         </p>
-        <h2 className="studio-heading mt-3 break-words text-4xl sm:text-5xl">
+        <h1 className="studio-heading mt-3 break-words text-4xl sm:text-5xl">
           {data.title}
-        </h2>
+        </h1>
         <p className="mt-4 break-words text-sm text-slate-300">
           {data.description}
         </p>
@@ -104,9 +104,9 @@ export const ExerciseDetailPage = () => {
       <PracticeJourney active={0} />
       <section className="grid gap-6 md:grid-cols-2">
         <div className="min-w-0 rounded-3xl border border-white/10 bg-slate-900/40 p-6">
-          <h3 className="text-lg font-semibold">
+          <h2 className="text-lg font-semibold">
             {t("exercise.generalObjective")}
-          </h3>
+          </h2>
           <p className="mt-3 break-words text-sm text-slate-300">
             {data.general_objective ?? t("exercise.generalObjectiveEmpty")}
           </p>
@@ -130,7 +130,7 @@ export const ExerciseDetailPage = () => {
           )}
         </div>
         <div className="min-w-0 rounded-3xl border border-white/10 bg-slate-900/40 p-6">
-          <h3 className="text-lg font-semibold">{t("exercise.criteria")}</h3>
+          <h2 className="text-lg font-semibold">{t("exercise.criteria")}</h2>
           <div className="mt-4 space-y-4">
             {data.criteria?.map((criterion) => (
               <div
@@ -150,9 +150,9 @@ export const ExerciseDetailPage = () => {
       <section className="rounded-3xl border border-white/10 bg-gradient-to-br from-slate-900/80 via-slate-900/50 to-slate-800/40 p-5 shadow-xl backdrop-blur sm:p-8">
         <div className="flex flex-wrap items-baseline justify-between gap-3">
           <div>
-            <h3 className="text-2xl font-semibold">
+            <h2 className="text-2xl font-semibold">
               {t("exercise.answersTitle")}
-            </h3>
+            </h2>
             <p className="mt-1 text-sm text-slate-300">
               {t("exercise.answersSubtitle")}
             </p>
