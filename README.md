@@ -121,6 +121,8 @@ The application uses Better Auth with D1 in Workers and SQLite in development. N
 ## Configure text-to-speech and R2
 
 Real Time Mode generates or reuses patient audio and stores it in R2.
+The [optional 3D patient](scripts/avatar/README.md) uses that same voice for
+lip shapes and expression timing. All animation analysis runs in the browser.
 
 The Worker uses the `deliberate_practice_audio` R2 binding declared in `apps/worker/wrangler.jsonc`. Set `R2_BUCKET` to the bound bucket name. The Worker does not need S3-compatible R2 access keys.
 

@@ -1,5 +1,7 @@
 import { getPatientBlob } from "../../patientAudio/cache";
 
+import { articulation, measureFrames, type Timeline } from "./articulation";
+
 const RATE = 16000;
 const MAX_SECONDS = 120;
 const MAX_BYTES = 6 * 1024 * 1024;
@@ -9,12 +11,12 @@ export type SpeechEnvelope = (time: number) => number;
 
 // One short energy window per 20 ms. Keep only the envelope, never decoded
 // samples. The same time yields the same pose after a seek or a replay.
-export function speechEnvelope(
+function analyze(
   buffer: Pick<
     AudioBuffer,
     "sampleRate" | "length" | "numberOfChannels" | "getChannelData"
   >,
-): SpeechEnvelope | null {
+) {
   if (
     buffer.sampleRate !== RATE ||
     buffer.length <= 0 ||
@@ -23,22 +25,9 @@ export function speechEnvelope(
     buffer.numberOfChannels > 2
   )
     return null;
-  const stride = RATE * STEP;
-  const levels = new Float32Array(Math.ceil(buffer.length / stride));
-  for (let channel = 0; channel < buffer.numberOfChannels; channel++) {
-    const samples = buffer.getChannelData(channel);
-    for (let i = 0; i < levels.length; i++) {
-      const start = i * stride;
-      const end = Math.min(samples.length, start + stride);
-      let sum = 0;
-      for (let j = start; j < end; j++) sum += samples[j] * samples[j];
-      levels[i] = Math.max(levels[i], Math.sqrt(sum / (end - start)));
-    }
-  }
-  // Ignore isolated clicks when finding the loud end of a typical phrase.
-  const sorted = levels.slice().sort();
-  const ceiling = Math.max(0.035, sorted[Math.floor(sorted.length * 0.96)]);
-  const floor = Math.max(0.004, ceiling * 0.045);
+  const frames = measureFrames(buffer);
+  const { floor, ceiling } = frames;
+  const levels = frames.volume.slice();
   let open = 0;
   for (let i = 0; i < levels.length; i++) {
     const target = Math.sqrt(
@@ -48,12 +37,19 @@ export function speechEnvelope(
     levels[i] = open < 0.015 ? 0 : open;
   }
   const duration = buffer.length / RATE;
-  return (seconds) => {
+  const curve: SpeechEnvelope = (seconds) => {
     if (!(seconds >= 0 && seconds < duration)) return 0;
     const position = seconds / STEP;
     const i = Math.floor(position);
     return levels[i] + ((levels[i + 1] ?? 0) - levels[i]) * (position - i);
   };
+  return { curve, frames };
+}
+
+export function speechEnvelope(
+  buffer: Parameters<typeof analyze>[0],
+): SpeechEnvelope | null {
+  return analyze(buffer)?.curve ?? null;
 }
 
 export function followNarration(
@@ -67,6 +63,7 @@ export function followNarration(
     audio.getAttribute("src") === source &&
     (!audio.currentSrc || audio.currentSrc === audio.src);
   let envelope: SpeechEnvelope | null = null;
+  let timeline: Timeline | undefined;
   let disposed = false;
   let started = false;
   let expired = false;
@@ -97,9 +94,13 @@ export function followNarration(
         data,
       );
       if (!current() || performance.now() >= deadline) return;
-      const curve = speechEnvelope(decoded);
-      if (!current() || performance.now() >= deadline) return;
-      if (!curve) return;
+      const measured = analyze(decoded);
+      const valid = () => current() && performance.now() < deadline;
+      if (!measured || !valid()) return;
+      const { curve, frames } = measured;
+      const motion = await articulation(decoded, frames, valid);
+      if (!valid() || !motion) return;
+      timeline = motion;
       envelope = curve;
       const bars = new Array<number>(52).fill(0);
       const duration = decoded.length / RATE;
@@ -145,6 +146,7 @@ export function followNarration(
     if (event.type === "error" || audio.getAttribute("src") !== source) {
       expired = true;
       envelope = null;
+      timeline = undefined;
     }
     if (
       event.type === "loadedmetadata" ||
@@ -174,13 +176,14 @@ export function followNarration(
     active,
     pose: () => {
       const time = audio.currentTime;
-      return { time, energy: envelope?.(time) ?? 0 };
+      return { time, energy: envelope?.(time) ?? 0, motion: timeline?.(time) };
     },
     dispose: () => {
       disposed = true;
       clearTimeout(timeout);
       events.forEach((name) => audio.removeEventListener(name, update));
       envelope = null;
+      timeline = undefined;
     },
   };
 }

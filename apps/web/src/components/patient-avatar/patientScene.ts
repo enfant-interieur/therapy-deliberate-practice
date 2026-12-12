@@ -15,7 +15,8 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 
 import { followNarration } from "./speechMotion";
-import { patientFrames } from "./patientFrames";
+import { expression } from "./expression";
+import { adaptiveResolution, patientFrames } from "./patientFrames";
 
 export type PatientScene = {
   setNarration: (
@@ -97,43 +98,31 @@ export async function mountPatientScene(
   let resizeObserver: ResizeObserver | undefined;
   const morphs: Array<{
     weights: number[];
-    jaw?: number;
-    left?: number;
-    right?: number;
+    channels: [string, number][];
   }> = [];
   const center = new Vector3();
   let faceHeight = 0;
   let head: import("three").Object3D | undefined;
   const rest = new Vector3();
   const active = () => narration?.active() ?? false;
-  const paint = () => {
+  const resolution = adaptiveResolution();
+  const paint = (now: number) => {
     if (!model || disposed) return;
-    if (needsResize && !resize()) return;
     const pose = active() ? narration?.pose() : undefined;
-    const seconds = pose?.time ?? 0;
-    const energy = pose?.energy ?? 0;
-    // Limit the fitted rig's opening so loud peaks don't expose the tongue.
-    const jaw = energy * 0.34;
-    // A brief close and slower release. All motion follows the media clock.
-    const phase = (seconds + 1.4) % 4.65;
-    const lid = Math.max(
-      0,
-      1 - Math.abs(phase - 4.35) / (phase < 4.35 ? 0.09 : 0.15),
-    );
-    const blink = 0.08 + 0.9 * lid * lid * (3 - 2 * lid);
-    for (const target of morphs) {
-      if (target.jaw !== undefined) target.weights[target.jaw] = jaw;
-      if (target.left !== undefined) target.weights[target.left] = blink;
-      if (target.right !== undefined) target.weights[target.right] = blink;
+    if (!pose) resolution.reset();
+    else if (resolution.observe(now)) needsResize = true;
+    if (needsResize && !resize()) return;
+    const face = expression(pose?.time ?? 0, pose?.motion);
+    for (const { weights, channels } of morphs) {
+      for (const [name, index] of channels)
+        weights[index] = face.weights[name] ?? 0;
     }
-    if (head) {
-      const ease = Math.min(1, seconds / 0.4);
+    if (head)
       head.rotation.set(
-        rest.x + Math.sin(seconds * 2.1) * 0.014 * ease + energy * 0.009,
-        rest.y + 0.04 + Math.sin(seconds * 1.13) * 0.025 * ease,
-        rest.z + Math.sin(seconds * 0.87) * 0.012 * ease,
+        rest.x + face.pitch,
+        rest.y + face.yaw,
+        rest.z + face.roll,
       );
-    }
     renderer.render(scene, camera);
     if (!presented) {
       presented = true;
@@ -160,20 +149,27 @@ export async function mountPatientScene(
     );
     camera.lookAt(center.x, center.y - faceHeight * 0.16, center.z);
     camera.updateProjectionMatrix();
-    renderer.setPixelRatio(
-      Math.min(
-        devicePixelRatio,
-        MAX_PIXEL_RATIO,
-        MAX_BUFFER_WIDTH / width,
-        MAX_BUFFER_HEIGHT / height,
-      ),
+    renderer.setDrawingBufferSize(
+      width,
+      height,
+      resolution.scale *
+        Math.min(
+          devicePixelRatio,
+          MAX_PIXEL_RATIO,
+          MAX_BUFFER_WIDTH / width,
+          MAX_BUFFER_HEIGHT / height,
+        ),
     );
-    renderer.setSize(width, height, false);
+
     return true;
   };
   const lost = (event: Event) => {
     event.preventDefault();
     onContextLost();
+  };
+  const visibilityChanged = () => {
+    resolution.reset();
+    frames.request();
   };
   const dispose = () => {
     if (disposed) return;
@@ -184,7 +180,7 @@ export async function mountPatientScene(
     resizeObserver?.disconnect();
     signal.removeEventListener("abort", dispose);
     canvas.removeEventListener("webglcontextlost", lost);
-    document.removeEventListener("visibilitychange", frames.request);
+    document.removeEventListener("visibilitychange", visibilityChanged);
     if (model) releaseModel(model);
     renderer.dispose();
   };
@@ -215,16 +211,19 @@ export async function mountPatientScene(
         !node.morphTargetDictionary
       )
         return;
-      const {
-        jawOpen: jaw,
-        eyeBlinkLeft: left,
-        eyeBlinkRight: right,
-      } = node.morphTargetDictionary;
-      morphs.push({ weights: node.morphTargetInfluences, jaw, left, right });
+      morphs.push({
+        weights: node.morphTargetInfluences,
+        channels: Object.entries(node.morphTargetDictionary),
+      });
     });
-    if (!morphs.some(({ jaw }) => jaw !== undefined))
+    if (
+      !morphs.some(({ channels }) =>
+        channels.some(([name]) => name === "viseme_aa"),
+      )
+    )
       throw new Error("avatar_speech_rig_missing");
     observer = new IntersectionObserver(([entry]) => {
+      resolution.reset();
       visible = Boolean(entry?.isIntersecting);
       frames.request();
     });
@@ -234,13 +233,22 @@ export async function mountPatientScene(
       frames.request();
     });
     resizeObserver.observe(canvas);
-    document.addEventListener("visibilitychange", frames.request);
+    document.addEventListener("visibilitychange", visibilityChanged);
     return {
       setNarration: (audio, source, onWave) => {
+        resolution.reset();
         narration?.dispose();
         narration =
           audio && source
-            ? followNarration(audio, source, frames.request, onWave)
+            ? followNarration(
+                audio,
+                source,
+                () => {
+                  if (!active()) resolution.reset();
+                  frames.request();
+                },
+                onWave,
+              )
             : undefined;
         frames.request();
       },

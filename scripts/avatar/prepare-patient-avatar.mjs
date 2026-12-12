@@ -40,7 +40,28 @@ const io = new NodeIO()
   });
 const document = await io.readBinary(model);
 const root = document.getRoot();
-const supported = new Set(["jawOpen", "eyeBlinkLeft", "eyeBlinkRight"]);
+// Retain the original sculpted speech shapes across the face, teeth and
+// tongue. Eye direction also moves the eyelids and the eye meshes together.
+const supported = new Set([
+  "jawOpen",
+  ...["aa", "E", "I", "O", "U", "PP", "FF", "SS", "CH", "DD", "RR"].map(
+    (shape) => "viseme_" + shape,
+  ),
+  "browInnerUp",
+  ...["Left", "Right"].flatMap((side) =>
+    [
+      "browDown",
+      "browOuterUp",
+      "eyeBlink",
+      "eyeLookIn",
+      "eyeLookOut",
+      "eyeLookUp",
+      "eyeLookDown",
+      "cheekSquint",
+      "mouthFrown",
+    ].map((name) => name + side),
+  ),
+]);
 for (const mesh of root.listMeshes()) {
   const names = mesh.getExtras().targetNames;
   if (!Array.isArray(names)) continue;

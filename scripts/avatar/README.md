@@ -10,15 +10,23 @@ element as the prompt. Switching back to text stops the voice.
 
 Once 3D is ready, the browser reads the current patient prompt from the audio
 bank. It measures root mean square amplitude in 20 ms windows, smooths the
-envelope and uses the playback position to drive jaw opening and the waveform.
-This follows speech intensity and pauses. It does not match individual phonemes.
+envelope and displays the waveform. It uses 256-sample Hann windows at
+16 kHz to compare energy across frequency bands. These estimates blend eleven
+mouth shapes with a small jaw adjustment, anticipating the next sound by
+about 20 ms. Speech energy over longer intervals affects brow, cheek and head
+movement. Gaze and irregular blinks follow the same playback clock. Seeking
+or replaying returns to the same pose. The shapes approximate speech sounds
+and do not identify individual phonemes or infer a patient's emotional state.
 The offline decoder has no microphone input or audio output. Analysis accepts
 up to 6 MiB, 120 seconds and two channels at 16 kHz. Late results expire after
 five seconds. Native playback remains independent when analysis fails or the
 player uses a direct fallback URL.
 
 Rendering follows the visible media clock, capped at 30 frames per second.
-Idle scenes repaint only on changes. Reduced motion and graphics errors use
+If eight of twelve playback intervals exceed 44 ms the drawing buffer steps
+down to 80% and then 64% per dimension. Recovery requires at least 90 consecutive
+intervals under 40 ms and 4.5 seconds since the last change. The displayed
+size stays fixed. Idle scenes repaint only on changes. Reduced motion and graphics errors use
 the still portrait and keep the player controls available.
 
 The input files are the `young-violet.glb` and `young-violet.png` exports from the
@@ -31,8 +39,8 @@ Prepare the output with Node.js 24 and a separate tool installation containing
 node scripts/avatar/prepare-patient-avatar.mjs <tools-directory> <source-directory> <output-directory>
 ```
 
-The source model is 9,993,496 bytes. The prepared model is 722,256 bytes, with
-28,264 triangles, eight primitives and the jaw and two eyelid morphs. The
+The source model is 9,993,496 bytes. The prepared model is 1,144,404 bytes, with
+28,264 triangles, eight primitives and 31 facial controls. The
 portrait fallback is 52,062 bytes. The model SHA-256 is
-`932d9872aa8c8c7d64f45cf400d24b08f51ea224390a9e7de0b320c33c4fc116`.
+`85995aff2ee0a67f5e7d3e1f072086a06b912d083b0b0254164ddbbe0c8844d0`.
 Asset attribution is in `apps/web/public/avatars/ATTRIBUTION.txt`.
