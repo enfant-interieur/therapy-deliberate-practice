@@ -446,7 +446,7 @@ test("denied storage keeps one in-memory cue and never overrides disabled autopl
   expect(requests.downloads).toBe(1);
 });
 
-test("real voice pauses support a single replay section, native seeking and full replay with full storage", async ({
+test("the whole line plays through both pauses at a changed speed when storage is full", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 768, height: 960 });
@@ -490,40 +490,31 @@ test("real voice pauses support a single replay section, native seeking and full
   await page
     .getByRole("combobox", { name: "Vitesse de lecture de la voix" })
     .selectOption("1.25");
-  // Without WebGL the no-analysis path must keep its native controls.
-  if ((await frame.getAttribute("data-avatar-view")) === "unavailable") {
-    await expect(button("Écouter par extraits")).toHaveCount(0);
-    await expect(media).toHaveJSProperty("playbackRate", 1.25);
-    expect(downloads).toBe(1);
-    return;
-  }
-  const toggle = button("Écouter par extraits");
-  await toggle.press("Enter");
-  const second = page.getByRole("button", {
-    name: /Écouter l’extrait 2 sur 3/,
-  });
-  await second.press("Space");
-  await expect(button("Mettre l’extrait 2 en pause")).toBeVisible();
-  await expect(media).toHaveJSProperty("paused", true);
+  await expect(media).toHaveJSProperty("playbackRate", 1.25);
+  await expect(button("Écouter par extraits")).toHaveCount(0);
   const time = () => media.evaluate((a: HTMLAudioElement) => a.currentTime);
-  expect(await time()).toBeGreaterThan(3.1);
-  expect(await time()).toBeLessThan(3.95);
-  await second.press("Enter");
+  await media.evaluate((audio: HTMLAudioElement) => {
+    audio.currentTime = 0.75;
+    audio.addEventListener("pause", () => {
+      audio.dataset.stopped = "yes";
+    });
+  });
+  await button("Écouter la patiente").press("Space");
+  await expect.poll(time, { timeout: 9000 }).toBeGreaterThan(4.1);
   await expect(media).toHaveJSProperty("paused", false);
+  await expect(media).not.toHaveAttribute("data-stopped", "yes");
+  await expect(button("Écouter par extraits")).toHaveCount(0);
+  await expect(
+    page.locator(".listening-sections, .listening-range"),
+  ).toHaveCount(0);
   await media.evaluate((a: HTMLAudioElement) => {
     a.currentTime = 6;
   });
-  await expect(second).toBeVisible();
   await expect.poll(time).toBeGreaterThan(6.1);
-  await second.click();
-  await button("Réécouter depuis le début").click();
-  await expect(second).toBeVisible();
+  await button("Réécouter depuis le début").press("Enter");
   await expect.poll(time).toBeLessThan(1.5);
   await button("Mettre l’audio en pause").click();
-  await second.click();
-  await toggle.click();
   await expect(media).toHaveJSProperty("paused", true);
-  await expect(toggle).toHaveAttribute("aria-expanded", "false");
   expect(downloads).toBe(1);
   expect(
     await page.evaluate(

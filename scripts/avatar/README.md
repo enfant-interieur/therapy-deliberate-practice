@@ -8,15 +8,9 @@ patient view offers a separate switch to audio mode. It respects the existing
 autoplay setting. Play, pause, seek and replay use the same native audio
 element as the prompt. Switching back to text stops the voice.
 
-Use the five-second button to hear the preceding moment again. The speed
-menu changes the native playback rate. When the voice contains distinct
-pauses, **Listen in parts** lets the learner replay one section and stop
-automatically. A manual seek or full replay cancels the section boundary.
-The player detects pauses of at least 320 milliseconds in the existing
-energy envelope. It offers up to six sections, each lasting at least one
-second with at least 240 milliseconds of audible material. The divisions
-approximate pauses and can fall within a sentence. Direct or portrait-only
-playback keeps speed and rewind available without analysing the audio.
+Playback continues across pauses to the end of the line. The five-second
+button and the native playback speed menu remain available when a 3D scene
+cannot load or the player uses a direct audio URL.
 
 The patient audio bank allows 350 milliseconds for a disk cache read.
 If the cache is unavailable, the browser can still play the downloaded
@@ -46,23 +40,39 @@ intervals under 40 ms and 4.5 seconds since the last change. The displayed
 size stays fixed. Idle scenes repaint only on changes. Reduced motion and graphics errors use
 the still portrait and keep the player controls available.
 
-The input files are the `young-violet.glb` and `young-violet.png` exports from the
-Avatar studio's generated gallery. The conversion checks their exact hashes.
-Prepare the output with Node.js 24 and a separate tool installation containing
-`@gltf-transform/core@4.3.0`, `@gltf-transform/functions@4.3.0`,
-`@gltf-transform/extensions@4.5.1`, `meshoptimizer@1.3.0` and `sharp@0.35.5`:
+## Build the portrait bust
+
+The input is the original fictional adult portrait `young-violet.png` from
+the Avatar studio gallery. The converter checks its SHA-256 before building.
+Use Node.js 24 and a separate tools directory. The application does not
+need the conversion libraries at runtime.
 
 ```sh
-node scripts/avatar/prepare-patient-avatar.mjs <tools-directory> <source-directory> <output-directory>
+npm install --prefix "$TOOLS" --save-exact @gltf-transform/core@4.3.0 @gltf-transform/extensions@4.5.1 @gltf-transform/functions@4.3.0 meshoptimizer@1.3.0 sharp@0.35.5 delaunator@5.0.1
+node scripts/avatar/prepare-patient-avatar.mjs "$TOOLS" "$PORTRAITS" "$OUTPUT"
 ```
 
-The converter reshapes the cheeks and jaw in the neutral face and each
-retained expression, including the teeth and tongue. It adds a curved fringe
-with a generated strand texture to the original hair. The fringe follows the
-head bone and adds one primitive. It requires no additional runtime request.
+An optional fourth argument points to a separate editable GLB file with
+the original texture and uncompressed shape keys. Keep that file outside
+the web assets. The optimized model embeds a WebP texture and uses Meshopt
+compression. The fallback retains its own smaller WebP.
 
-The source model is 9,993,496 bytes. The prepared model is 1,242,592 bytes, with
-33,896 triangles, nine primitives and 31 facial controls. The
-portrait fallback is 52,062 bytes. The model SHA-256 is
-`c3c8943bca89e96f0911d29791127677c6f825cb48190bc09c4a659366f0c785`.
-Asset attribution is in `apps/web/public/avatars/ATTRIBUTION.txt`.
+The surface builder turns reference landmarks and sculpted depth profiles
+into 3D coordinates. A single frontal portrait cannot determine hidden
+surfaces or exact depth. The skull, eye sockets, hair layers, neck and
+shoulders use modeled cross sections. The visible skin uses a triangulation
+around separate lids and lip edges. The mouth lining connects those edges
+behind the teeth. The tongue and lower teeth move with the jaw. The eyes
+have their own gaze controls and retract under the closing lids. These
+meshes are designed for the modest turns of the practice camera.
+
+The `Head` node, camera calibration and names of the 31 controls remain
+compatible with older clients. The current player detects `VioletPortrait`
+and applies a soft directional light to the complexion. It preserves
+the earlier material settings and resting pose for older assets.
+The view requests one model on demand from the same URL.
+
+The web model contains 34,222 triangles in ten primitives and weighs
+966,812 bytes. The portrait fallback is 52,062 bytes. The model SHA-256 is
+`5d91c3974a21ed05689c6225e791e0547d584b6ae0c9e5aadf168910a378b6d7`.
+See `apps/web/public/avatars/ATTRIBUTION.txt` for source details.
