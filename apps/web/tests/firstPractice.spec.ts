@@ -340,6 +340,123 @@ test("resume uses the first incomplete prompt on a new device and honours a save
   expect(started()).toBe(0);
 });
 
+async function switchLearner(
+  page: Page,
+  auth: Awaited<ReturnType<typeof installAuthenticatedBrowser>>,
+) {
+  const next = createManagedSession();
+  next.user.id = "other";
+  next.session.userId = "other";
+  next.session.id = "other-session";
+  auth.setSession(next);
+  await page.evaluate(() =>
+    window.dispatchEvent(
+      new StorageEvent("storage", {
+        key: "better-auth.message",
+        newValue: JSON.stringify({
+          event: "session",
+          data: { trigger: "sign-in" },
+        }),
+      }),
+    ),
+  );
+}
+
+test("switching learners during session creation isolates the next prompt and draft", async ({
+  page,
+}) => {
+  const auth = await installAuthenticatedBrowser(page, { hasOpenAiKey: true });
+  await routes(page);
+  await page.route("**/api/v1/sessions?*", (r) => fulfillJson(r, []));
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let calls = 0;
+  let first!: Request;
+  const oldPrompt = "Private prompt for the previous learner.";
+  await page.route("**/api/v1/sessions/start", async (r) => {
+    if (++calls !== 1) return fulfillJson(r, { session_id: current.id, items });
+    first = r.request();
+    await pending;
+    await fulfillJson(r, {
+      session_id: "older",
+      items: [
+        { ...items[0], session_item_id: "old-turn", patient_text: oldPrompt },
+      ],
+    });
+  });
+  try {
+    await page.goto(practice);
+    await expect.poll(() => calls).toBe(1);
+    await switchLearner(page, auth);
+    await expect.poll(() => calls).toBe(2);
+    await expect(page.getByText(items[0].patient_text)).toBeVisible();
+    await page.getByRole("radio", { name: /^Type/ }).check();
+    const draft = page.getByLabel("Written response", { exact: true });
+    await draft.fill("The new learner’s reply.");
+    release();
+    const result = await first.response();
+    if (result) expect(await result.finished()).toBeNull();
+    else expect(first.failure()?.errorText).toContain("ABORTED");
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        ),
+    );
+    await expect(page.getByText(oldPrompt)).toHaveCount(0);
+    await expect(page.getByText(items[0].patient_text)).toBeVisible();
+    await expect(draft).toHaveValue("The new learner’s reply.");
+    expect(calls).toBe(2);
+  } finally {
+    release();
+  }
+});
+
+test("going back to a saved session cancels a pending new session without losing the draft", async ({
+  page,
+}) => {
+  await installAuthenticatedBrowser(page, { hasOpenAiKey: true });
+  await routes(page);
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let first!: Request;
+  await page.route("**/api/v1/sessions/start", async (r) => {
+    first = r.request();
+    await pending;
+    await fulfillJson(r, { session_id: "too-late", items });
+  });
+  const linkToSaved = practice + "?session=" + current.id;
+  await page.goto(linkToSaved);
+  await expect(page.getByText(items[1].patient_text)).toBeVisible();
+  // Two history entries for the same task, one with an explicit saved session.
+  await page.evaluate((path) => {
+    window.history.pushState(null, "", path);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  }, practice);
+  await page.getByRole("radio", { name: /^Type/ }).check();
+  const draft = page.getByLabel("Written response", { exact: true });
+  await draft.fill("A draft before going back.");
+  await page.getByText("Session history", { exact: true }).click();
+  const start = button(page, "New session");
+  try {
+    await start.click();
+    await expect.poll(() => Boolean(first)).toBe(true);
+    await page.goBack();
+    await expect(page).toHaveURL(linkToSaved);
+    await expect(start).toBeEnabled({ timeout: 3000 });
+    release();
+    await expect.poll(() => first.failure()?.errorText).toContain("ABORTED");
+    await expect(draft).toHaveValue("A draft before going back.");
+    await expect(page.getByText(items[1].patient_text)).toBeVisible();
+  } finally {
+    release();
+  }
+});
+
 test("a late resume response cannot display another account’s exercise", async ({
   page,
 }) => {
@@ -366,22 +483,7 @@ test("a late resume response cannot display another account’s exercise", async
   });
   await page.goto("/");
   await expect.poll(() => calls).toBe(1);
-  const next = createManagedSession();
-  next.user.id = "other";
-  next.session.userId = "other";
-  next.session.id = "other-session";
-  auth.setSession(next);
-  await page.evaluate(() =>
-    window.dispatchEvent(
-      new StorageEvent("storage", {
-        key: "better-auth.message",
-        newValue: JSON.stringify({
-          event: "session",
-          data: { trigger: "sign-in" },
-        }),
-      }),
-    ),
-  );
+  await switchLearner(page, auth);
   await expect.poll(() => calls).toBeGreaterThan(1);
   release();
   const result = await original.response();

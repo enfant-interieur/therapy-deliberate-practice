@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
@@ -253,6 +260,21 @@ export const PracticePage = () => {
   const currentItem = practice.sessionItems[practice.currentIndex];
   const [checkingItem, setCheckingItem] = useState<string | null>(null);
   const closeSoundCheck = useCallback(() => setCheckingItem(null), []);
+  const canCheckSound =
+    !!currentItem &&
+    !isResponseModeLocked &&
+    !isPracticeTransitionLocked &&
+    !patientSpeaking &&
+    responseInputMode === "spoken";
+  useEffect(() => {
+    if (!canCheckSound || checkingItem !== currentItem?.session_item_id)
+      closeSoundCheck();
+  }, [
+    canCheckSound,
+    checkingItem,
+    closeSoundCheck,
+    currentItem?.session_item_id,
+  ]);
   const focusTypedResponse = useRef(false);
   useEffect(() => {
     if (responseInputMode !== "typed" || !focusTypedResponse.current) return;
@@ -482,20 +504,37 @@ export const PracticePage = () => {
     autoPlayedOnceRef.current = null;
   }, [invalidateActiveWork, patientAudioBank, practiceMode]);
 
+  const route = JSON.stringify([userId, taskId, requestedSessionId]);
   const openedRoute = useRef<string | null>(null);
-  const startingFor = useRef<string | null>(null);
+  const startingFor = useRef<{ route: string; abort: () => void } | null>(null);
+  // A request can outlive the URL that triggered it, including browser Back to
+  // the same item. Release its lock before the next screen starts any work.
+  useLayoutEffect(() => {
+    return () => {
+      const pending = startingFor.current;
+      if (pending?.route === route) {
+        startingFor.current = null;
+        pending.abort();
+      }
+    };
+  }, [route]);
   const startNewSession = useCallback(async () => {
-    if (!taskId || startingFor.current === taskId) return;
-    startingFor.current = taskId;
+    if (!taskId || !userId || startingFor.current?.route === route) return;
     invalidateActiveWork();
     const generation = transitionGenerationRef.current;
+    const request = startSession({
+      mode: "single_task",
+      task_id: taskId,
+      item_count: 5,
+    });
+    const pending = { route, abort: request.abort };
+    startingFor.current = pending;
+    const isCurrent = () =>
+      startingFor.current === pending &&
+      transitionGenerationRef.current === generation;
     try {
-      const result = await startSession({
-        mode: "single_task",
-        task_id: taskId,
-        item_count: 5,
-      }).unwrap();
-      if (transitionGenerationRef.current !== generation) return;
+      const result = await request.unwrap();
+      if (!isCurrent()) return;
       if (requestedSessionId) {
         const params = new URLSearchParams(searchParams);
         params.delete("session");
@@ -509,14 +548,15 @@ export const PracticePage = () => {
       resetSessionUI();
       await refetchSessions();
     } catch {
-      if (transitionGenerationRef.current === generation)
-        setError(t("practice.error.sessionFailed"));
+      if (isCurrent()) setError(t("practice.error.sessionFailed"));
     } finally {
-      if (startingFor.current === taskId) startingFor.current = null;
+      if (startingFor.current === pending) startingFor.current = null;
     }
   }, [
     dispatch,
     invalidateActiveWork,
+    route,
+    userId,
     searchParams,
     setSearchParams,
     requestedSessionId,
@@ -598,7 +638,6 @@ export const PracticePage = () => {
 
   useEffect(() => {
     if (!taskId || !userId || isLoadingSessions || sessionsUnavailable) return;
-    const route = JSON.stringify([userId, taskId, requestedSessionId]);
     if (openedRoute.current === route && practice.sessionId) return;
     const requested = requestedSessionId
       ? sessionHistory.find((s) => s.id === requestedSessionId)
@@ -626,6 +665,7 @@ export const PracticePage = () => {
     loadSession,
     practice.sessionId,
     requestedSessionId,
+    route,
     sessionHistory,
     startNewSession,
     taskId,
@@ -2476,11 +2516,7 @@ export const PracticePage = () => {
                 <button
                   type="button"
                   className="open-sound-check"
-                  disabled={
-                    isResponseModeLocked ||
-                    isPracticeTransitionLocked ||
-                    patientSpeaking
-                  }
+                  disabled={!canCheckSound}
                   onClick={() => setCheckingItem(currentItem.session_item_id)}
                 >
                   <svg
@@ -2500,20 +2536,15 @@ export const PracticePage = () => {
                 </button>
               )}
             </div>
-            {currentItem &&
-              checkingItem === currentItem.session_item_id &&
-              !isResponseModeLocked &&
-              !isPracticeTransitionLocked &&
-              !patientSpeaking &&
-              responseInputMode === "spoken" && (
-                <SoundCheck
-                  onClose={closeSoundCheck}
-                  onType={() => {
-                    focusTypedResponse.current = true;
-                    setResponseInputMode("typed");
-                  }}
-                />
-              )}
+            {canCheckSound && checkingItem === currentItem.session_item_id && (
+              <SoundCheck
+                onClose={closeSoundCheck}
+                onType={() => {
+                  focusTypedResponse.current = true;
+                  setResponseInputMode("typed");
+                }}
+              />
+            )}
             <fieldset className="mt-4">
               <legend className="text-sm font-semibold text-white">
                 {t("practice.inputMode.legend")}
