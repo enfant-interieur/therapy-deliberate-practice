@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, type SetStateAction } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useDebouncedValue } from "../../hooks/useDebouncedValue";
 import { useGetTasksQuery } from "../../store/api";
 import { useAppSelector } from "../../store/hooks";
 import {
+  type LibrarySearchState,
   buildLibrarySearchParams,
   parseLibrarySearchParams,
 } from "./searchState";
@@ -12,8 +13,24 @@ import {
 // lazy page loads, after the initial account cache reset has completed.
 export function usePublishedLibrary() {
   const [params, setParams] = useSearchParams();
-  const parsed = useMemo(() => parseLibrarySearchParams(params), [params]);
-  const [searchState, setSearchState] = useState(parsed);
+  // Use the URL as the source of truth, including Back and Forward. Preserve
+  // the space after a word while typing. Only the request uses trimmed text.
+  const searchState = useMemo(() => {
+    const parsed = parseLibrarySearchParams(params);
+    const input = params.get("q");
+    if (input && input.trim() === parsed.q) parsed.q = input;
+    return parsed;
+  }, [params]);
+  const setSearchState = useCallback(
+    (update: SetStateAction<LibrarySearchState>) => {
+      const next = typeof update === "function" ? update(searchState) : update;
+      setParams(buildLibrarySearchParams(next), {
+        replace: true,
+        preventScrollReset: true,
+      });
+    },
+    [searchState, setParams],
+  );
   const ready = useAppSelector((state) => state.auth.authChecked);
   const q = useDebouncedValue(searchState.q.trim(), 300);
   const pending = q !== searchState.q.trim();
@@ -30,15 +47,6 @@ export function usePublishedLibrary() {
     },
     { skip: !ready || pending },
   );
-  useEffect(() => {
-    setSearchState(parsed);
-  }, [parsed]);
-  useEffect(() => {
-    const next = buildLibrarySearchParams(searchState);
-    if (next.toString() !== params.toString())
-      setParams(next, { replace: true });
-  }, [params, searchState, setParams]);
-
   const isSearchPending = !ready || pending || query.isFetching;
   return {
     searchState,

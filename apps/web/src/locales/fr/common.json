@@ -1172,7 +1172,7 @@
       "readAudio": "Impossible de lire les données audio.",
       "noAudio": "Aucun audio capturé. Veuillez enregistrer à nouveau.",
       "evaluateFailed": "Impossible d'évaluer la réponse. Veuillez réessayer.",
-      "sessionFailed": "Impossible de démarrer la session de pratique. Veuillez actualiser.",
+      "sessionFailed": "Impossible de démarrer la session de pratique.",
       "deleteSession": "Impossible de supprimer cette session. Veuillez réessayer.",
       "waitForPatient": "Attendez la fin de l’audio du patient avant d’enregistrer.",
       "recordingUnsupported": "L’enregistrement audio n’est pas pris en charge dans ce navigateur.",

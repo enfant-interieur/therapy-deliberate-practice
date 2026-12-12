@@ -1,0 +1,86 @@
+import { expect, it } from "vitest";
+import { measureFrames, articulation } from "./articulation";
+import { expression } from "./expression";
+import { adaptiveResolution } from "./patientFrames";
+
+const signal = () => {
+  const samples = new Float32Array(16000 * 3);
+  const tones = [[200], [350, 900], [800, 1250], [300, 2400]];
+  tones.forEach((frequencies, j) => {
+    for (let i = 0; i < 6400; i++) {
+      samples[4000 + 9280 * j + i] =
+        (frequencies.reduce(
+          (sum, f) => sum + Math.sin((2 * Math.PI * f * i) / 16000),
+          0,
+        ) *
+          0.2) /
+        Math.sqrt(frequencies.length);
+    }
+  });
+  return {
+    length: samples.length,
+    numberOfChannels: 2,
+    getChannelData: (i: number) =>
+      i ? samples : new Float32Array(samples.length),
+  };
+};
+
+it("differentiates equally loud sounds on the media clock and releases each shape in silence", async () => {
+  const buffer = signal();
+  const at = (await articulation(buffer, measureFrames(buffer), () => true))!;
+  const face = (time: number) => expression(time, at(time)).weights;
+  const shapes = ["viseme_PP", "viseme_O", "viseme_aa", "viseme_I"];
+  const mouth = (time: number) =>
+    Object.entries(face(time))
+      .filter(([name]) => name.startsWith("viseme_"))
+      .sort((a, b) => b[1] - a[1]);
+  shapes.forEach((shape, i) => {
+    const start = 0.25 + 0.58 * i;
+    for (let j = 12; j <= 28; j++) {
+      const time = start + j * 0.01;
+      expect(mouth(time)[0][0]).toBe(shape);
+      if (!i) expect(face(time).jawOpen).toBeLessThan(0.001);
+    }
+    expect(mouth(start - 0.09)[0][1]).toBe(0);
+    expect(mouth(start + 0.09)[0][1]).toBeGreaterThan(0.18);
+    expect(mouth(start + 0.49)[0][1]).toBe(0);
+  });
+  expect(face(1.87).eyeBlinkLeft).toBeGreaterThan(0.97);
+  expect(face(2.11).eyeLookInLeft).toBeGreaterThan(0.1);
+  expect(face(0.38).browInnerUp).toBeGreaterThan(face(0).browInnerUp);
+  expect(face(2.22)).toEqual(face(2.22));
+  expect(
+    await articulation(buffer, measureFrames(buffer), () => false),
+  ).toBeUndefined();
+});
+
+it("reduces pixel cost only after sustained delays and restores detail one step at a time", () => {
+  const quality = adaptiveResolution();
+  let t = 0;
+  quality.observe(t);
+  const add = (ms: number, n: number) => {
+    for (let i = 0; i < n; i++) quality.observe((t += ms));
+  };
+  add(33.4, 120);
+  add(60, 7);
+  add(33.4, 5);
+  expect(quality.scale).toBe(1);
+  add(60, 8);
+  add(33.4, 3);
+  expect(quality.scale).toBe(1);
+  add(33.4, 1);
+  expect(quality.scale).toBe(0.8);
+  add(60, 7);
+  add(900, 1);
+  add(60, 5);
+  expect(quality.scale).toBe(0.8);
+  quality.reset();
+  add(55, 13);
+  expect(quality.scale).toBe(0.64);
+  add(33.4, 90);
+  expect(quality.scale).toBe(0.64);
+  add(33.4, 50);
+  expect(quality.scale).toBe(0.8);
+  add(33.4, 140);
+  expect(quality.scale).toBe(1);
+});

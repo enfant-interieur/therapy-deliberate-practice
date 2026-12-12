@@ -328,47 +328,43 @@ const installMinigameRoundScaffold = async (
       : [];
 
   await page.route("**/api/v1/tasks?*", (route) => json(route, [task]));
-  await page.route(`**/api/v1/tasks/${task.id}*`, (route) =>
-    json(route, task),
-  );
-  await page.route(
-    `**/api/v1/minigames/sessions/${sessionId}/state`,
-    (route) =>
-      json(route, {
-        session: {
-          id: sessionId,
-          user_id: "user-1",
-          game_type: mode,
-          visibility_mode: "normal",
-          task_selection: {},
-          settings: {},
-          created_at: 1,
-          ended_at: null,
-          last_active_at: 1,
-          current_round_id: roundId,
-          current_player_id: playerAId,
+  await page.route(`**/api/v1/tasks/${task.id}*`, (route) => json(route, task));
+  await page.route(`**/api/v1/minigames/sessions/${sessionId}/state`, (route) =>
+    json(route, {
+      session: {
+        id: sessionId,
+        user_id: "user-1",
+        game_type: mode,
+        visibility_mode: "normal",
+        task_selection: {},
+        settings: {},
+        created_at: 1,
+        ended_at: null,
+        last_active_at: 1,
+        current_round_id: roundId,
+        current_player_id: playerAId,
+      },
+      teams,
+      players,
+      rounds: [
+        {
+          id: roundId,
+          session_id: sessionId,
+          position: 0,
+          task_id: task.id,
+          example_id: example.id,
+          player_a_id: playerAId,
+          player_b_id: mode === "tdm" ? playerBId : null,
+          team_a_id: mode === "tdm" ? `${mode}-team-a` : null,
+          team_b_id: mode === "tdm" ? `${mode}-team-b` : null,
+          status: "active",
+          started_at: 1,
+          completed_at: null,
+          patient_text: example.patient_text,
         },
-        teams,
-        players,
-        rounds: [
-          {
-            id: roundId,
-            session_id: sessionId,
-            position: 0,
-            task_id: task.id,
-            example_id: example.id,
-            player_a_id: playerAId,
-            player_b_id: mode === "tdm" ? playerBId : null,
-            team_a_id: mode === "tdm" ? `${mode}-team-a` : null,
-            team_b_id: mode === "tdm" ? `${mode}-team-b` : null,
-            status: "active",
-            started_at: 1,
-            completed_at: null,
-            patient_text: example.patient_text,
-          },
-        ],
-        results: [],
-      }),
+      ],
+      results: [],
+    }),
   );
   await page.route(
     `**/api/v1/minigames/sessions/${sessionId}/rounds/${roundId}/start`,
@@ -378,21 +374,19 @@ const installMinigameRoundScaffold = async (
     `**/api/v1/minigames/sessions/${sessionId}/resume`,
     (route) => json(route, { ok: true }),
   );
-  await page.route(
-    "**/api/v1/practice/patient-audio/prefetch-batch",
-    (route) =>
-      json(route, {
-        items: [
-          {
-            statement_id: example.id,
-            cache_key: `${mode}-patient-audio`,
-            status: "ready",
-            audio_url: `/api/v1/tts/${mode}-patient-audio`,
-          },
-        ],
-        ready_count: 1,
-        total_count: 1,
-      }),
+  await page.route("**/api/v1/practice/patient-audio/prefetch-batch", (route) =>
+    json(route, {
+      items: [
+        {
+          statement_id: example.id,
+          cache_key: `${mode}-patient-audio`,
+          status: "ready",
+          audio_url: `/api/v1/tts/${mode}-patient-audio`,
+        },
+      ],
+      ready_count: 1,
+      total_count: 1,
+    }),
   );
   await page.route("**/api/v1/practice/patient-audio/prefetch", (route) =>
     json(route, {
@@ -1253,78 +1247,112 @@ test.describe("browser-to-loopback local practice", () => {
       );
     });
 
-    test("uses OpenAI when unpaired and retries the same recording after a transcription error", async ({
-      page,
-    }) => {
-      await installBrowserState(page, {
-        aiMode: "local_prefer",
-        hasOpenAiKey: true,
-        injectPairingKey: false,
-      });
-      const runBodies: Array<Record<string, unknown>> = [];
-      await page.route("**/api/v1/practice/run", async (route) => {
-        runBodies.push(route.request().postDataJSON());
-        if (runBodies.length === 1) {
-          return json(route, { requestId: "failed-transcription" }, 502);
-        }
-        return json(route, {
-          requestId: "cloud-spoken-request",
-          attemptId: "cloud-spoken-attempt",
-          score_trust: "cloud_trusted",
-          transcript: {
-            text: transcript,
-            provider: { kind: "openai", model: "test-transcriber" },
-            duration_ms: 10,
-          },
-          ...(runBodies.length === 3
-            ? {
-                scoring: {
-                  evaluation: evaluation("cloud-spoken-attempt"),
-                  provider: { kind: "openai", model: "test-evaluator" },
-                  duration_ms: 20,
-                },
-              }
-            : {}),
-        });
-      });
+    for (const transcriptOnly of [false, true])
+      test(
+        transcriptOnly
+          ? "lets the learner inspect the transcript without scoring or losing a written draft"
+          : "uses OpenAI when unpaired and retries the same recording after a transcription error",
+        async ({ page }) => {
+          await installBrowserState(page, {
+            aiMode: "local_prefer",
+            hasOpenAiKey: true,
+            injectPairingKey: false,
+          });
+          const runBodies: Array<Record<string, unknown>> = [];
+          await page.route("**/api/v1/practice/run", async (route) => {
+            runBodies.push(route.request().postDataJSON());
+            if (runBodies.length === 1) {
+              return json(route, { requestId: "failed-transcription" }, 502);
+            }
+            return json(route, {
+              requestId: "cloud-spoken-request",
+              attemptId: "cloud-spoken-attempt",
+              score_trust: "cloud_trusted",
+              transcript: {
+                text: transcript,
+                provider: { kind: "openai", model: "test-transcriber" },
+                duration_ms: 10,
+              },
+              ...(runBodies.length === 3
+                ? {
+                    scoring: {
+                      evaluation: evaluation("cloud-spoken-attempt"),
+                      provider: { kind: "openai", model: "test-evaluator" },
+                      duration_ms: 20,
+                    },
+                  }
+                : {}),
+            });
+          });
 
-      await page.goto(`/practice/${task.id}`);
-      await dismissSetupWizard(page);
-      await expect(
-        page.getByText(/your audio may be sent to OpenAI/i),
-      ).toBeVisible();
-      await page.getByRole("button", { name: "Start recording" }).click();
-      await page.getByRole("button", { name: "Stop recording" }).click();
-      await expect(page.getByRole("alert")).toHaveText(
-        "Transcription failed. Please try again.",
+          await page.goto(`/practice/${task.id}`);
+          await dismissSetupWizard(page);
+          await expect(
+            page.getByText(/your audio may be sent to OpenAI/i),
+          ).toBeVisible();
+          if (transcriptOnly) {
+            await page.getByRole("button", { name: "Write quietly" }).click();
+            await page
+              .getByLabel("Written response")
+              .fill("An independent written draft");
+            await page
+              .getByRole("button", { name: "Return to speaking" })
+              .click();
+          }
+          await page.getByRole("button", { name: "Start recording" }).click();
+          await page.getByRole("button", { name: "Stop recording" }).click();
+          await expect(page.getByRole("alert")).toHaveText(
+            "Transcription failed. Please try again.",
+          );
+          await expect(page.getByRole("dialog")).toHaveCount(0);
+          await expect(
+            page.getByText("Request ID: failed-transcription"),
+          ).toBeVisible();
+          if (transcriptOnly) {
+            await page
+              .getByRole("button", { name: "Get transcript only" })
+              .click();
+            await expect(
+              page.getByText(transcript, { exact: true }),
+            ).toBeVisible();
+            await page.getByRole("button", { name: "Write quietly" }).click();
+            await expect(page.getByLabel("Written response")).toHaveValue(
+              "An independent written draft",
+            );
+            await page
+              .getByRole("button", { name: "Return to speaking" })
+              .click();
+            expect(runBodies).toHaveLength(2);
+            await page.getByRole("button", { name: "Run evaluation" }).click();
+          } else
+            await page
+              .getByRole("button", { name: "Retry transcription" })
+              .click();
+
+          await expect(page.getByText("Coach feedback")).toBeVisible();
+          expect(runBodies).toHaveLength(3);
+          expect(runBodies[0]).toMatchObject({
+            session_item_id: sessionItemId,
+            audio: expect.any(String),
+            audio_mime: "audio/webm;codecs=opus",
+            mode: "openai_only",
+            skip_scoring: true,
+          });
+          expect(runBodies[1]).toEqual(runBodies[0]);
+          expect(runBodies[2]).toMatchObject({
+            session_item_id: sessionItemId,
+            attempt_id: "cloud-spoken-attempt",
+            input_mode: "audio",
+            transcript_text: transcript,
+          });
+          expect(runBodies[2]).not.toHaveProperty("audio");
+          expect(
+            await page.evaluate(() =>
+              Reflect.get(window, "__micRecorderStarts"),
+            ),
+          ).toBe(1);
+        },
       );
-      await expect(page.getByRole("dialog")).toHaveCount(0);
-      await expect(
-        page.getByText("Request ID: failed-transcription"),
-      ).toBeVisible();
-      await page.getByRole("button", { name: "Retry transcription" }).click();
-
-      await expect(page.getByText("Coach feedback")).toBeVisible();
-      expect(runBodies).toHaveLength(3);
-      expect(runBodies[0]).toMatchObject({
-        session_item_id: sessionItemId,
-        audio: expect.any(String),
-        audio_mime: "audio/webm;codecs=opus",
-        mode: "openai_only",
-        skip_scoring: true,
-      });
-      expect(runBodies[1]).toEqual(runBodies[0]);
-      expect(runBodies[2]).toMatchObject({
-        session_item_id: sessionItemId,
-        attempt_id: "cloud-spoken-attempt",
-        input_mode: "audio",
-        transcript_text: transcript,
-      });
-      expect(runBodies[2]).not.toHaveProperty("audio");
-      expect(
-        await page.evaluate(() => Reflect.get(window, "__micRecorderStarts")),
-      ).toBe(1);
-    });
 
     test("shows OpenAI recovery, opens the key test, and retries scoring without sending audio again", async ({
       page,

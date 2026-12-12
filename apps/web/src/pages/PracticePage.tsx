@@ -579,7 +579,6 @@ export const PracticePage = () => {
     refetchSessions,
     resetSessionUI,
     startSession,
-    t,
     taskId,
   ]);
 
@@ -1032,18 +1031,30 @@ export const PracticePage = () => {
         if (transcriptionRequestRef.current !== transcriptionId) {
           return null;
         }
-        pendingResultRef.current = result.errors?.some(
-          ({ stage }) => stage === "db",
-        )
-          ? null
-          : {
-              sessionItemId: currentItem.session_item_id,
-              inputMode: "audio",
-              result,
-            };
-        if (result.attemptId) {
-          attemptInputModesRef.current[result.attemptId] = "audio";
+        // The promise only represents work in flight. Keep the durable
+        // attempt separately so a partial response cannot be retried as a
+        // successful transcription or reuse an earlier attempt identifier.
+        transcriptionPromiseRef.current = null;
+        if (
+          !result.attemptId ||
+          !result.transcript?.text.trim() ||
+          result.errors?.some(({ stage }) => stage === "db")
+        ) {
+          pendingResultRef.current = null;
+          setTranscriptionStatus("error");
+          setTranscriptionError(t("practice.error.transcriptionFailed"));
+          setRequestId(result.requestId ?? null);
+          setResponseErrors(result.errors ?? null);
+          setOpenAiAccessIssue(readOpenAiAccessIssue(result));
+          dispatch(setRecordingState("ready"));
+          return null;
         }
+        pendingResultRef.current = {
+          sessionItemId: currentItem.session_item_id,
+          inputMode: "audio",
+          result,
+        };
+        attemptInputModesRef.current[result.attemptId] = "audio";
         dispatch(
           setAttemptForItem({
             sessionItemId: currentItem.session_item_id,

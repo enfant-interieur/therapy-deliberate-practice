@@ -340,7 +340,7 @@ test.describe("requirements-mapped learner routes", () => {
     await expect(
       page.getByRole("heading", { level: 3, name: task.title, exact: true }),
     ).toBeVisible();
-    await expect(resultStatus).toHaveText("Showing 1 tasks");
+    await expect(resultStatus).toHaveText("Showing 1 task");
 
     await page.getByRole("button", { name: "Advanced" }).click();
     await page.getByLabel("Sort").selectOption("oldest");
@@ -414,7 +414,7 @@ test.describe("requirements-mapped learner routes", () => {
     await expect(search).toBeFocused();
 
     finishSearch();
-    await expect(resultStatus).toHaveText("Affichage de 1 tâches");
+    await expect(resultStatus).toHaveText("Affichage de 1 tâche");
     await expect(page.getByRole("heading", { name: task.title })).toBeVisible();
     await expect(page).toHaveURL(/q=reflect/);
     await expectNoHorizontalOverflow(page);

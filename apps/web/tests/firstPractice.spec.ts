@@ -741,3 +741,232 @@ test("3D loads the model alongside the renderer only on request and cancels on e
     items[1].patient_text,
   );
 });
+
+for (const lang of ["en", "fr"]) {
+  test(
+    "guided sample is private, keyboard accessible and optional in " + lang,
+    async ({ page }) => {
+      await installAnonymousBrowser(page);
+      await routes(page);
+      await page.route("**/api/v1/tasks/fr*", (r) =>
+        fulfillJson(r, alternative),
+      );
+      await page.addInitScript(
+        (language) => localStorage.setItem("i18nextLng", language),
+        lang,
+      );
+      const posts: string[] = [];
+      page.on("request", (request) => {
+        if (request.method() === "POST") posts.push(request.url());
+      });
+      await page.goto("/?q=reflect");
+      const opener = button(
+        page,
+        lang === "en" ? "Try a guided sample" : "Essayer un exemple guidé",
+      );
+      const modal = page.locator("dialog.guided-sample");
+      const example = "A rehearsal that must never be sent";
+      for (const width of [360, 768, 1200]) {
+        await page.setViewportSize({ width, height: 850 });
+        await opener.focus();
+        await page.keyboard.press("Enter");
+        await expect(modal).toBeVisible();
+        const replies = modal.locator("fieldset button");
+        await expect(replies).toHaveCount(3);
+        await fit(page);
+        await shot(page, "sample-" + lang + "-" + width);
+        await replies.nth(1).click();
+        await expect(modal.locator("h3")).toBeFocused();
+        const notes = modal.locator("textarea");
+        await notes.fill(example);
+        await modal.locator("summary").click();
+        await expect(modal.locator("details blockquote")).toBeVisible();
+        await shot(page, "reflect-" + lang + "-" + width);
+        await expect(modal.locator("footer a")).toHaveAttribute(
+          "href",
+          lang === "en" ? practice : "/practice/fr",
+        );
+        await modal.locator("footer button").click();
+        await expect(replies.first()).toBeFocused();
+        await page.keyboard.press("Enter");
+        await expect(notes).toHaveValue(example);
+        expect(await modal.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(
+          0,
+        );
+        await page.keyboard.press("Escape");
+        await expect(opener).toBeFocused();
+        await expect(page).toHaveURL(/q=reflect/);
+      }
+      expect(posts).toEqual([]);
+      expect(
+        await page.evaluate(() =>
+          JSON.stringify([localStorage, sessionStorage]),
+        ),
+      ).not.toContain(example);
+      await opener.click();
+      await modal.locator("fieldset button").last().click();
+      await expect(modal.locator("textarea")).toHaveValue("");
+      await modal.locator("footer a").click();
+      await expect(page.locator(".exercise-destination")).toContainText(
+        lang === "en" ? task.title : alternative.title,
+      );
+    },
+  );
+}
+test("one normalized catalogue query, deferred filters, retry and safe recovery for unavailable exercises", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 850 });
+  await installAuthenticatedBrowser(page, { hasOpenAiKey: true });
+  await routes(page);
+  const calls: URL[] = [];
+  page.on("request", (req) => {
+    const url = new URL(req.url());
+    if (url.pathname === "/api/v1/tasks") calls.push(url);
+  });
+  let tags = 0,
+    domains = 0;
+  await page.route("**/api/v1/tasks/tags", (r) =>
+    ++tags === 1
+      ? fulfillJson(r, {}, 503)
+      : fulfillJson(r, { tags: ["coping", "empathy"] }),
+  );
+  await page.route("**/api/v1/tasks/skill-domains", (r) => {
+    domains++;
+    return fulfillJson(r, { skill_domains: ["Communication"] });
+  });
+  await page.route("**/api/v1/tasks/reflect*", (r) => fulfillJson(r, {}, 404));
+  await page.goto(
+    "/?q=focus&tag=empathy&tag=coping&tag=empathy&difficulty_min=2&sort=oldest",
+  );
+  await expect(page.locator(".studio-task")).toHaveCount(3);
+  expect(calls).toHaveLength(1);
+  expect(Object.fromEntries(calls[0].searchParams)).toEqual({
+    q: "focus",
+    published: "1",
+    difficulty_min: "2",
+    tags: "coping,empathy",
+    sort: "oldest",
+  });
+  expect([tags, domains]).toEqual([0, 0]);
+  await button(page, "Advanced").click();
+  await button(page, "Retry filters").click();
+  await expect.poll(() => tags).toBe(2);
+  expect(domains).toBe(1);
+  const panel = page.locator("#library-advanced-panel");
+  const tag = panel.getByRole("button", { name: "coping", exact: true });
+  await expect(tag).toHaveAttribute("aria-pressed", "true");
+  await tag.focus();
+  await page.keyboard.press("Space");
+  await expect(tag).toHaveAttribute("aria-pressed", "false");
+  await expect(
+    panel.getByRole("combobox", { name: "Minimum difficulty" }),
+  ).toHaveValue("2");
+  await panel
+    .getByRole("combobox", { name: "Maximum difficulty" })
+    .selectOption("4");
+  await button(page, "Apply filters").click();
+  await expect(page).toHaveURL(/difficulty_max=4/);
+  await fit(page);
+  await button(page, "Clear search").click();
+  await expect(page.getByRole("searchbox")).toBeFocused();
+  await expect(page.locator(".studio-task")).toHaveCount(3);
+  const search = page.getByRole("searchbox");
+  await search.pressSequentially("two words");
+  await expect(search).toHaveValue("two words");
+  await expect(page.locator(".studio-task")).toHaveCount(3);
+  expect(calls.at(-1)?.searchParams.get("q")).toBe("two words");
+  const before = page.url();
+  const taskLink = page.getByRole("link", {
+    name: "View details — " + task.title,
+  });
+  await taskLink.click();
+  await expect(page.getByRole("alert")).toContainText("Task not found.");
+  await link(page, "Back to library").click();
+  await expect(page).toHaveURL(before);
+  await expect(taskLink).toBeVisible();
+  await page.route("**/api/v1/tasks/reflect*", (r) => fulfillJson(r, {}, 503));
+  await taskLink.click();
+  await expect(page.getByRole("alert").getByRole("button")).toBeVisible();
+  await page.route("**/api/v1/tasks/reflect*", (r) => fulfillJson(r, task));
+  await page.getByRole("alert").getByRole("button").click();
+  await expect(page.getByRole("heading", { name: task.title })).toBeVisible();
+});
+
+test("start recovery keeps a quiet draft and carries one real feedback criterion to the following prompt", async ({
+  page,
+}) => {
+  await installAuthenticatedBrowser(page, { hasOpenAiKey: true });
+  await routes(page);
+  await page.route("**/api/v1/sessions?*", (r) => fulfillJson(r, []));
+  let starts = 0;
+  await page.route("**/api/v1/sessions/start", (r) =>
+    ++starts === 1
+      ? fulfillJson(r, {}, 503)
+      : fulfillJson(r, { session_id: current.id, items }),
+  );
+  const requests: Array<Record<string, unknown>> = [];
+  const text = "It sounds hard to bring this up.";
+  await page.route("**/api/v1/practice/run", (r) => {
+    requests.push(r.request().postDataJSON());
+    return fulfillJson(r, {
+      requestId: "test",
+      attemptId: "try-1",
+      transcript: { text },
+      score_trust: "cloud_trusted",
+      ...(requests.length === 1
+        ? { errors: [{ stage: "scoring", message: "Slow connection" }] }
+        : {
+            scoring: {
+              provider: { kind: "openai", model: "test" },
+              evaluation: {
+                criterion_scores: [
+                  {
+                    criterion_id: "one",
+                    score: 3,
+                    rationale_short: "Names the feeling.",
+                  },
+                ],
+                overall: {
+                  score: 3,
+                  pass: true,
+                  summary_feedback: "Reflective.",
+                  what_to_improve_next: ["Leave room for a correction."],
+                },
+              },
+            },
+          }),
+    });
+  });
+  await page.goto(practice);
+  await button(page, "Try starting again").click();
+  await button(page, "Write quietly").click();
+  const reply = page.getByLabel("Written response");
+  await expect(reply).toBeFocused();
+  await reply.fill(text);
+  await button(page, "Return to speaking").click();
+  await expect(button(page, "Start recording")).toBeVisible();
+  await button(page, "Write quietly").click();
+  await expect(reply).toHaveValue(text);
+  await button(page, "Evaluate written response").click();
+  await button(page, "Retry feedback").click();
+  const focus = page.getByRole("combobox", {
+    name: "Choose one skill for your next reply",
+  });
+  await focus.selectOption("one");
+  await button(page, "Rehearse this skill").click();
+  const reminder = page.locator("#practice-response .practice-target");
+  await expect(reminder).toContainText("Name the feeling");
+  await shot(page, "criterion");
+  await button(page, "Next example").last().click();
+  await expect(page.locator("#current-prompt")).toContainText(
+    items[1].patient_text,
+  );
+  await expect(reminder).toContainText("Name the feeling");
+  await expect(reply).toHaveValue("");
+  await button(page, "Clear focus").click();
+  await expect(reminder).toHaveCount(0);
+  expect(requests).toHaveLength(2);
+  expect(requests[1].attempt_id).toBe("try-1");
+  expect(starts).toBe(2);
+});

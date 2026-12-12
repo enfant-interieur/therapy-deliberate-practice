@@ -11,9 +11,10 @@ element as the prompt. Switching back to text stops the voice.
 Once 3D is ready, the browser reads the current patient prompt from the audio
 bank. It measures root mean square amplitude in 20 ms windows, smooths the
 envelope and displays the waveform. It uses 256-sample Hann windows at
-16 kHz to compare energy across frequency bands. These estimates blend eleven
+16 kHz to compare energy across frequency bands. A frequency weighting compensates for strong
+low harmonics in the vowel estimate. These estimates blend eleven
 mouth shapes with a small jaw adjustment, anticipating the next sound by
-about 20 ms. Speech energy over longer intervals affects brow, cheek and head
+about 17 ms. Speech energy over longer intervals affects brow, cheek and head
 movement. Gaze and irregular blinks follow the same playback clock. Seeking
 or replaying returns to the same pose. The shapes approximate speech sounds
 and do not identify individual phonemes or infer a patient's emotional state.

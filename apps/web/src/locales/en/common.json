@@ -1172,7 +1172,7 @@
       "readAudio": "Unable to read audio data.",
       "noAudio": "No audio captured. Please record again.",
       "evaluateFailed": "Unable to evaluate response. Please try again.",
-      "sessionFailed": "Unable to start a practice session. Please refresh.",
+      "sessionFailed": "Unable to start a practice session.",
       "deleteSession": "Unable to delete this session. Please try again.",
       "waitForPatient": "Wait for the patient audio to finish before recording.",
       "recordingUnsupported": "Audio recording is not supported in this browser.",

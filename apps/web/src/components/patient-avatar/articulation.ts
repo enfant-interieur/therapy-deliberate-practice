@@ -77,15 +77,20 @@ function spectrumReader() {
       hiss = power(100, 128);
     const sum = low + back + open + middle + front + air + hiss + 1e-10;
     const noise = clamp(2.2 * ((air + hiss) / sum - 0.09));
+    // Compensate for the spectral tilt of voiced speech. A speaker's
+    // fundamental can otherwise drown out both higher vowel resonances.
+    // Keep the original spectrum for closure and fricative detection.
+    const tilted =
+      0.04 * low + 0.25 * back + open + 2.4 * middle + 7 * front + 1e-10;
     const closed =
-      clamp((low / sum - 0.85) / 0.14) *
-      (1 - clamp(((front + air + hiss) / sum) * 22));
-    const spread = clamp((3.2 * front) / sum);
-    const wide = clamp((3 * middle) / sum + (0.7 * open) / sum);
-    const round = clamp(((back + open) / sum) * 2.2);
+      clamp((low / sum - 0.9) / 0.093) *
+      (1 - clamp(((front + air + hiss) / sum) * 74));
+    const spread = clamp((1.72 * 7 * front) / tilted);
+    const wide = clamp((2.2 * 2.4 * middle + 0.32 * open) / tilted);
+    const round = clamp(((0.25 * back + open) / tilted) * 1.35);
     const voice = (1 - noise) * (1 - closed);
     const vowel = voice * (1 - spread);
-    const forward = clamp(((open + middle) / sum) * 2);
+    const forward = clamp(((open + middle * 2.4) / tilted) * 1.8);
     const sharp = clamp((hiss / (air + hiss + 1e-10)) * 2.5);
     const soft = clamp((0.48 - level) * 3);
     return {
@@ -170,7 +175,7 @@ export async function articulation(
 function sampleTimeline(keys: Lips[], volume: Float32Array): Timeline {
   return (time) => {
     if (!(time >= 0 && time < keys.length * step)) return;
-    const at = time / step + 0.6;
+    const at = time / step + 0.35;
     const center = Math.round(at);
     const lips = {} as Lips;
     for (const key of shapes) lips[key] = 0;
@@ -178,7 +183,7 @@ function sampleTimeline(keys: Lips[], volume: Float32Array): Timeline {
       emphasis = 0,
       preceding = 0;
     for (let i = center - 3; i <= center + 3; i++) {
-      const weight = Math.max(0, 1 - Math.abs(at - i) / 3.25);
+      const weight = Math.max(0, 1 - Math.abs(at - i) / 2.35);
       total += weight;
       if (keys[i]) for (const key of shapes) lips[key] += weight * keys[i][key];
     }

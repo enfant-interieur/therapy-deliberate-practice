@@ -75,7 +75,7 @@ export const LibraryPage = ({
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isAdvancedOpen, searchState.q]);
+  }, [isAdvancedOpen, searchState.q, setSearchState]);
 
   useEffect(() => {
     if (isAdvancedOpen) {
