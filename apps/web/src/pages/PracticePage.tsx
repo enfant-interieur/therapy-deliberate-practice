@@ -1,3 +1,4 @@
+import { PracticeTarget } from "../components/practice/PracticeTarget";
 import {
   useCallback,
   useEffect,
@@ -123,7 +124,11 @@ export const PracticePage = () => {
   const { taskId } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedSessionId = searchParams.get("session");
-  const { data: task } = useGetTaskQuery({ id: taskId ?? "" });
+  const {
+    currentData: task,
+    isError: taskError,
+    refetch: reloadTask,
+  } = useGetTaskQuery({ id: taskId ?? "" });
   const [startSession, { isLoading: isStartingSession }] =
     useStartSessionMutation();
   const [deleteSession, { isLoading: isDeletingSession }] =
@@ -184,6 +189,14 @@ export const PracticePage = () => {
   const [responseInputMode, setResponseInputMode] = useState<
     "spoken" | "typed"
   >("spoken");
+  const [sessionFailure, setSessionFailure] = useState<string>();
+  const [target, setTarget] = useState<{ scope: string; id: string }>();
+  const targetScope = JSON.stringify([userId, taskId, practice.sessionId]);
+  const targetId = target?.scope === targetScope ? target.id : undefined;
+  const chooseTarget = (id: string) =>
+    setTarget(id ? { scope: targetScope, id } : undefined);
+  const writtenDraft = useRef<{ key: string; value: string } | null>(null);
+  const draftKey = JSON.stringify([targetScope, practice.currentSessionItemId]);
   const [typedResponse, setTypedResponse] = useState("");
   const [patientSpeaking, setPatientSpeaking] = useState(false);
   const [canRecord, setCanRecord] = useState(true);
@@ -485,6 +498,8 @@ export const PracticePage = () => {
 
   const resetSessionUI = useCallback(() => {
     setCheckingItem(null);
+    setSessionFailure(undefined);
+    setTarget(undefined);
     invalidateActiveWork();
     setError(null);
     setResponseErrors(null);
@@ -522,6 +537,7 @@ export const PracticePage = () => {
     if (!taskId || !userId || startingFor.current?.route === route) return;
     invalidateActiveWork();
     const generation = transitionGenerationRef.current;
+    setSessionFailure(undefined);
     const request = startSession({
       mode: "single_task",
       task_id: taskId,
@@ -548,7 +564,7 @@ export const PracticePage = () => {
       resetSessionUI();
       await refetchSessions();
     } catch {
-      if (isCurrent()) setError(t("practice.error.sessionFailed"));
+      if (isCurrent()) setSessionFailure(route);
     } finally {
       if (startingFor.current === pending) startingFor.current = null;
     }
@@ -684,20 +700,23 @@ export const PracticePage = () => {
     }
   }, [practice.currentIndex, practice.sessionId, sessionIndexKey]);
 
+  // Reset only when changing prompts. A failure or playback mode change
+  // must not clear the prepared transcript or the retry state.
   useEffect(() => {
-    setTranscriptionStatus(practice.transcript ? "ready" : "idle");
-    if (evaluationStatus !== "evaluating") {
-      setEvaluationStatus(practice.evaluation ? "ready" : "idle");
-    }
+    setTranscriptionStatus("idle");
+    setEvaluationStatus("idle");
     setTranscriptionError(null);
-    transcriptionPromiseRef.current = null;
-    evaluationPromiseRef.current = null;
-  }, [
-    evaluationStatus,
-    practice.currentSessionItemId,
-    practice.evaluation,
-    practice.transcript,
-  ]);
+    setError(null);
+  }, [practice.currentSessionItemId]);
+
+  useEffect(() => {
+    if (practice.transcript)
+      setTranscriptionStatus((status) =>
+        status === "idle" ? "ready" : status,
+      );
+    if (practice.evaluation)
+      setEvaluationStatus((status) => (status === "idle" ? "ready" : status));
+  }, [practice.currentSessionItemId, practice.evaluation, practice.transcript]);
 
   useEffect(() => {
     setScoreTrust(practice.scoreTrust ?? null);
@@ -709,6 +728,11 @@ export const PracticePage = () => {
       setTypedResponse("");
       return;
     }
+    if (writtenDraft.current?.key === draftKey) {
+      setTypedResponse(writtenDraft.current.value);
+      return;
+    }
+    writtenDraft.current = null;
     const restoredDraft =
       practice.sessionId && userId
         ? loadPracticeDraft(
@@ -718,8 +742,11 @@ export const PracticePage = () => {
             itemId,
           )
         : null;
+    if (restoredDraft !== null)
+      writtenDraft.current = { key: draftKey, value: restoredDraft };
     setTypedResponse(restoredDraft ?? practice.transcript ?? "");
   }, [
+    draftKey,
     practice.currentSessionItemId,
     practice.sessionId,
     practice.transcript,
@@ -773,13 +800,8 @@ export const PracticePage = () => {
   useEffect(() => {
     setPatientSpeaking(false);
     setCanRecord(practiceMode === "standard");
-    setTranscriptionStatus("idle");
-    setTranscriptionError(null);
     setOpenAiAccessIssue(null);
     setTranscriptExpanded(false);
-    transcriptionPromiseRef.current = null;
-    transcriptionRequestRef.current = null;
-    pendingResultRef.current = null;
     playTokenRef.current += 1;
     autoPlayedOnceRef.current = null;
     playAbortRef.current?.abort();
@@ -1519,10 +1541,11 @@ export const PracticePage = () => {
     }
   };
 
-  const runEvaluation = async () => {
+  const runEvaluation = async (transcriptOnly = false) => {
     const audioUrl = practice.audioBlobRef;
     if (!currentItem || !audioUrl || isPracticeTransitionLocked) return;
     if (usingStudioCredits) {
+      if (transcriptOnly) return;
       await submitCreditFeedback("audio", audioUrl);
       return;
     }
@@ -1552,7 +1575,8 @@ export const PracticePage = () => {
         result = await beginTranscription(blob, practice.audioMime);
       }
       if (result && transitionGeneration === transitionGenerationRef.current) {
-        await beginEvaluation(result);
+        if (transcriptOnly) setTranscriptExpanded(true);
+        else await beginEvaluation(result);
       }
     } catch (err) {
       if (transitionGeneration !== transitionGenerationRef.current) return;
@@ -1589,7 +1613,7 @@ export const PracticePage = () => {
   };
 
   const submitTypedResponse = async () => {
-    if (!currentItem) return;
+    if (!currentItem || isPracticeTransitionLocked) return;
     const transitionGeneration = transitionGenerationRef.current;
     const transcriptText = typedResponse.trim();
     if (usingStudioCredits) {
@@ -1821,10 +1845,33 @@ export const PracticePage = () => {
   const handlePracticeModeChange = (mode: "standard" | "real_time") => {
     if (isPracticeTransitionLocked || mode === practiceMode) return;
     if (mode === "standard") stopPatientAudio(patientAudioRef.current);
-    invalidateActiveWork();
+    // This switch only affects playback. In-flight submissions and
+    // microphone changes already lock it, so keep any prepared response.
     setPracticeMode(mode);
   };
 
+  const quietSwitch = () => {
+    if (
+      isResponseModeLocked ||
+      isPracticeTransitionLocked ||
+      checkingPreviousCredit
+    )
+      return;
+    if (responseInputMode === "spoken") {
+      handlePracticeModeChange("standard");
+      focusTypedResponse.current = true;
+      setResponseInputMode("typed");
+    } else {
+      setResponseInputMode("spoken");
+      document.getElementById("practice-response")?.focus();
+    }
+  };
+  const feedbackOptions = (practice.evaluation?.criterion_scores ?? [])
+    .map((score) => criterionMap.get(score.criterion_id))
+    .filter((option): option is NonNullable<typeof option> => Boolean(option));
+  const transcriptionFailed =
+    transcriptionStatus === "error" && responseInputMode === "spoken";
+  const retryFeedback = evaluationStatus === "error" && !usingStudioCredits;
   return (
     <div className="practice-page space-y-8">
       <div className="studio-hero">
@@ -1838,6 +1885,26 @@ export const PracticePage = () => {
             <p>{t("firstPractice.historyError")}</p>
             <button type="button" onClick={() => void refetchSessions()}>
               {t("firstPractice.retry")}
+            </button>
+          </div>
+        )}
+        {sessionFailure === route && (
+          <div role="alert" className="practice-connect practice-recovery">
+            <p>{t("practice.error.sessionFailed")}</p>
+            <button
+              type="button"
+              disabled={isPracticeTransitionLocked}
+              onClick={() => void startNewSession()}
+            >
+              {t("rehearse.retrySession")}
+            </button>
+          </div>
+        )}
+        {taskError && (
+          <div role="alert" className="practice-connect practice-recovery">
+            <p>{t("rehearse.connection")}</p>
+            <button type="button" onClick={() => void reloadTask()}>
+              {t("rehearse.retryConnection")}
             </button>
           </div>
         )}
@@ -2536,6 +2603,33 @@ export const PracticePage = () => {
                 </button>
               )}
             </div>
+            <PracticeTarget
+              reminder
+              options={task?.criteria ?? []}
+              value={targetId}
+              change={chooseTarget}
+            />
+            {currentItem &&
+              !isResponseModeLocked &&
+              !isPracticeTransitionLocked &&
+              !checkingPreviousCredit && (
+                <div className="practice-connect">
+                  <p>
+                    {t(
+                      responseInputMode === "spoken"
+                        ? "rehearse.quietHint"
+                        : "rehearse.speakHint",
+                    )}
+                  </p>
+                  <button type="button" onClick={quietSwitch}>
+                    {t(
+                      responseInputMode === "spoken"
+                        ? "rehearse.quiet"
+                        : "rehearse.speak",
+                    )}
+                  </button>
+                </div>
+              )}
             {canCheckSound && checkingItem === currentItem.session_item_id && (
               <SoundCheck
                 onClose={closeSoundCheck}
@@ -2639,6 +2733,7 @@ export const PracticePage = () => {
                   value={typedResponse}
                   onChange={(event) => {
                     const value = event.target.value;
+                    writtenDraft.current = { key: draftKey, value };
                     setTypedResponse(value);
                     if (currentItem && practice.sessionId && userId) {
                       savePracticeDraft(
@@ -2717,7 +2812,7 @@ export const PracticePage = () => {
                 )}
                 <button
                   className="rounded-full border border-white/20 px-6 py-2 text-sm"
-                  onClick={runEvaluation}
+                  onClick={() => void runEvaluation()}
                   disabled={
                     !practice.audioBlobRef ||
                     !canPayForFeedback ||
@@ -2738,6 +2833,50 @@ export const PracticePage = () => {
                 </button>
               </div>
             )}
+            {!usingStudioCredits &&
+              currentItem &&
+              !isPracticeTransitionLocked &&
+              (transcriptionFailed && practice.audioBlobRef ? (
+                <div
+                  role="status"
+                  className="practice-connect practice-recovery"
+                >
+                  <p>{t("rehearse.audioKept")}</p>
+                  <button
+                    type="button"
+                    onClick={() => void runEvaluation(true)}
+                  >
+                    {t("rehearse.transcriptOnly")}
+                  </button>
+                </div>
+              ) : retryFeedback &&
+                (responseInputMode === "typed" || practice.audioBlobRef) ? (
+                <div
+                  role="status"
+                  className="practice-connect practice-recovery"
+                >
+                  <p>
+                    {t(
+                      responseInputMode === "typed"
+                        ? "rehearse.draftKept"
+                        : "rehearse.transcriptKept",
+                    )}
+                  </p>
+                  <button
+                    type="button"
+                    disabled={
+                      responseInputMode === "typed" && !typedResponse.trim()
+                    }
+                    onClick={() =>
+                      void (responseInputMode === "typed"
+                        ? submitTypedResponse()
+                        : runEvaluation())
+                    }
+                  >
+                    {t("rehearse.retryFeedback")}
+                  </button>
+                </div>
+              ) : null)}
             {evaluationStatus === "evaluating" && (
               <p className="studio-guidance" role="status">
                 {t("studio.practice.wait")}
@@ -2880,6 +3019,11 @@ export const PracticePage = () => {
                   <li key={tip}>{tip}</li>
                 ))}
               </ol>
+              <PracticeTarget
+                options={feedbackOptions}
+                value={targetId}
+                change={chooseTarget}
+              />
               <div className="mt-5 border-t border-white/10 pt-4 text-xs text-slate-300">
                 <p>
                   {scoreTrust === "local_unverified"

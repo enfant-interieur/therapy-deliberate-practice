@@ -2,6 +2,26 @@
   "route": {
     "loading": "Chargement…"
   },
+  "rehearse": {
+    "focus": "Votre objectif pour cette réponse",
+    "choose": "Choisissez une compétence à travailler",
+    "noTarget": "Aucun objectif sélectionné",
+    "targetHint": "Choisissez un critère de ce retour. Il restera visible pour vos prochaines réponses dans cette séance.",
+    "clear": "Retirer l’objectif",
+    "again": "Travailler cette compétence",
+    "quiet": "Écrire en silence",
+    "speak": "Revenir à l’oral",
+    "quietHint": "Lisez et écrivez sans écouter l’audio ni utiliser le micro.",
+    "speakHint": "Votre brouillon reste ici. Vous décidez quand démarrer l’enregistrement.",
+    "retrySession": "Réessayer de démarrer",
+    "connection": "Impossible de charger les détails de l’exercice.",
+    "retryConnection": "Recharger les détails",
+    "audioKept": "Votre enregistrement est toujours là. Relancez la transcription et l’évaluation ou vérifiez d’abord le texte.",
+    "transcriptOnly": "Transcrire uniquement",
+    "draftKept": "Votre réponse écrite est toujours là. Vous pouvez la modifier ou relancer l’évaluation.",
+    "transcriptKept": "La transcription est prête. Relancez l’évaluation sans renvoyer l’enregistrement.",
+    "retryFeedback": "Relancer l’évaluation"
+  },
   "firstPractice": {
     "chosen": "Votre exercice",
     "details": "Voir les détails de {{title}}",

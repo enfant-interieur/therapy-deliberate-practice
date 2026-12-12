@@ -2,6 +2,26 @@
   "route": {
     "loading": "Loading…"
   },
+  "rehearse": {
+    "focus": "Your focus for this reply",
+    "choose": "Choose one skill for your next reply",
+    "noTarget": "No focus selected",
+    "targetHint": "Pick a criterion from this feedback to keep beside your next reply in this session.",
+    "clear": "Clear focus",
+    "again": "Rehearse this skill",
+    "quiet": "Write quietly",
+    "speak": "Return to speaking",
+    "quietHint": "Read and write without playing audio or using your microphone.",
+    "speakHint": "Your draft stays here. Recording starts only when you choose it.",
+    "retrySession": "Try starting again",
+    "connection": "The exercise details could not be loaded.",
+    "retryConnection": "Reload details",
+    "audioKept": "Your recording is still here. Retry transcription and feedback, or check the transcript first.",
+    "transcriptOnly": "Get transcript only",
+    "draftKept": "Your written reply is still here. Edit it or try feedback again.",
+    "transcriptKept": "Your transcript is ready. Retry feedback without sending the recording again.",
+    "retryFeedback": "Retry feedback"
+  },
   "firstPractice": {
     "chosen": "Your exercise",
     "details": "View {{title}} details",
