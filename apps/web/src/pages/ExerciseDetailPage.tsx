@@ -7,34 +7,17 @@ export const ExerciseDetailPage = () => {
   const { t } = useTranslation();
   const location = useLocation();
   const { id } = useParams();
-  const { data, isLoading, isError, error, refetch } = useGetTaskQuery({
+  const {
+    currentData: data,
+    isFetching,
+    isError,
+    error,
+    refetch,
+  } = useGetTaskQuery({
     id: id ?? "",
     includeInteractions: true,
   });
 
-  if (isLoading) {
-    return <p className="text-sm text-slate-400">{t("exercise.loading")}</p>;
-  }
-
-  if (error && "status" in error && error.status === 404) {
-    return <p className="text-sm text-slate-400">{t("exercise.notFound")}</p>;
-  }
-  if (isError) {
-    return (
-      <div role="alert" className="studio-card p-6">
-        <p>{t("studio.detail.error")}</p>
-        <button className="studio-primary mt-4" onClick={() => void refetch()}>
-          {t("studio.detail.retry")}
-        </button>
-      </div>
-    );
-  }
-  if (!data) {
-    return <p className="text-sm text-slate-400">{t("exercise.notFound")}</p>;
-  }
-
-  const interactionExamples = data.interaction_examples ?? [];
-  const authors = data.authors ?? [];
   const requestedLibraryReturnTo = (
     location.state as { libraryReturnTo?: unknown } | null
   )?.libraryReturnTo;
@@ -44,6 +27,61 @@ export const ExerciseDetailPage = () => {
       requestedLibraryReturnTo.startsWith("/?"))
       ? requestedLibraryReturnTo
       : "/";
+
+  if (!data && isFetching) {
+    return (
+      <div className="space-y-8" role="status" aria-busy="true">
+        <section className="studio-hero">
+          <p className="text-xs text-slate-300">{t("exercise.loading")}</p>
+          <div aria-hidden="true">
+            <div className="mt-3 h-10 w-4/5 rounded-xl bg-white/10 sm:h-12" />
+            <div className="mt-4 h-5 w-full rounded-full bg-white/10" />
+            <div className="mt-6 h-[26px] w-2/3 rounded-xl bg-white/10" />
+            <div className="mt-6 h-[88px] rounded-2xl bg-white/5" />
+            <div className="mt-6 flex flex-wrap gap-3" data-detail-actions="">
+              <span className="h-12 w-40 rounded-full bg-teal-300/15" />
+              <span className="h-12 w-44 rounded-full bg-white/10" />
+            </div>
+          </div>
+        </section>
+        <div aria-hidden="true" className="grid gap-6 md:grid-cols-2">
+          <div className="studio-card h-52" />
+          <div className="studio-card h-52" />
+        </div>
+      </div>
+    );
+  }
+  if (isError || !data) {
+    const missing =
+      !isError ||
+      (error && "status" in error && [404, 410].includes(Number(error.status)));
+    return (
+      <section className="studio-hero" role="alert">
+        <h1 className="studio-heading text-2xl">
+          {t(missing ? "exercise.notFound" : "studio.detail.error")}
+        </h1>
+        <div className="mt-6 flex flex-wrap gap-3">
+          {!missing && (
+            <button
+              type="button"
+              className="studio-primary"
+              onClick={() => void refetch()}
+            >
+              {t("studio.detail.retry")}
+            </button>
+          )}
+          <Link
+            to={libraryReturnTo}
+            className={missing ? "studio-primary" : "studio-secondary"}
+          >
+            {t("exercise.backToLibrary")}
+          </Link>
+        </div>
+      </section>
+    );
+  }
+  const interactionExamples = data.interaction_examples ?? [];
+  const authors = data.authors ?? [];
 
   return (
     <div className="space-y-8">

@@ -7,6 +7,9 @@ import {
 } from "../../pages/library/searchState";
 
 type LibraryAdvancedFiltersProps = {
+  loading: boolean;
+  failed: boolean;
+  retry: () => void;
   draft: LibrarySearchState;
   tags: string[];
   skillDomains: string[];
@@ -28,6 +31,9 @@ const sortOptions: Array<{ value: LibrarySortOption; labelKey: string }> = [
 ];
 
 export const LibraryAdvancedFilters = ({
+  loading,
+  failed,
+  retry,
   draft,
   tags,
   skillDomains,
@@ -82,8 +88,20 @@ export const LibraryAdvancedFilters = ({
       id="library-advanced-panel"
       className="rounded-3xl border border-white/10 bg-slate-900/50 p-6 shadow-lg"
     >
+      {loading ? (
+        <p className="mb-3 text-sm text-slate-200" role="status">
+          {t("catalogue.loading")}
+        </p>
+      ) : failed ? (
+        <div role="alert" className="mb-3 flex flex-wrap items-center gap-3">
+          <p>{t("catalogue.failed")}</p>
+          <button type="button" className="studio-secondary" onClick={retry}>
+            {t("catalogue.retry")}
+          </button>
+        </div>
+      ) : null}
       <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4">
           <div className="flex items-center justify-between">
             <div>
               <h3 className="text-sm font-semibold text-white">
@@ -95,18 +113,22 @@ export const LibraryAdvancedFilters = ({
             </div>
           </div>
           <div>
-            <label className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-400">
+            <label
+              htmlFor="tag-search"
+              className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-400"
+            >
               {t("library.filters.tags")}
             </label>
             <input
               type="text"
+              id="tag-search"
               value={tagQuery}
               onChange={(event) => setTagQuery(event.target.value)}
-              className="mt-2 w-full rounded-2xl border border-white/10 bg-slate-950/60 px-3 py-2 text-xs text-white"
+              className="mt-2 min-h-11 w-full rounded-2xl border border-white/10 bg-slate-950/60 px-3 py-2 text-xs text-white"
               placeholder={t("library.filters.searchTags")}
             />
             <div className="mt-3 flex flex-wrap gap-2">
-              {filteredTags.length === 0 && (
+              {!loading && !failed && filteredTags.length === 0 && (
                 <span className="text-xs text-slate-500">
                   {t("library.filters.noTags")}
                 </span>
@@ -116,9 +138,10 @@ export const LibraryAdvancedFilters = ({
                 return (
                   <button
                     key={tag}
+                    aria-pressed={selected}
                     type="button"
                     onClick={() => toggleTag(tag)}
-                    className={`rounded-full border px-3 py-1 text-xs transition ${
+                    className={`min-h-11 max-w-full break-words rounded-full border px-3 py-1 text-xs transition ${
                       selected
                         ? "border-teal-400/50 bg-teal-500/20 text-teal-100"
                         : "border-white/10 text-slate-200 hover:border-white/20"
@@ -132,7 +155,7 @@ export const LibraryAdvancedFilters = ({
           </div>
         </div>
 
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4">
           <div>
             <label
               htmlFor="library-skill-domain"
@@ -142,7 +165,7 @@ export const LibraryAdvancedFilters = ({
             </label>
             <select
               id="library-skill-domain"
-              className="mt-2 w-full rounded-2xl border border-white/10 bg-slate-950/60 px-3 py-2 text-xs text-white"
+              className="mt-2 min-h-11 w-full rounded-2xl border border-white/10 bg-slate-950/60 px-3 py-2 text-xs text-white"
               value={draft.skill_domain ?? ""}
               onChange={(event) =>
                 onChange({ ...draft, skill_domain: event.target.value || null })
@@ -157,13 +180,14 @@ export const LibraryAdvancedFilters = ({
             </select>
           </div>
 
-          <div>
-            <label className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-400">
+          <fieldset className="min-w-0">
+            <legend className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-400">
               {t("library.filters.difficulty")}
-            </label>
+            </legend>
             <div className="mt-2 grid grid-cols-2 gap-2">
               <select
-                className="rounded-2xl border border-white/10 bg-slate-950/60 px-3 py-2 text-xs text-white"
+                className="min-h-11 min-w-0 rounded-2xl border border-white/10 bg-slate-950/60 px-3 py-2 text-xs text-white"
+                aria-label={t("catalogue.min")}
                 value={draft.difficulty_min ?? ""}
                 onChange={(event) =>
                   updateDifficulty("difficulty_min", event.target.value)
@@ -177,7 +201,8 @@ export const LibraryAdvancedFilters = ({
                 ))}
               </select>
               <select
-                className="rounded-2xl border border-white/10 bg-slate-950/60 px-3 py-2 text-xs text-white"
+                className="min-h-11 min-w-0 rounded-2xl border border-white/10 bg-slate-950/60 px-3 py-2 text-xs text-white"
+                aria-label={t("catalogue.max")}
                 value={draft.difficulty_max ?? ""}
                 onChange={(event) =>
                   updateDifficulty("difficulty_max", event.target.value)
@@ -191,7 +216,7 @@ export const LibraryAdvancedFilters = ({
                 ))}
               </select>
             </div>
-          </div>
+          </fieldset>
 
           <div>
             <label
@@ -202,7 +227,7 @@ export const LibraryAdvancedFilters = ({
             </label>
             <select
               id="library-sort"
-              className="mt-2 w-full rounded-2xl border border-white/10 bg-slate-950/60 px-3 py-2 text-xs text-white"
+              className="mt-2 min-h-11 w-full rounded-2xl border border-white/10 bg-slate-950/60 px-3 py-2 text-xs text-white"
               value={draft.sort}
               onChange={(event) =>
                 onChange({
@@ -225,14 +250,14 @@ export const LibraryAdvancedFilters = ({
         <button
           type="button"
           onClick={onApply}
-          className="rounded-full bg-white px-4 py-2 text-xs font-semibold text-slate-950"
+          className="min-h-11 rounded-full bg-white px-4 py-2 text-xs font-semibold text-slate-950"
         >
           {t("library.filters.apply")}
         </button>
         <button
           type="button"
           onClick={onReset}
-          className="rounded-full border border-white/20 px-4 py-2 text-xs text-white"
+          className="min-h-11 rounded-full border border-white/20 px-4 py-2 text-xs text-white"
         >
           {t("library.filters.reset")}
         </button>

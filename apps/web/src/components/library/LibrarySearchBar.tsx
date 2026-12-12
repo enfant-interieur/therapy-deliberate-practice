@@ -9,6 +9,7 @@ type LibrarySearchBarProps = {
   onQueryChange: (value: string) => void;
   onLanguageChange: (value: string | null) => void;
   onClearQuery: () => void;
+  onFilterIntent: () => void;
   onToggleAdvanced: () => void;
   onSubmit?: () => void;
 };
@@ -26,6 +27,7 @@ export const LibrarySearchBar = forwardRef<
       onQueryChange,
       onLanguageChange,
       onClearQuery,
+      onFilterIntent,
       onToggleAdvanced,
       onSubmit,
     },
@@ -107,6 +109,8 @@ export const LibrarySearchBar = forwardRef<
           </select>
           <button
             type="button"
+            onPointerEnter={onFilterIntent}
+            onFocus={onFilterIntent}
             onClick={onToggleAdvanced}
             className="flex min-h-11 max-w-full shrink-0 items-center gap-2 rounded-full border border-white/10 bg-slate-900/60 px-3 py-1 text-xs text-slate-200 transition hover:border-white/20"
             aria-expanded={isAdvancedOpen}

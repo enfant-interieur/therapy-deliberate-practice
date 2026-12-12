@@ -1,60 +1,44 @@
 import { PracticeJourney } from "../components/PracticeJourney";
 import { PracticeStart } from "../components/library/PracticeStart";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useLocation, useSearchParams } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { Link, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { ActiveFilterChips } from "../components/library/ActiveFilterChips";
 import { LibraryAdvancedFilters } from "../components/library/LibraryAdvancedFilters";
 import { LibrarySearchBar } from "../components/library/LibrarySearchBar";
-import { useDebouncedValue } from "../hooks/useDebouncedValue";
-import {
-  buildLibrarySearchParams,
-  defaultLibrarySearchState,
-  parseLibrarySearchParams,
-} from "./library/searchState";
+import type { usePublishedLibrary } from "./library/usePublishedLibrary";
+import { defaultLibrarySearchState } from "./library/searchState";
+import { GuidedSample } from "../components/library/GuidedSample";
 import {
   useGetTaskLanguagesQuery,
   useGetTaskSkillDomainsQuery,
   useGetTaskTagsQuery,
-  useGetTasksQuery,
 } from "../store/api";
 
-export const LibraryPage = () => {
+export const LibraryPage = ({
+  catalogue,
+}: {
+  catalogue: ReturnType<typeof usePublishedLibrary>;
+}) => {
   const { t } = useTranslation();
   const location = useLocation();
-  const [searchParams, setSearchParams] = useSearchParams();
   const inputRef = useRef<HTMLInputElement>(null);
-  const parsedState = useMemo(
-    () => parseLibrarySearchParams(searchParams),
-    [searchParams],
-  );
-  const [searchState, setSearchState] = useState(parsedState);
-  const [draftState, setDraftState] = useState(parsedState);
-  const [isAdvancedOpen, setIsAdvancedOpen] = useState(false);
-
-  const debouncedQuery = useDebouncedValue(searchState.q, 300);
-
-  const { data: languagesData } = useGetTaskLanguagesQuery();
-  const { data: tagsData } = useGetTaskTagsQuery();
-  const { data: skillDomainsData } = useGetTaskSkillDomainsQuery();
-
   const {
-    data = [],
+    searchState,
+    setSearchState,
+    isSearchPending,
     isLoading,
-    isFetching,
     isError,
+    data,
     refetch,
-  } = useGetTasksQuery({
-    published: 1,
-    q: debouncedQuery || undefined,
-    language: searchState.language ?? undefined,
-    skill_domain: searchState.skill_domain ?? undefined,
-    tags: searchState.tags,
-    difficulty_min: searchState.difficulty_min ?? undefined,
-    difficulty_max: searchState.difficulty_max ?? undefined,
-    sort: searchState.sort,
-  });
-  const isSearchPending = isFetching || debouncedQuery !== searchState.q;
+  } = catalogue;
+  const [draftState, setDraftState] = useState(searchState);
+  const [isAdvancedOpen, setIsAdvancedOpen] = useState(false);
+  const { data: languagesData } = useGetTaskLanguagesQuery();
+  const [requestedOptions, requestOptions] = useState(false);
+  const options = { skip: !isAdvancedOpen && !requestedOptions };
+  const tagsQuery = useGetTaskTagsQuery(undefined, options);
+  const domainsQuery = useGetTaskSkillDomainsQuery(undefined, options);
   const resultsSummary = isSearchPending
     ? t("library.loading")
     : isError
@@ -62,19 +46,9 @@ export const LibraryPage = () => {
       : t("library.resultsSummary", { count: data.length });
 
   useEffect(() => {
-    setSearchState(parsedState);
-    setDraftState(parsedState);
-  }, [parsedState]);
-
-  useEffect(() => {
-    const nextParams = buildLibrarySearchParams(searchState);
-    if (nextParams.toString() !== searchParams.toString()) {
-      setSearchParams(nextParams, { replace: true });
-    }
-  }, [searchParams, searchState, setSearchParams]);
-
-  useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || document.querySelector("dialog[open]"))
+        return;
       const target = event.target as HTMLElement | null;
       const isInput =
         target &&
@@ -110,8 +84,15 @@ export const LibraryPage = () => {
   }, [isAdvancedOpen, searchState]);
 
   const languages = languagesData?.languages ?? [];
-  const tags = tagsData?.tags ?? [];
-  const skillDomains = skillDomainsData?.skill_domains ?? [];
+  const tags = Array.from(
+    new Set([...(tagsQuery.currentData?.tags ?? []), ...draftState.tags]),
+  );
+  const skillDomains = Array.from(
+    new Set([
+      ...(domainsQuery.currentData?.skill_domains ?? []),
+      ...(draftState.skill_domain ? [draftState.skill_domain] : []),
+    ]),
+  );
   const libraryReturnTo = `${location.pathname}${location.search}`;
 
   const handleApplyAdvanced = () => {
@@ -149,13 +130,19 @@ export const LibraryPage = () => {
             <p className="mt-5 max-w-xl text-base text-slate-300">
               {t("studio.library.body")}
             </p>
-            <button
-              type="button"
-              className="studio-primary mt-6"
-              onClick={() => inputRef.current?.focus()}
-            >
-              {t("library.searchLabel")}
-            </button>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <button
+                type="button"
+                className="studio-primary"
+                onClick={() => inputRef.current?.focus()}
+              >
+                {t("library.searchLabel")}
+              </button>
+              <GuidedSample
+                tasks={isError ? [] : data}
+                libraryReturnTo={libraryReturnTo}
+              />
+            </div>
           </div>
           <PracticeStart
             tasks={isSearchPending || isError ? [] : data}
@@ -196,7 +183,9 @@ export const LibraryPage = () => {
                 setSearchState((prev) => ({ ...prev, language: value }));
                 setDraftState((prev) => ({ ...prev, language: value }));
               }}
+              onFilterIntent={() => requestOptions(true)}
               onClearQuery={() => {
+                inputRef.current?.focus();
                 setSearchState((prev) => ({ ...prev, q: "" }));
                 setDraftState((prev) => ({ ...prev, q: "" }));
               }}
@@ -217,6 +206,12 @@ export const LibraryPage = () => {
             onClearAll={handleClearAll}
           />
           <LibraryAdvancedFilters
+            loading={tagsQuery.isFetching || domainsQuery.isFetching}
+            failed={tagsQuery.isError || domainsQuery.isError}
+            retry={() => {
+              if (tagsQuery.isError) void tagsQuery.refetch();
+              if (domainsQuery.isError) void domainsQuery.refetch();
+            }}
             draft={draftState}
             tags={tags}
             skillDomains={skillDomains}

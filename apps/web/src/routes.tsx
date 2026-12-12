@@ -1,3 +1,4 @@
+import { usePublishedLibrary } from "./pages/library/usePublishedLibrary";
 import { lazy, Suspense, type ReactNode } from "react";
 import { Link, Navigate, createBrowserRouter } from "react-router-dom";
 import { AppShell } from "./components/AppShell";
@@ -165,13 +166,18 @@ const loadRoute = (content: ReactNode) => (
   <Suspense fallback={<RouteLoading />}>{content}</Suspense>
 );
 
+const LibraryEntry = () => {
+  const catalogue = usePublishedLibrary();
+  return loadRoute(<LibraryPage catalogue={catalogue} />);
+};
+
 export const router = createBrowserRouter([
   {
     path: "/",
     element: <AppShell />,
     errorElement: <RouteErrorPage />,
     children: [
-      { index: true, element: loadRoute(<LibraryPage />) },
+      { index: true, element: <LibraryEntry /> },
       { path: "tasks/:id", element: loadRoute(<ExerciseDetailPage />) },
       { path: "login", element: loadRoute(<LoginPage key="signin" />) },
       {
