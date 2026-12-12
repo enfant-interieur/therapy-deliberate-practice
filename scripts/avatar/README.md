@@ -8,6 +8,22 @@ patient view offers a separate switch to audio mode. It respects the existing
 autoplay setting. Play, pause, seek and replay use the same native audio
 element as the prompt. Switching back to text stops the voice.
 
+Use the five-second button to hear the preceding moment again. The speed
+menu changes the native playback rate. When the voice contains distinct
+pauses, **Listen in parts** lets the learner replay one section and stop
+automatically. A manual seek or full replay cancels the section boundary.
+The player detects pauses of at least 320 milliseconds in the existing
+energy envelope. It offers up to six sections, each lasting at least one
+second with at least 240 milliseconds of audible material. The divisions
+approximate pauses and can fall within a sentence. Direct or portrait-only
+playback keeps speed and rewind available without analysing the audio.
+
+The patient audio bank allows 350 milliseconds for a disk cache read.
+If the cache is unavailable, the browser can still play the downloaded
+voice and animate the face from memory. Saving to the cache runs in the
+background. A slow network download can still use the native player’s
+direct fallback after five seconds.
+
 Once 3D is ready, the browser reads the current patient prompt from the audio
 bank. It measures root mean square amplitude in 20 ms windows, smooths the
 envelope and displays the waveform. It uses 256-sample Hann windows at

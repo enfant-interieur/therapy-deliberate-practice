@@ -1,0 +1,11 @@
+{
+  "back": "Reculer de cinq secondes et écouter",
+  "backShort": "5 s",
+  "speed": "Vitesse",
+  "speedLabel": "Vitesse de lecture de la voix",
+  "parts": "Écouter par extraits",
+  "hint": "Choisissez un extrait pour l’écouter une fois. La voix s’arrête à la prochaine pause.",
+  "part": "Extrait {{number}}",
+  "partLabel": "Écouter l’extrait {{number}} sur {{count}}, de {{from}} à {{to}}",
+  "pausePart": "Mettre l’extrait {{number}} en pause"
+}

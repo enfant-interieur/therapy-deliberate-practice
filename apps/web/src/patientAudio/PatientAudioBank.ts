@@ -1,6 +1,6 @@
 import {
   getBlobUrlForAudio,
-  getCachedResponse,
+  readCachedAudio,
   putIfMissing,
   revokeAllBlobUrls,
   revokeBlobUrl,
@@ -123,6 +123,36 @@ export class PatientAudioBank {
     this.updateEntry(exerciseId, statementId, { status, ...update });
   }
 
+  // A revoked cue may be requested again under the same key while the
+  // previous response is still being read. Guard both publication and cleanup.
+  private readonly lifetimes = new Map<string, symbol>();
+
+  private currentCue(
+    exerciseId: string,
+    statementId: string,
+    signal?: AbortSignal,
+  ) {
+    const key = makeKey(exerciseId, statementId);
+    const lifetime = this.lifetimes.get(key) ?? Symbol();
+    this.lifetimes.set(key, lifetime);
+    return () => !signal?.aborted && this.lifetimes.get(key) === lifetime;
+  }
+
+  private async track(
+    exerciseId: string,
+    statementId: string,
+    task: Promise<void>,
+  ) {
+    this.updateEntry(exerciseId, statementId, { inFlight: task });
+    try {
+      await task;
+    } finally {
+      if (this.getEntry(exerciseId, statementId)?.inFlight === task) {
+        this.updateEntry(exerciseId, statementId, { inFlight: undefined });
+      }
+    }
+  }
+
   async ensureReady(
     exerciseId: string,
     statementId: string,
@@ -136,16 +166,12 @@ export class PatientAudioBank {
       return;
     }
 
-    const task = this.runEnsureReady(exerciseId, statementId, signal);
-    this.updateEntry(exerciseId, statementId, { inFlight: task });
-    try {
-      await task;
-    } finally {
-      const entry = this.getEntry(exerciseId, statementId);
-      if (entry?.inFlight === task) {
-        this.updateEntry(exerciseId, statementId, { inFlight: undefined });
-      }
-    }
+    if (signal?.aborted) return;
+    return this.track(
+      exerciseId,
+      statementId,
+      this.runEnsureReady(exerciseId, statementId, signal),
+    );
   }
 
   async warmupBatch(
@@ -160,6 +186,9 @@ export class PatientAudioBank {
 
     if (candidates.length === 0) return;
     this.log("warmup.start", { exerciseId, count: candidates.length });
+    const checks = new Map(
+      candidates.map((id) => [id, this.currentCue(exerciseId, id, signal)]),
+    );
     let remaining = new Set(candidates);
     let attempts = 0;
 
@@ -180,18 +209,20 @@ export class PatientAudioBank {
 
       response.items.forEach((item) => {
         const statementId = item.statement_id;
+        const current = checks.get(statementId);
+        if (!current?.() || !remaining.has(statementId)) return;
+        const entry = this.getEntry(exerciseId, statementId);
+        if (entry?.blobUrl || entry?.inFlight) return;
         if (item.status === "ready" && item.audio_url) {
-          const entry = this.getEntry(exerciseId, statementId);
-          if (entry?.blobUrl || entry?.inFlight) return;
           const downloadTask = this.runDownload(
             exerciseId,
             statementId,
             item.audio_url,
             item.cache_key,
+            current,
             signal,
           );
-          this.updateEntry(exerciseId, statementId, { inFlight: downloadTask });
-          downloadTasks.push(downloadTask);
+          downloadTasks.push(this.track(exerciseId, statementId, downloadTask));
         } else {
           this.updateEntry(exerciseId, statementId, {
             status: "generating",
@@ -207,7 +238,9 @@ export class PatientAudioBank {
         await Promise.all(downloadTasks);
       }
 
-      remaining = nextRemaining;
+      remaining = new Set(
+        [...nextRemaining].filter((id) => checks.get(id)?.()),
+      );
       if (remaining.size === 0) break;
       const retryAfter = Math.min(
         ...response.items
@@ -219,6 +252,9 @@ export class PatientAudioBank {
 
     if (!signal?.aborted && remaining.size > 0) {
       remaining.forEach((statementId) => {
+        const entry = this.getEntry(exerciseId, statementId);
+        if (!checks.get(statementId)?.() || entry?.blobUrl || entry?.inFlight)
+          return;
         this.updateEntry(exerciseId, statementId, {
           status: "error",
           error: "Patient audio is taking longer than usual.",
@@ -236,12 +272,14 @@ export class PatientAudioBank {
     if (entry?.audioUrl) {
       revokeBlobUrl(entry.audioUrl);
     }
+    this.lifetimes.delete(makeKey(exerciseId, statementId));
     this.entries.delete(makeKey(exerciseId, statementId));
     this.emit();
   }
 
   revokeAll() {
     revokeAllBlobUrls();
+    this.lifetimes.clear();
     this.entries.clear();
     this.emit();
   }
@@ -251,20 +289,21 @@ export class PatientAudioBank {
     statementId: string,
     signal?: AbortSignal,
   ) {
+    const current = this.currentCue(exerciseId, statementId, signal);
     this.updateEntry(exerciseId, statementId, {
       status: "generating",
       error: undefined,
     });
     let attempts = 0;
 
-    while (!signal?.aborted && attempts < this.maxAttempts) {
+    while (current() && attempts < this.maxAttempts) {
       attempts += 1;
       try {
         const result = await this.prefetchSingle(
           { exerciseId, statementId },
           signal,
         );
-        if (signal?.aborted) return;
+        if (!current()) return;
 
         this.updateEntry(exerciseId, statementId, {
           cacheKey: result.cache_key,
@@ -280,6 +319,7 @@ export class PatientAudioBank {
             statementId,
             result.audio_url,
             result.cache_key,
+            current,
             signal,
           );
           return;
@@ -290,7 +330,7 @@ export class PatientAudioBank {
           signal,
         );
       } catch {
-        if (signal?.aborted) return;
+        if (!current()) return;
         this.updateEntry(exerciseId, statementId, {
           status: "error",
           error: "Unable to prepare patient audio.",
@@ -299,7 +339,7 @@ export class PatientAudioBank {
       }
     }
 
-    if (!signal?.aborted) {
+    if (current()) {
       this.updateEntry(exerciseId, statementId, {
         status: "error",
         error: "Patient audio is taking longer than usual.",
@@ -312,10 +352,11 @@ export class PatientAudioBank {
     statementId: string,
     audioUrl: string,
     cacheKey: string,
+    current: () => boolean,
     signal?: AbortSignal,
   ) {
     try {
-      if (signal?.aborted) return;
+      if (!current()) return;
       const cachedBlobUrl = getBlobUrlForAudio(audioUrl);
       if (cachedBlobUrl) {
         this.updateEntry(exerciseId, statementId, {
@@ -335,23 +376,21 @@ export class PatientAudioBank {
         error: undefined,
       });
 
-      const cachedResponse = await getCachedResponse(audioUrl, signal);
-      if (signal?.aborted) return;
-
-      let response: Response;
-      if (cachedResponse) {
-        this.log("cache.hit", { audioUrl });
-        response = cachedResponse;
+      let blob = await readCachedAudio(audioUrl);
+      if (!current()) return;
+      let download: Response | undefined;
+      if (blob?.size) {
+        this.log("cache.hit");
       } else {
-        this.log("cache.miss", { audioUrl });
-        response = await fetch(audioUrl, { signal });
-        if (!response.ok) {
-          throw new Error(i18n.t("practice.error.patientAudioFetch"));
-        }
-        await putIfMissing(audioUrl, response.clone());
+        this.log("cache.miss");
+        download = await fetch(audioUrl, { signal });
+        if (!current()) return;
+        if (!download.ok) throw new Error("patient_audio_fetch");
+        blob = await download.clone().blob();
+        if (!current()) return;
+        if (!blob.size) throw new Error("patient_audio_empty");
       }
-
-      const blobUrl = await toBlobUrl(audioUrl, response);
+      const blobUrl = toBlobUrl(audioUrl, blob);
       this.updateEntry(exerciseId, statementId, {
         status: "ready",
         cacheKey,
@@ -359,17 +398,13 @@ export class PatientAudioBank {
         blobUrl,
         error: undefined,
       });
+      if (download) void putIfMissing(audioUrl, download, current);
     } catch {
-      if (signal?.aborted) return;
+      if (!current()) return;
       this.updateEntry(exerciseId, statementId, {
         status: "error",
         error: "Unable to cache patient audio.",
       });
-    } finally {
-      const entry = this.getEntry(exerciseId, statementId);
-      if (entry?.inFlight) {
-        this.updateEntry(exerciseId, statementId, { inFlight: undefined });
-      }
     }
   }
 
@@ -400,4 +435,3 @@ export class PatientAudioBank {
     this.logger?.(event, payload);
   }
 }
-import i18n from "../i18n";

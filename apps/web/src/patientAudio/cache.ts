@@ -1,4 +1,5 @@
 const CACHE_NAME = "patient-audio-v1";
+const READ_BUDGET_MS = 350;
 
 const blobUrlByAudioUrl = new Map<string, string>();
 
@@ -6,33 +7,55 @@ const blobUrlByAudioUrl = new Map<string, string>();
 const patientBlobs = new Map<string, Blob>();
 export const getPatientBlob = (url: string) => patientBlobs.get(url);
 
-const hasCacheStorage = () => typeof caches !== "undefined";
+// Storage may be disabled, full or busy. Bound the entire read, including
+// the body. A late result has no side effects and cannot replace a playing cue.
+export async function readCachedAudio(audioUrl: string) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const lookup = async () => {
+    if (typeof caches === "undefined") return;
+    const cache = await caches.open(CACHE_NAME);
+    const hit = await cache.match(audioUrl);
+    if (hit?.ok) return hit.blob();
+  };
+  try {
+    return await Promise.race([
+      lookup(),
+      new Promise<undefined>((resolve) => {
+        timer = setTimeout(resolve, READ_BUDGET_MS);
+      }),
+    ]);
+  } catch {
+    return undefined;
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
-export const getCachedResponse = async (
+// Save the original response in the background. Playback already has the
+// bytes and must never start a second transfer because a disk write failed.
+export async function putIfMissing(
   audioUrl: string,
-  signal?: AbortSignal,
-) => {
-  if (signal?.aborted) return null;
-  if (!hasCacheStorage()) return null;
-  const cache = await caches.open(CACHE_NAME);
-  return cache.match(audioUrl);
-};
-
-export const putIfMissing = async (audioUrl: string, response: Response) => {
-  if (!hasCacheStorage()) return;
-  const cache = await caches.open(CACHE_NAME);
-  const existing = await cache.match(audioUrl);
-  if (existing) return;
-  await cache.put(audioUrl, response.clone());
-};
+  response: Response,
+  current: () => boolean,
+) {
+  try {
+    if (!current() || typeof caches === "undefined") return;
+    const cache = await caches.open(CACHE_NAME);
+    if (!current()) return;
+    const existing = await cache.match(audioUrl);
+    if (existing || !current()) return;
+    await cache.put(audioUrl, response);
+  } catch {
+    // An in-memory prompt is sufficient, including for offline lip analysis.
+  }
+}
 
 export const getBlobUrlForAudio = (audioUrl: string) =>
   blobUrlByAudioUrl.get(audioUrl);
 
-export const toBlobUrl = async (audioUrl: string, response: Response) => {
+export const toBlobUrl = (audioUrl: string, blob: Blob) => {
   const existing = blobUrlByAudioUrl.get(audioUrl);
   if (existing) return existing;
-  const blob = await response.clone().blob();
   const blobUrl = URL.createObjectURL(blob);
   blobUrlByAudioUrl.set(audioUrl, blobUrl);
   patientBlobs.set(blobUrl, blob);
@@ -49,6 +72,6 @@ export const revokeBlobUrl = (audioUrl: string) => {
 
 export const revokeAllBlobUrls = () => {
   blobUrlByAudioUrl.forEach((blobUrl) => URL.revokeObjectURL(blobUrl));
-  patientBlobs.clear();
   blobUrlByAudioUrl.clear();
+  patientBlobs.clear();
 };
