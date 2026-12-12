@@ -233,6 +233,7 @@ export const PracticePage = () => {
     useRef<Promise<PracticeRunResponse | null> | null>(null);
   const transcriptionRequestRef = useRef<string | null>(null);
   const pendingResultRef = useRef<{
+    context: typeof attemptContext;
     sessionItemId: string;
     inputMode: "audio" | "typed";
     result: PracticeRunResponse;
@@ -244,6 +245,7 @@ export const PracticePage = () => {
   const transitionGenerationRef = useRef(0);
   const micStartInFlightRef = useRef(false);
   const localAttemptRef = useRef<{
+    context: typeof attemptContext;
     preparation: LocalPracticePreparation;
     inputMode: "audio" | "typed";
     sessionItemId: string;
@@ -331,6 +333,21 @@ export const PracticePage = () => {
       practiceMode === "real_time" ? currentAudioEntry : undefined,
     );
   const patientCacheKey = currentAudioEntry?.cacheKey ?? null;
+  // Playback can change after a failed submission. Keep the initial mode
+  // and patient cue with any prepared attempt, including local evaluations.
+  const attemptContext = useMemo(
+    () => ({
+      practice_mode: practiceMode,
+      turn_context:
+        practiceMode === "real_time"
+          ? {
+              patient_cache_key: patientCacheKey ?? undefined,
+              patient_statement_id: currentExampleId,
+            }
+          : undefined,
+    }),
+    [practiceMode, patientCacheKey, currentExampleId],
+  );
   const patientAudioError = currentAudioEntry?.error ?? null;
   const hasCoachReview = Boolean(practice.evaluation);
   const hasPreviousExample = practice.currentIndex > 0;
@@ -931,13 +948,6 @@ export const PracticePage = () => {
       dispatch(setEvaluation(undefined));
       let localFailureMessage: string | undefined;
       const promise = (async () => {
-        const turnContext =
-          practiceMode === "real_time"
-            ? {
-                patient_cache_key: patientCacheKey ?? undefined,
-                patient_statement_id: currentExampleId,
-              }
-            : undefined;
         let result: PracticeRunResponse | null = null;
         if (settings.aiMode !== "openai_only") {
           try {
@@ -976,6 +986,7 @@ export const PracticePage = () => {
               return null;
             localAttemptRef.current = {
               preparation,
+              context: attemptContext,
               inputMode: "audio",
               sessionItemId: currentItem.session_item_id,
               transcriptText: transcription.text,
@@ -1023,8 +1034,7 @@ export const PracticePage = () => {
             audio: base64,
             audio_mime: mimeType ?? undefined,
             mode: "openai_only",
-            practice_mode: practiceMode,
-            turn_context: turnContext,
+            ...attemptContext,
             skip_scoring: true,
           }).unwrap();
         }
@@ -1050,6 +1060,7 @@ export const PracticePage = () => {
           return null;
         }
         pendingResultRef.current = {
+          context: attemptContext,
           sessionItemId: currentItem.session_item_id,
           inputMode: "audio",
           result,
@@ -1096,11 +1107,9 @@ export const PracticePage = () => {
       return promise;
     },
     [
-      currentExampleId,
+      attemptContext,
       currentItem,
       dispatch,
-      patientCacheKey,
-      practiceMode,
       prepareLocalPractice,
       runPractice,
       settings.aiMode,
@@ -1114,7 +1123,7 @@ export const PracticePage = () => {
   );
 
   const beginEvaluation = useCallback(
-    async (result?: PracticeRunResponse | null) => {
+    async (result: PracticeRunResponse, context: typeof attemptContext) => {
       if (!currentItem) return null;
       const evaluationId = `${currentItem.session_item_id}:${Date.now()}`;
       evaluationRequestRef.current = evaluationId;
@@ -1134,13 +1143,6 @@ export const PracticePage = () => {
           result?.transcript?.input_mode ??
           attemptInputModesRef.current[attemptId] ??
           (practice.audioBlobRef ? "audio" : "typed");
-        const turnContext =
-          practiceMode === "real_time"
-            ? {
-                patient_cache_key: patientCacheKey ?? undefined,
-                patient_statement_id: currentExampleId,
-              }
-            : undefined;
         let evaluationResult: PracticeRunResponse | null = null;
         let localFallbackMessage: string | null = null;
         const localAttempt =
@@ -1187,8 +1189,7 @@ export const PracticePage = () => {
               transcript_text: transcriptText,
               input_mode: attemptInputMode,
               mode: "openai_only",
-              practice_mode: practiceMode,
-              turn_context: turnContext,
+              ...context,
             }).unwrap();
           }
           if (localEvaluation) {
@@ -1208,8 +1209,7 @@ export const PracticePage = () => {
                 model: localEvaluation.model,
                 duration_ms: localEvaluation.durationMs,
               },
-              practice_mode: practiceMode,
-              turn_context: turnContext,
+              ...context,
             }).unwrap();
           }
         } else {
@@ -1222,8 +1222,7 @@ export const PracticePage = () => {
             transcript_text: transcriptText,
             input_mode: attemptInputMode,
             mode: "openai_only",
-            practice_mode: practiceMode,
-            turn_context: turnContext,
+            ...context,
           }).unwrap();
         }
         if (!evaluationResult) {
@@ -1268,16 +1267,13 @@ export const PracticePage = () => {
       });
     },
     [
-      currentExampleId,
       currentItem,
       commitLocalPractice,
       dispatch,
-      patientCacheKey,
       practice.currentAttemptId,
       practice.audioBlobRef,
       practice.scoreTrust,
       practice.transcript,
-      practiceMode,
       runPractice,
       settings.aiMode,
       settings.hasOpenAiKey,
@@ -1363,7 +1359,7 @@ export const PracticePage = () => {
       void beginTranscription(recorded.blob, recorded.mimeType)
         .then((result) => {
           if (result) {
-            void beginEvaluation(result).catch(() => null);
+            void beginEvaluation(result, attemptContext).catch(() => null);
           }
         })
         .catch(() => null);
@@ -1567,12 +1563,14 @@ export const PracticePage = () => {
       dispatch(setRecordingState("processing"));
       const prepared = pendingResultRef.current;
       const pendingTranscription = transcriptionPromiseRef.current;
+      let context = attemptContext;
       let result: PracticeRunResponse | null;
       if (
         prepared?.inputMode === "audio" &&
         prepared.sessionItemId === currentItem.session_item_id
       ) {
         result = prepared.result;
+        context = prepared.context;
       } else if (pendingTranscription) {
         result = await pendingTranscription;
       } else {
@@ -1587,7 +1585,7 @@ export const PracticePage = () => {
       }
       if (result && transitionGeneration === transitionGenerationRef.current) {
         if (transcriptOnly) setTranscriptExpanded(true);
-        else await beginEvaluation(result);
+        else await beginEvaluation(result, context);
       }
     } catch (err) {
       if (transitionGeneration !== transitionGenerationRef.current) return;
@@ -1636,14 +1634,6 @@ export const PracticePage = () => {
       return;
     }
 
-    const turnContext =
-      practiceMode === "real_time"
-        ? {
-            patient_cache_key: patientCacheKey ?? undefined,
-            patient_statement_id: currentExampleId,
-          }
-        : undefined;
-
     setError(null);
     setResponseErrors(null);
     setOpenAiAccessIssue(null);
@@ -1686,6 +1676,7 @@ export const PracticePage = () => {
             }).unwrap();
             preparedLocalAttempt = {
               preparation,
+              context: attemptContext,
               inputMode: "typed",
               sessionItemId: currentItem.session_item_id,
               transcriptText,
@@ -1732,7 +1723,10 @@ export const PracticePage = () => {
               scoreTrust: "local_unverified",
             }),
           );
-          const completedResult = await beginEvaluation(preparedResult);
+          const completedResult = await beginEvaluation(
+            preparedResult,
+            preparedLocalAttempt.context,
+          );
           if (userId && completedResult?.scoring?.evaluation) {
             clearPracticeDraft(
               window.localStorage,
@@ -1755,14 +1749,15 @@ export const PracticePage = () => {
       if (prepared?.inputMode === "typed" && !retryAttemptId) {
         pendingResultRef.current = null;
       }
+      const context =
+        retryAttemptId && prepared ? prepared.context : attemptContext;
       const result = await runPractice({
         session_item_id: currentItem.session_item_id,
         attempt_id: retryAttemptId,
         input_mode: "typed",
         transcript_text: transcriptText,
         mode: "openai_only",
-        practice_mode: practiceMode,
-        turn_context: turnContext,
+        ...context,
       }).unwrap();
       if (transitionGeneration !== transitionGenerationRef.current) return;
       pendingResultRef.current =
@@ -1773,6 +1768,7 @@ export const PracticePage = () => {
           ? {
               sessionItemId: currentItem.session_item_id,
               inputMode: "typed",
+              context,
               result,
             }
           : null;
