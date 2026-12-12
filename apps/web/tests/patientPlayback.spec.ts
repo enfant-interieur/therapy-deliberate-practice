@@ -148,18 +148,29 @@ for (const width of [360, 768, 1280]) {
         .toBeCloseTo(0.1, 1);
       await play.press("Space");
       await expect(native).toHaveJSProperty("paused", false);
-      await native.evaluate((element: HTMLAudioElement) => {
+      await native.evaluate(async (element: HTMLAudioElement) => {
+        // The paused property changes synchronously. The earlier play event
+        // may still be queued, so drain it before observing the actual replay.
+        const once = (event: string) =>
+          new Promise<void>((resolve) =>
+            element.addEventListener(event, () => resolve(), { once: true }),
+          );
+        const paused = once("pause");
         element.pause();
+        await paused;
+        const positioned = once("seeked");
         element.currentTime = 5;
-        // Capture the actual restart, independent of time spent tracing 3D frames.
+        await positioned;
         element.addEventListener(
-          "play",
+          "playing",
           () => {
             element.dataset.replayedAt = String(element.currentTime);
           },
           { once: true },
         );
       });
+      await expect(native).toHaveJSProperty("paused", true);
+      await expect(native).toHaveJSProperty("currentTime", 5);
       await button(
         fr ? "Réécouter depuis le début" : "Replay from the start",
       ).click();

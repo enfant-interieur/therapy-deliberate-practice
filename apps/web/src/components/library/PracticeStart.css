@@ -2,7 +2,8 @@
   min-width: 0;
   display: grid;
   isolation: isolate;
-  overflow: hidden;
+  /* Keep view-timeline movement relative to the page as it scrolls. */
+  overflow: clip;
   border-radius: 1.25rem;
   background: #30253e;
 }
@@ -92,9 +93,20 @@
   .studio-hero-intro:has(.practice-start-content) .studio-hero-copy button {
     margin-top: 0.9rem;
   }
+  .practice-start:has(.practice-start-content) .studio-library-art {
+    height: clamp(120px, 36vw, 180px);
+    border: 0;
+    border-radius: 0;
+    mask-image: linear-gradient(black 52%, transparent);
+  }
   .practice-start-content {
-    padding-top: 5rem;
-    background: linear-gradient(180deg, #20172c15, #20172cec 28%, #241b35 100%);
+    padding-top: 4rem;
+    background: linear-gradient(
+      180deg,
+      #20172c15,
+      #20172cec 4rem,
+      #241b35 10rem
+    );
   }
   .practice-start-content > div {
     gap: 0.2rem 0.8rem;
