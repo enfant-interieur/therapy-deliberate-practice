@@ -1,10 +1,9 @@
-import { useCallback, useMemo, type SetStateAction } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useDebouncedValue } from "../../hooks/useDebouncedValue";
 import { useGetTasksQuery } from "../../store/api";
 import { useAppSelector } from "../../store/hooks";
 import {
-  type LibrarySearchState,
   buildLibrarySearchParams,
   parseLibrarySearchParams,
 } from "./searchState";
@@ -13,27 +12,30 @@ import {
 // lazy page loads, after the initial account cache reset has completed.
 export function usePublishedLibrary() {
   const [params, setParams] = useSearchParams();
-  // Use the URL as the source of truth, including Back and Forward. Preserve
-  // the space after a word while typing. Only the request uses trimmed text.
-  const searchState = useMemo(() => {
-    const parsed = parseLibrarySearchParams(params);
-    const input = params.get("q");
-    if (input && input.trim() === parsed.q) parsed.q = input;
-    return parsed;
-  }, [params]);
-  const setSearchState = useCallback(
-    (update: SetStateAction<LibrarySearchState>) => {
-      const next = typeof update === "function" ? update(searchState) : update;
-      setParams(buildLibrarySearchParams(next), {
-        replace: true,
-        preventScrollReset: true,
-      });
-    },
-    [searchState, setParams],
+  // Apply keystrokes synchronously. Navigation can lag behind rapid input,
+  // so publish the normalized URL only when the search itself is ready.
+  const [searchState, setSearchState] = useState(() =>
+    parseLibrarySearchParams(params),
   );
+  const lastUrl = useRef(params.toString());
   const ready = useAppSelector((state) => state.auth.authChecked);
   const q = useDebouncedValue(searchState.q.trim(), 300);
   const pending = q !== searchState.q.trim();
+  const url = params.toString();
+  const navigating = lastUrl.current !== url;
+  useEffect(() => {
+    if (lastUrl.current !== url) {
+      lastUrl.current = url;
+      setSearchState(parseLibrarySearchParams(new URLSearchParams(url)));
+      return;
+    }
+    if (pending) return;
+    const next = buildLibrarySearchParams({ ...searchState, q });
+    if (next.toString() !== url) {
+      lastUrl.current = next.toString();
+      setParams(next, { replace: true, preventScrollReset: true });
+    }
+  }, [url, pending, q, searchState, setParams]);
   const query = useGetTasksQuery(
     {
       published: 1,
@@ -45,9 +47,9 @@ export function usePublishedLibrary() {
       difficulty_max: searchState.difficulty_max ?? undefined,
       sort: searchState.sort,
     },
-    { skip: !ready || pending },
+    { skip: !ready || pending || navigating },
   );
-  const isSearchPending = !ready || pending || query.isFetching;
+  const isSearchPending = !ready || pending || navigating || query.isFetching;
   return {
     searchState,
     setSearchState,
