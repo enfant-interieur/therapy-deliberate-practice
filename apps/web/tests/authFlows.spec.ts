@@ -159,9 +159,11 @@ test("signup, confirmation resend and reset request preserve private account res
   await page.route("**/api/auth/send-verification-email", (route) =>
     fulfillJson(route, { status: true }),
   );
-  await page.route("**/api/auth/request-password-reset", (route) =>
-    fulfillJson(route, { status: true }),
-  );
+  const resetRequests: unknown[] = [];
+  await page.route("**/api/auth/request-password-reset", (route) => {
+    resetRequests.push(route.request().postDataJSON());
+    return fulfillJson(route, { status: true });
+  });
   await page.goto("/login");
   await page
     .getByRole("link", { name: "Create an account", exact: true })
@@ -189,13 +191,27 @@ test("signup, confirmation resend and reset request preserve private account res
     .getByRole("link", { name: "Forgot password", exact: true })
     .click();
   await expect(page).toHaveURL(/\/forgot-password$/);
-  await page.getByLabel("Email", { exact: true }).fill("new@example.com");
-  await page
-    .getByRole("button", { name: "Send the link", exact: true })
-    .click();
+  // A client-side URL change can precede replacement of the sign-in form.
+  // Both screens have an Email field. Scope the edit to the recovery form.
+  const sendLink = page.getByRole("button", {
+    name: "Send the link",
+    exact: true,
+  });
+  const recovery = page.locator("form").filter({ has: sendLink });
+  await expect(sendLink).toBeEnabled();
+  const resetEmail = recovery.getByLabel("Email", { exact: true });
+  await resetEmail.fill("new@example.com");
+  await expect(resetEmail).toHaveValue("new@example.com");
+  await sendLink.click();
   await expect(page.getByRole("status")).toContainText(
     "If an account uses this email",
   );
+  expect(resetRequests).toEqual([
+    {
+      email: "new@example.com",
+      redirectTo: new URL("/reset-password", page.url()).href,
+    },
+  ]);
 });
 
 test("password recovery removes the token from history and completes the new-password form", async ({
