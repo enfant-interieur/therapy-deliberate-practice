@@ -1,218 +1,598 @@
-// All dimensions refer to the hash-pinned Violet rig. Reshape the neutral
-// surface and the endpoints of its retained expressions in the same space.
-const bell = (x) => Math.exp(-x * x);
-function sculpt([x, y, z]) {
-  if (y < 1.49 || z < 0.05) return [x, y, z];
-  const side = Math.abs(x);
-  const front = Math.min(1, (z - 0.05) / 0.06);
-  const cheek = bell((side - 0.049) / 0.029) * bell((y - 1.61) / 0.047);
-  const jaw = bell((y - 1.555) / 0.044);
-  const smile = bell((side - 0.021) / 0.011) * bell((y - 1.58) / 0.012);
-  // Round the cheek line and leave the eyelid/eyeball contact area intact.
-  const lower = Math.min(1, Math.max(0, (1.64 - y) / 0.024)) * front;
+import { Surface, bell, clamp, curve, mix, ramp } from "./portrait-surface.mjs";
+import { buildBust } from "./portrait-bust.mjs";
+
+// Keep the channel order stable for cached players and for authored poses.
+export const controls = [
+  "browDownRight",
+  "viseme_RR",
+  "browDownLeft",
+  "eyeLookOutLeft",
+  "mouthFrownLeft",
+  "viseme_FF",
+  "eyeLookOutRight",
+  "viseme_PP",
+  "browInnerUp",
+  "viseme_DD",
+  "viseme_aa",
+  "cheekSquintLeft",
+  "eyeBlinkLeft",
+  "eyeLookUpLeft",
+  "viseme_SS",
+  "eyeLookDownRight",
+  "viseme_E",
+  "eyeBlinkRight",
+  "viseme_I",
+  "eyeLookInRight",
+  "mouthFrownRight",
+  "eyeLookDownLeft",
+  "jawOpen",
+  "viseme_U",
+  "browOuterUpLeft",
+  "eyeLookUpRight",
+  "viseme_O",
+  "eyeLookInLeft",
+  "browOuterUpRight",
+  "viseme_CH",
+  "cheekSquintRight",
+];
+const cx = 652;
+const contour = [
+  [64, 8],
+  [92, 93],
+  [144, 156],
+  [206, 190],
+  [285, 203],
+  [370, 205],
+  [455, 198],
+  [515, 185],
+  [575, 175],
+  [612, 164],
+  [641, 147],
+  [666, 124],
+  [695, 88],
+  [721, 50],
+  [731, 27],
+  [735, 5],
+];
+const width = (y) => curve(contour, y);
+const eyes = [
+  {
+    x: 558,
+    y: 416,
+    sign: -1,
+    side: "Right",
+    top: [
+      [516, 418],
+      [529, 410],
+      [544, 405],
+      [558, 404],
+      [576, 407],
+      [590, 415],
+      [604, 429],
+    ],
+    bottom: [
+      [516, 418],
+      [528, 425],
+      [544, 431],
+      [558, 432],
+      [574, 431],
+      [590, 429],
+      [604, 429],
+    ],
+  },
+  {
+    x: 745,
+    y: 414,
+    sign: 1,
+    side: "Left",
+    top: [
+      [700, 428],
+      [712, 416],
+      [729, 405],
+      [745, 402],
+      [763, 403],
+      [778, 408],
+      [790, 416],
+    ],
+    bottom: [
+      [700, 428],
+      [714, 427],
+      [731, 429],
+      [745, 430],
+      [761, 429],
+      [778, 424],
+      [790, 416],
+    ],
+  },
+];
+function lids(eye, x) {
+  const a = eye.top[0][0],
+    b = eye.top.at(-1)[0];
+  const t = clamp((x - a) / (b - a));
+  const top = curve(eye.top, x),
+    bottom = curve(eye.bottom, x);
+  return {
+    top,
+    bottom,
+    t,
+    span: Math.max(0, bottom - top),
+    outside: Math.max(0, a - x, x - b),
+  };
+}
+const eyeSurface = (eye, x, y) =>
+  150 +
+  42 *
+    Math.sqrt(
+      Math.max(0, 1 - ((x - eye.x) / 54) ** 2 - ((y - eye.y) / 52) ** 2),
+    );
+const seam = (x) =>
+  curve(
+    [
+      [577, 612],
+      [598, 615],
+      [627, 612.9],
+      [652, 615],
+      [675, 612],
+      [701, 613.5],
+      [727, 609.6],
+    ],
+    x,
+  );
+
+// Transverse sections pass through the cheekbones, mandibular angle and
+// mental protuberance. Superimpose paired and midline features in depth.
+function relief(x, y) {
+  const a = x - cx,
+    d = Math.abs(a),
+    r = d / width(y);
+  const rim = curve(
+    [
+      [64, -50],
+      [300, -15],
+      [450, 5],
+      [570, 17],
+      [630, 50],
+      [686, 110],
+      [720, 153],
+      [735, 181],
+    ],
+    y,
+  );
+  const front = curve(
+    [
+      [64, -40],
+      [113, 94],
+      [220, 190],
+      [316, 213],
+      [387, 198],
+      [441, 204],
+      [514, 207],
+      [552, 202],
+      [590, 208],
+      [614, 211],
+      [653, 199],
+      [668, 195],
+      [702, 210],
+      [735, 184],
+    ],
+    y,
+  );
+  let z = mix(rim, front, Math.sqrt(Math.max(0, 1 - r * r)));
+  const lump = (dx, dy, w, h) => bell(d - dx, y - dy, w, h);
+  z +=
+    32 * lump(121, 485, 68, 67) +
+    15 * lump(90, 365, 78, 27) -
+    12 * lump(145, 580, 47, 66);
+  z +=
+    33 * lump(0, 464, 30, 72) +
+    22 * lump(0, 500, 28, 47) +
+    42 * lump(0, 522, 29, 23) +
+    30 * lump(32, 534, 15, 15) +
+    19 * lump(0, 548, 11, 11) -
+    11 * lump(22, 543, 8, 4) -
+    4 * lump(47, 544, 5, 11) +
+    4 * lump(10, 576, 6, 16);
+  const mouthY = y - seam(x);
+  z +=
+    (18 * bell(0, mouthY + 13, 1, 12) +
+      19 * bell(0, mouthY - 16, 1, 15) +
+      3 * lump(21, 600, 18, 9) -
+      3 * bell(0, mouthY, 1, 2.2)) *
+      ramp(80, 25, d) -
+    6 * lump(74, 612, 12, 10);
+  const eye = eyes[Number(a > 0)];
+  const { top, bottom, outside } = lids(eye, x);
+  const edge = Math.hypot(outside, Math.max(top - y, y - bottom, 0));
+  const globe = eyeSurface(eye, x, y);
+  const apron = ramp(24, 2, edge);
+  z = mix(
+    z - 9 * lump(100, 421, 65, 46),
+    globe + 2 + 5 * ramp(0, 6, edge),
+    apron,
+  );
+  return z;
+}
+
+// Total vertical parting, upper lip lift, corner spread, lip protrusion,
+// lower incisor travel, jaw travel and tongue lift in reference units.
+const phones = {
+  aa: [62, 11, 5, 0, 48, 38, 0],
+  E: [35, 12, 13, -2, 21, 17, 6],
+  I: [23, 11, 16, -2, 13, 10, 7],
+  O: [41, 8, -27, 22, 31, 25, 1],
+  U: [22, 5, -32, 27, 18, 12, 2],
+  PP: [0, 0, -6, 6, 0, 0, 0],
+  FF: [14, 12, 4, -4, 9, 5, 1],
+  SS: [14, 9, 7, 0, 5, 6, 9],
+  CH: [21, 9, -13, 15, 12, 9, 8],
+  DD: [29, 12, 1, 0, 12, 10, 19],
+  RR: [32, 8, -14, 13, 19, 14, 13],
+  jawOpen: [43, 0, 0, 0, 40, 39, 0],
+};
+const phoneOf = (key) => phones[key.replace("viseme_", "")];
+const speechKeys = controls.filter((k) => phoneOf(k)?.[4]);
+function mouthMotion(x, y, upper, key) {
+  const pose = phoneOf(key);
+  if (!pose) return;
+  const [part, lift, spread, purse, , chin] = pose;
+  const a = x - cx,
+    d = Math.abs(a),
+    v = y - seam(x);
+  const fold = ramp(50, 111, v);
+  const jaw = chin * fold * ramp(184, 66, d);
+  const local = ramp(147, 67, d) * ramp(upper ? 54 : 87, 13, Math.abs(v));
+  const mid = clamp(1 - (d / 75) ** 2);
+  const open = mid ** (spread < 0 ? 2.25 : 0.9);
+  const pucker = purse * local * ramp(92, 40, d);
+  const close = key === "viseme_PP" ? -v * 0.31 * ramp(32, 5, Math.abs(v)) : 0;
+  const smile = spread > 0 ? -0.24 * spread * ramp(14, 70, d) : 0;
+  const corners = part * 0.25 * (1 - mid) * ramp(0, 12, part);
+  const shift = (upper ? -lift : part - lift) * open + corners + smile + close;
   return [
-    x * (1 + lower * (0.078 * cheek + 0.068 * jaw + 0.037 * smile)),
-    y + lower * (0.0017 * smile + 0.0045 * bell((y - 1.526) / 0.025)),
-    z + lower * 0.0028 * cheek,
+    spread * local * (a / 75),
+    shift * local + jaw,
+    pucker -
+      jaw * 0.27 -
+      (key === "viseme_FF" && !upper ? 12 * mid * local : 0),
   ];
 }
-
-function fitFace(mesh) {
-  const p = mesh.listPrimitives()[0];
-  const points = p.getAttribute("POSITION");
-  const targets = p.listTargets().map((t) => t.getAttribute("POSITION"));
-  for (let i = 0; i < points.getCount(); i++) {
-    const rest = points.getElement(i, []);
-    if (rest[1] < 1.49) continue;
-    const fitted = sculpt(rest);
-    for (const target of targets) {
-      const delta = target.getElement(i, []);
-      const posed = sculpt(rest.map((x, j) => x + delta[j]));
-      target.setElement(
-        i,
-        posed.map((x, j) => x - fitted[j]),
-      );
+function expression(x, y, upper, eye) {
+  const { sign, side } = eye;
+  const { top, bottom, span, outside } = lids(eye, x);
+  const upperLid = y < (top + bottom) / 2;
+  const dist = upperLid ? top - y : y - bottom;
+  const edge = ramp(12, 0, outside) * ramp(upperLid ? 52 : 27, 0, dist);
+  const brow = bell(x - eye.x, y - 366, 66, 21);
+  const inner = bell(Math.abs(x - cx) - 54, y - 371, 39, 26);
+  const cheek = bell(x - eye.x - sign * 20, y - 467, 57, 47);
+  return (key) => {
+    if (phoneOf(key)) return mouthMotion(x, y, upper, key);
+    if (key === "browInnerUp")
+      return [sign * inner * -4, -25 * inner, inner * 4];
+    if (!key.endsWith(side)) return;
+    const name = key.slice(0, -side.length);
+    if (name === "browOuterUp")
+      return [
+        sign * brow,
+        -19 * brow * ramp(0, 48, sign * (x - eye.x) + 28),
+        brow * 3,
+      ];
+    if (name === "browDown")
+      return [-sign * inner * 12, 13 * brow + 6 * inner, 5 * brow];
+    if (name === "cheekSquint")
+      return [sign * cheek, -13 * cheek - (upperLid ? 0 : 6 * edge), 7 * cheek];
+    if (name === "mouthFrown")
+      return [0, 23 * bell(x - cx - sign * 73, y - 614, 34, 32), 0];
+    if (name === "eyeBlink") {
+      const dy = (upperLid ? 0.85 : -0.24) * span * edge;
+      // The lids follow the cornea. The rims overlap just enough at closure
+      // to conceal the eye, including at oblique angles.
+      return [
+        0,
+        dy,
+        (eyeSurface(eye, x, y + dy) - eyeSurface(eye, x, y) + 9) * edge,
+      ];
     }
-    points.setElement(i, fitted);
+    if (name === "eyeLookDown" || name === "eyeLookUp")
+      return [0, edge * (name === "eyeLookDown" ? 7 : -6), edge * 2];
+    if (name === "eyeLookIn" || name === "eyeLookOut")
+      return [edge * sign * (name === "eyeLookIn" ? -3 : 3), 0, edge];
+  };
+}
+
+// Triangulate the skin around paired lid loops and *two* vermilion rims.
+// Only in this construction domain do the closed lips have a gap. The
+// neutral mesh joins their surfaces. No triangle may bridge the opening.
+function buildFace(add, Delaunator) {
+  const mesh = new Surface("Face", "skin", controls);
+  const sites = [];
+  const put = (x, y, attributes = {}) =>
+    sites.push({ x, y, ty: y, ...attributes });
+  for (let i = 0; i <= 110; i++) {
+    const y = 64 + 671 * (0.5 - 0.5 * Math.cos((Math.PI * i) / 110));
+    for (const sign of [-1, 1]) put(cx + sign * width(y), y);
   }
-}
-
-// Catmull-Rom guides in millimetres, relative to the head pivot. The original
-// CC0 hair provides the back and volume. Two swept fans and individual tapered
-// locks frame the temples. Bind them to the head once at conversion time.
-function guide(points, t) {
-  const s = t * (points.length - 1);
-  const i = Math.min(Math.floor(s), points.length - 2),
-    f = s - i;
-  return points[i].map((b, j) => {
-    const a = points[Math.max(0, i - 1)][j],
-      c = points[i + 1][j],
-      d = points[Math.min(points.length - 1, i + 2)][j];
-    return (
-      b +
-      0.5 *
-        f *
-        (c - a + f * (2 * a - 5 * b + 4 * c - d + f * (3 * (b - c) + d - a)))
-    );
-  });
-}
-const inner = [
-  [-1.6, 157, 139],
-  [20, 160, 137],
-  [42, 149, 132],
-  [54, 116, 128],
-  [61, 80, 123],
-  [61, 51, 116],
-  [55, 11, 101],
-  [49, -29, 104],
-  [56, -65, 120],
-  [39, -103, 145],
-];
-const outer = [
-  [-4.2, 222, 88],
-  [50, 228, 62],
-  [84, 198, 58],
-  [101, 156, 61],
-  [108, 102, 60],
-  [119, 60, 45],
-  [122, 5, 46],
-  [116, -50, 67],
-  [104, -93, 109],
-  [79, -116, 142],
-];
-
-async function strandMap(doc, sharp) {
-  const width = 512,
-    height = 512;
-  const bytes = Buffer.alloc(width * height * 3);
-  for (let j = 0; j < height; j++)
-    for (let i = 0; i < width; i++) {
-      const t = j / height;
-      const u =
-        i +
-        2.7 * Math.sin(t * 13 + i * 0.024) +
-        1.3 * Math.cos(t * 24 + i * 0.055);
-      const fiber =
-        0.079 * Math.sin(u * 2.6) +
-        0.064 * Math.sin(1.5 * u) +
-        0.1 * Math.cos(0.56 * u) +
-        0.085 * Math.sin(0.29 * u);
-      const ribbon = 0.11 * Math.sin(u * 0.089) + 0.07 * Math.cos(u * 0.048);
-      const sheen =
-        0.33 * bell((t - 0.27 + 0.05 * Math.sin(u * 0.045)) / 0.105) +
-        0.18 * bell((t - 0.62 + 0.04 * Math.sin(u * 0.052)) / 0.13);
-      const value =
-        (0.84 + fiber + ribbon + sheen - 0.25 * bell(t / 0.065)) *
-        (1 - 0.19 * t);
-      const index = (j * width + i) * 3;
-      bytes[index] = 90 * value;
-      bytes[index + 1] = 67 * value;
-      bytes[index + 2] = 93 * value;
+  const skin = (x, y, pitch) => {
+    if (Math.abs(x - cx) > width(y) - 2.4) return;
+    const { top, bottom, outside } = lids(eyes[Number(x > cx)], x);
+    if (Math.hypot(Math.max(0, top - y, y - bottom), outside) < 20) return;
+    const v = y - seam(x);
+    if (Math.hypot(Math.max(0, Math.abs(x - cx) - 75), v) < 35) return;
+    const detail =
+      y < 200 || y > 707
+        ? 15
+        : Math.abs(x - cx) < 57 && y > 409 && y < 573
+          ? 3.5
+          : Math.abs(x - cx) < 155 && y > 338 && y < 685
+            ? 7.4
+            : 12;
+    if (detail === pitch) put(x, y);
+  };
+  for (const pitch of [15, 12, 7.4, 3.5]) {
+    for (let row = 0; row * pitch < 667; row++) {
+      const y = 67 + row * pitch;
+      for (let x = cx - 210 + (pitch * (row % 2)) / 2; x < cx + 210; x += pitch)
+        skin(x, y, pitch);
     }
-  return doc
-    .createTexture("Violet strands")
-    .setImage(
-      await sharp(bytes, { raw: { width, height, channels: 3 } })
-        .png()
-        .toBuffer(),
-    )
-    .setMimeType("image/png");
-}
-
-export async function refinePatient(doc, sharp) {
-  const root = doc.getRoot(),
-    head = root.listNodes().find((n) => n.getName() === "Head");
-  for (const mesh of root.listMeshes())
-    if (["base", "teeth_base", "tongue01"].includes(mesh.getName()))
-      fitFace(mesh);
-  const positions = [],
-    normals = [],
-    uv = [],
-    indices = [];
-  const steps = 32;
-  for (const side of [-1, 1]) {
-    for (let layer = 0; layer <= 20; layer++) {
-      const columns = layer ? 1 : 24;
-      const offset = positions.length / 3;
-      for (let row = 0; row <= steps; row++) {
-        const r = row / steps;
-        const t = layer ? r * (0.87 + 0.13 * Math.cos(layer * 2.3) ** 2) : r;
-        const a = guide(inner, t),
-          b = guide(outer, t);
-        for (let column = 0; column <= columns; column++) {
-          const strand = (layer - 1) / 20;
-          const flyaway = layer
-            ? 0.063 *
-              Math.sin(11 * t + layer * 1.5 + side) *
-              Math.sin(t * Math.PI)
-            : 0;
-          const u = layer
-            ? strand + flyaway + (column - 0.5) * 0.038 * (1 - r ** 2)
-            : column / columns;
-          const bulge = Math.sin(u * Math.PI);
-          const wave = Math.sin(u * 18 + side) * t ** 4;
-          const curve = Math.sin(t * 15 + 3 * u) * Math.sin(t * Math.PI);
-          const x =
-            side * (a[0] + (b[0] - a[0]) * u + bulge * 4 + wave * 7) +
-            4 * Math.sin(t * 10) +
-            6 * curve;
-          const y =
-            a[1] +
-            (b[1] - a[1]) * u +
-            bulge * 9 +
-            wave * 10 +
-            5 * curve +
-            2 * side * Math.sin(t * 5);
-          const z =
-            a[2] +
-            (b[2] - a[2]) * u +
-            31 * bulge +
-            (layer ? 7 : 0) * Math.min(1, t * 12) +
-            2 * Math.sin(u * 24) * Math.sin(t * 5);
-          // Inverse rest rotation around the head's lateral axis.
-          positions.push(
-            x / 1000,
-            (y * 0.98965 + z * 0.14345) / 1000,
-            (z * 0.98965 - y * 0.14345) / 1000,
-          );
-          const nx = side * (0.88 * u + 0.22 * Math.cos(u * 24 + t * 4));
-          const ny = 0.8 * (1 - Math.min(1, 3 * t)) * u + 0.14;
-          const nz = 1 - 0.65 * u;
-          const length = Math.hypot(nx, ny, nz);
-          normals.push(nx / length, ny / length, nz / length);
-          uv.push(layer ? strand + column * 0.041 : u, t);
-          if (row && column) {
-            const k = offset + row * (columns + 1) + column,
-              h = k - columns - 1;
-            if (side === 1) indices.push(h - 1, k - 1, h, k - 1, k, h);
-            else indices.push(h - 1, h, k - 1, k - 1, h, k);
-          }
-        }
+  }
+  for (const eye of eyes) {
+    const a = eye.top[0][0],
+      b = eye.top.at(-1)[0];
+    for (let i = 0; i <= 30; i++) {
+      const x = mix(a, b, i / 30),
+        { top, bottom } = lids(eye, x);
+      for (const d of [0, 2.3, 5.5, 10, 16, 21]) {
+        put(x, top - d, { rim: d === 0 ? eye : null });
+        if (d || (i && i < 30))
+          put(x, bottom + d, { rim: d === 0 ? eye : null });
       }
     }
   }
-  const material = doc
-    .createMaterial("Violet fringe")
-    .setBaseColorTexture(await strandMap(doc, sharp))
-    .setRoughnessFactor(0.74)
-    .setMetallicFactor(0)
-    .setDoubleSided(true);
-  const accessor = (type, array) =>
-    doc
-      .createAccessor()
-      .setBuffer(root.listBuffers()[0])
-      .setType(type)
-      .setArray(array);
-  const hair = doc
-    .createPrimitive()
-    .setAttribute("POSITION", accessor("VEC3", new Float32Array(positions)))
-    .setAttribute("NORMAL", accessor("VEC3", new Float32Array(normals)))
-    .setAttribute("TEXCOORD_0", accessor("VEC2", new Float32Array(uv)))
-    .setIndices(accessor("SCALAR", new Uint16Array(indices)))
-    .setMaterial(material);
-  head.addChild(
-    doc
-      .createNode("Violet fringe")
-      .setMesh(doc.createMesh("Violet fringe").addPrimitive(hair)),
+  const lips = [];
+  for (let i = 0; i <= 50; i++) {
+    const x = 577 + 3 * i,
+      y = seam(x);
+    const arc = Math.sin((Math.PI * i) / 50);
+    const rim = [];
+    for (const sign of [-1, 1]) {
+      if (sign === 1 && (i === 0 || i === 50)) {
+        rim.push(rim[0]);
+        continue;
+      }
+      const vertex = {
+        x,
+        y: y - sign * 0.14 * arc,
+        ty: y + sign * 1.9 * arc,
+        lip: sign,
+      };
+      rim.push(vertex);
+      sites.push(vertex);
+      for (const d of [3.5, 7.5, 13, 19, 26, 32, 38]) put(x, y + sign * d);
+    }
+    lips.push(rim);
+  }
+  for (const p of sites) {
+    const { x, y } = p,
+      eye = eyes[Number(x > cx)];
+    const upper = p.lip ? p.lip < 0 : y < seam(x);
+    const z = relief(x, y);
+    const temple =
+      ramp(32, -5, width(y) - Math.abs(x - cx)) *
+      ramp(456, 522, y) *
+      ramp(734, 690, y);
+    const shadow = 1 - 0.22 * temple;
+    p.index = mesh.vertex({
+      x,
+      y,
+      z,
+      u: x + (x > cx ? -1 : 1) * temple * 13,
+      color: [shadow, shadow, shadow],
+      move: expression(x, y, upper, eye),
+    });
+  }
+  const { triangles } = Delaunator.from(
+    sites,
+    (p) => p.x,
+    (p) => p.ty,
   );
+  for (let i = 0; i < triangles.length; i += 3) {
+    const a = sites[triangles[i]],
+      b = sites[triangles[i + 1]],
+      c = sites[triangles[i + 2]];
+    if (a.rim && a.rim === b.rim && a.rim === c.rim) continue;
+    if (a.lip && b.lip && c.lip && (a.lip !== b.lip || b.lip !== c.lip))
+      continue;
+    mesh.indices.push(a.index, b.index, c.index);
+  }
+  // Roll each wet edge back into the cavity. Use the same endpoint
+  // motion as the surrounding skin to avoid cracks along the lip line.
+  for (const j of [0, 1]) {
+    mesh.grid(
+      50,
+      3,
+      (s, t, i) => {
+        const { x, y } = lips[i][j];
+        const z = relief(x, y);
+        const shade = 1 - t * 0.92;
+        return {
+          x,
+          y: y + (j ? 1 : -1) * t * t * 4,
+          z: z - 31 * t,
+          u: x,
+          v: y + (j ? 1 : -1) * t * 4,
+          color: [shade, shade, shade],
+          move: expression(x, y, !j, eyes[Number(x > cx)]),
+        };
+      },
+      !j,
+    );
+  }
+  mesh.finish(add);
+}
+
+function buildEyes(add) {
+  for (const eye of eyes) {
+    const keys = controls.filter(
+      (k) =>
+        (k.startsWith("eyeLook") || k.startsWith("eyeBlink")) &&
+        k.endsWith(eye.side),
+    );
+    const surface = new Surface("Eye" + eye.side, "eye", keys);
+    // A curved sclera and cornea share a rotation. Extend the iris under
+    // the lashes by reflection, never sampling the lash line as sclera.
+    const radii = [
+      0.08, 5, 10, 14, 17.5, 18.8, 19.8, 21.3, 24, 28, 33, 38, 42, 45, 48, 50,
+      52, 54,
+    ];
+    surface.grid(
+      40,
+      radii.length - 1,
+      (s, t, i, j) => {
+        const a = s * Math.PI * 2,
+          r = radii[j],
+          dx = Math.cos(a) * r,
+          dy = (Math.sin(a) * r * 52) / 54;
+        const x = eye.x + dx,
+          y = eye.y + dy;
+        const aperture = lids(eye, x);
+        const margin = Math.hypot(
+          aperture.outside,
+          Math.max(aperture.top - y, y - aperture.bottom, 0),
+        );
+        const contact = ramp(14, 0, margin);
+        const sphere = eyeSurface(eye, x, y);
+        const z = Math.min(sphere, relief(x, y) - 3) - 31 * ramp(1, 17, margin);
+        const iris = r < 19.5;
+        const { top, bottom } = lids(eye, x);
+        const inside =
+          dy < top - eye.y + 2 ? eye.y - dy : Math.min(bottom - 1, y);
+        const u = iris
+          ? x
+          : eye.x + Math.sign(dx || 1) * mix(23, 37, ramp(19, 44, r));
+        const margins = lids(eye, u);
+        const v = iris
+          ? Math.min(bottom - 1, inside)
+          : Math.max(margins.top + 3, Math.min(margins.bottom - 2, y));
+        const shade = iris ? 1 : 1 - 0.38 * ramp(24, 51, r);
+        return {
+          x,
+          y,
+          z,
+          u,
+          v,
+          color: [shade, shade, shade],
+          move: (key) => {
+            // Pull back the exposed corneal cap when its lid covers it.
+            if (key.startsWith("eyeBlink")) return [0, 0, -9 * contact];
+            const horizontal = key.includes("In")
+              ? -eye.sign
+              : key.includes("Out")
+                ? eye.sign
+                : 0;
+            const vertical = key.includes("Down")
+              ? 1
+              : key.includes("Up")
+                ? -1
+                : 0;
+            return [
+              (sphere - 150) * horizontal * contact,
+              (sphere - 150) * vertical * contact,
+              -0.61 * (dx * horizontal + dy * vertical) * contact,
+            ];
+          },
+        };
+      },
+      true,
+    );
+    surface.finish(add);
+  }
+}
+
+// The dark palate stays behind both rows of incisors. A rounded crown has
+// a brighter cutting edge and falls into shadow towards each commissure.
+function buildMouth(add) {
+  const inside = new Surface("Palate", "mouth", speechKeys);
+  const enamel = new Surface("Incisors", "enamel", speechKeys);
+  const jaw = (key, k) => {
+    const value = phoneOf(key)[4] * k;
+    return [0, value, -value * 0.28];
+  };
+  // Join the two inner lip edges with a recessed, continuous lining.
+  // Its side walls must still cover the cheek when the jaw turns.
+  inside.grid(50, 8, (s, t) => {
+    const x = mix(577, 727, s),
+      v = seam(x);
+    const y = v + mix(-4, 4, t);
+    const depth = relief(x, v) - 30 - 58 * Math.sin(Math.PI * t) ** 0.65;
+    const shade = 0.5 + 0.54 * Math.cos((s - 0.5) * 5) * Math.sin(Math.PI * t);
+    return {
+      x,
+      y,
+      z: depth,
+      color: [0.028 * shade, 0.005 * shade, 0.008 * shade],
+      move: (key) => {
+        const top = mouthMotion(x, v, true, key),
+          bottom = mouthMotion(x, v, false, key);
+        return top.map((value, i) => mix(value, bottom[i], t));
+      },
+    };
+  });
+  inside.grid(18, 9, (s, t) => {
+    const dx = mix(-48, 48, s),
+      v = (dx / 48) ** 2;
+    const light = (1 - v) * (0.38 + 0.62 * Math.sin(t * Math.PI));
+    return {
+      x: cx + dx,
+      y: 621 + 8 * v + t * 34,
+      z: 171 - 22 * v + 6 * Math.sin(t * Math.PI),
+      color: [0.14 * light, 0.026 * light, 0.03 * light],
+      move: (key) => {
+        const [, , , , drop, , lift] = phoneOf(key);
+        return [0, drop * 0.3 - lift, -drop * 0.16];
+      },
+    };
+  });
+  for (const lower of [false, true]) {
+    for (const sign of [-1, 1]) {
+      let from = 0;
+      for (const size of lower ? [12, 12, 13, 14, 14] : [17, 14, 14, 13, 12]) {
+        enamel.grid(
+          6,
+          5,
+          (s, t) => {
+            const side = (s - 0.5) * 2,
+              end = side ** 4;
+            const a = from + 0.08 + (size - 0.16) * s;
+            const depth = (a / 70) ** 2;
+            const y =
+              (lower ? 622 : 617) +
+              (lower ? 1 : -1) * (t * 19 + 1.65 * end + 2 * depth);
+            const shade =
+              (1 - depth * 0.89) *
+              (1 - end * 0.24) *
+              mix(0.74, 0.12, ramp(0.01, 0.83, t)) *
+              (lower ? 0.46 : 0.75);
+            return {
+              x: cx + sign * a,
+              y,
+              z: 184 - 32 * depth - 1.9 * end - 4 * t - (lower ? 6 : 0),
+              color: [0.84 * shade, 0.72 * shade, 0.61 * shade],
+              move: lower ? (key) => jaw(key, 1) : undefined,
+            };
+          },
+          (sign === 1) !== lower,
+        );
+        from += size;
+      }
+    }
+  }
+  inside.finish(add);
+  enamel.finish(add);
+}
+
+export function buildPortrait({ add, Delaunator }) {
+  buildFace(add, Delaunator);
+  buildEyes(add);
+  buildMouth(add);
+  buildBust({ add, width, relief, speechKeys, mouthMotion });
 }

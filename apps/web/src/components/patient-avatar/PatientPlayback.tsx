@@ -1,10 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  sectionsReady,
-  watchSection,
-  type ListeningSection,
-} from "./listeningSections";
 import "./PatientListening.css";
 import type { Narration } from "./narration";
 
@@ -24,20 +19,12 @@ function Timeline({
   const { audio, locked, source } = narration;
   const { t: listen, i18n } = useTranslation("listening");
   const [speed, setSpeed] = useState(1);
-  const [sections, setSections] = useState<ListeningSection[]>([]);
-  const [selected, setSelected] = useState<ListeningSection>();
-  const [expanded, setExpanded] = useState(false);
-  const cancel = useRef<(() => void) | undefined>(undefined);
   const justEnded = useRef(false);
   const [media, setMedia] = useState({ playing: false, time: 0, duration: 0 });
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     const player = audio.current;
     if (!player) return;
-    const ready = (event: Event) => {
-      if (player.getAttribute("src") === source)
-        setSections((event as CustomEvent<ListeningSection[]>).detail);
-    };
     const update = (event?: Event) => {
       if (player.getAttribute("src") !== source) return;
       if (event?.type === "ended") justEnded.current = true;
@@ -63,31 +50,14 @@ function Timeline({
       "loadedmetadata",
       "seeked",
     ];
-    player.addEventListener(sectionsReady, ready);
     events.forEach((name) => player.addEventListener(name, update));
     update();
     return () => {
-      player.removeEventListener(sectionsReady, ready);
       events.forEach((name) => player.removeEventListener(name, update));
-      if (cancel.current) {
-        cancel.current();
-        cancel.current = undefined;
-        if (player.getAttribute("src") === source) player.pause();
-      }
     };
   }, [audio, source]);
 
-  useEffect(() => {
-    if ((locked || !bars) && cancel.current) audio.current?.pause();
-  }, [locked, bars, audio]);
-
-  const cancelSection = () => {
-    cancel.current?.();
-    cancel.current = undefined;
-    setSelected(undefined);
-  };
-
-  const play = async (from?: number, part?: ListeningSection) => {
+  const play = async (from?: number) => {
     const player = audio.current;
     if (!player || player.getAttribute("src") !== source) return;
     if (from === undefined && !player.paused) {
@@ -95,22 +65,14 @@ function Timeline({
       return;
     }
     if (locked) return;
-    cancelSection();
     const current = () =>
       audio.current === player && player.getAttribute("src") === source;
     try {
       if (from !== undefined || player.ended) player.currentTime = from ?? 0;
-      if (part) {
-        setSelected(part);
-        cancel.current = watchSection(player, part, current, cancelSection);
-      }
       await player.play();
     } catch (error) {
       if (error instanceof Error && error.name === "AbortError") return;
-      if (current()) {
-        cancelSection();
-        setFailed(true);
-      }
+      if (current()) setFailed(true);
     }
   };
 
@@ -126,7 +88,6 @@ function Timeline({
   const rates = [0.75, 1, 1.25, 1.5];
   if (!rates.includes(speed)) rates.push(speed);
   const disabled = locked || !media.duration;
-  const hasParts = bars && sections.length > 1;
   const progress = media.duration
     ? Math.min(100, (100 * media.time) / media.duration)
     : 0;
@@ -160,17 +121,6 @@ function Timeline({
         </button>
         <div className="patient-track">
           <div className="patient-wave" aria-hidden="true">
-            {selected && media.duration > 0 && (
-              <div
-                className="listening-range"
-                style={{
-                  left: (100 * selected.start) / media.duration + "%",
-                  width:
-                    (100 * (selected.end - selected.start)) / media.duration +
-                    "%",
-                }}
-              />
-            )}
             {bars ? (
               bars.map((height, index) => (
                 <span
@@ -201,7 +151,6 @@ function Timeline({
             onChange={(event) => {
               const player = audio.current;
               if (player && player.getAttribute("src") === source && !locked) {
-                cancelSection();
                 justEnded.current = false;
                 player.currentTime = event.currentTarget.valueAsNumber;
                 setMedia({ ...media, time: player.currentTime });
@@ -280,89 +229,7 @@ function Timeline({
             ))}
           </select>
         </label>
-        {hasParts && (
-          <button
-            className="listening-toggle"
-            type="button"
-            aria-expanded={expanded}
-            disabled={disabled}
-            onClick={() => {
-              if (expanded && cancel.current) {
-                cancelSection();
-                audio.current?.pause();
-              }
-              setExpanded(!expanded);
-            }}
-          >
-            {listen("parts")}
-            <svg
-              viewBox="0 0 20 20"
-              width="16"
-              height="16"
-              aria-hidden="true"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-            >
-              <path d={expanded ? "m5 12 5-5 5 5" : "m5 8 5 5 5-5"} />
-            </svg>
-          </button>
-        )}
       </div>
-      {expanded && hasParts && (
-        <div
-          className="listening-sections"
-          role="group"
-          aria-label={listen("parts")}
-        >
-          <p>{listen("hint")}</p>
-          {sections.map((part, i) => {
-            const number = i + 1;
-            const from = clock(part.start),
-              to = clock(part.end);
-            const playing = selected === part;
-            return (
-              <button
-                type="button"
-                key={part.start}
-                disabled={disabled}
-                aria-label={
-                  playing
-                    ? listen("pausePart", { number })
-                    : listen("partLabel", {
-                        number,
-                        count: sections.length,
-                        from,
-                        to,
-                      })
-                }
-                className={playing ? "is-playing" : ""}
-                onClick={() =>
-                  playing ? audio.current?.pause() : void play(part.start, part)
-                }
-              >
-                <svg
-                  viewBox="0 0 16 16"
-                  width="14"
-                  height="14"
-                  fill="currentColor"
-                  aria-hidden="true"
-                >
-                  <path
-                    d={playing ? "M3 2h4v12H3zM9 2h4v12H9z" : "M3 2v12l11-6z"}
-                  />
-                </svg>
-                <span>
-                  {listen("part", { number })}
-                  <small>
-                    {from} – {to}
-                  </small>
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      )}
       {failed && <p role="status">{t("practice.voice.unavailable")}</p>}
     </>
   );

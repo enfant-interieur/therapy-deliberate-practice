@@ -1,4 +1,3 @@
-import { listeningSections, sectionsReady } from "./listeningSections";
 import { getPatientBlob } from "../../patientAudio/cache";
 
 import { articulation, measureFrames, type Timeline } from "./articulation";
@@ -112,9 +111,7 @@ export function followNarration(
         );
         bars[index] = Math.max(bars[index], curve(time));
       }
-      const sections = listeningSections(curve, duration);
       if (!valid()) return;
-      audio.dispatchEvent(new CustomEvent(sectionsReady, { detail: sections }));
       onWave(bars);
       onChange();
     } catch {

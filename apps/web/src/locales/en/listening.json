@@ -2,10 +2,5 @@
   "back": "Go back five seconds and play",
   "backShort": "5 s",
   "speed": "Speed",
-  "speedLabel": "Patient playback speed",
-  "parts": "Listen in parts",
-  "hint": "Choose a part to hear it once. The voice stops at the next pause.",
-  "part": "Part {{number}}",
-  "partLabel": "Play part {{number}} of {{count}}, {{from}} to {{to}}",
-  "pausePart": "Pause part {{number}}"
+  "speedLabel": "Patient playback speed"
 }

@@ -3,6 +3,8 @@ import {
   DirectionalLight,
   Group,
   Mesh,
+  MeshBasicMaterial,
+  MeshLambertMaterial,
   MeshStandardMaterial,
   PerspectiveCamera,
   Scene,
@@ -87,8 +89,10 @@ export async function mountPatientScene(
   key.position.set(-2.3, 2.6, 4.5);
   const rim = new DirectionalLight(0xffd1f1, 1.74);
   rim.position.set(2, 3, -4);
-  scene.add(new AmbientLight(0xfff2f8, 1.64), key, rim);
+  const ambient = new AmbientLight(0xfff2f8, 1.64);
+  scene.add(ambient, key, rim);
 
+  let portrait = false;
   let model: Group | undefined;
   let disposed = false;
   let narration: ReturnType<typeof followNarration> | undefined;
@@ -114,7 +118,7 @@ export async function mountPatientScene(
     if (!pose) resolution.reset();
     else if (resolution.observe(now)) needsResize = true;
     if (needsResize && !resize()) return;
-    const face = expression(pose?.time ?? 0, pose?.motion);
+    const face = expression(pose?.time ?? 0, pose?.motion, portrait);
     for (const { weights, channels, inside } of morphs) {
       for (const [name, index] of channels)
         weights[index] =
@@ -205,7 +209,27 @@ export async function mountPatientScene(
     if (!head) throw new Error("avatar_rig_missing");
     rest.set(head.rotation.x, head.rotation.y, head.rotation.z);
     head.getWorldPosition(center);
-    // Framing is calibrated to this asset's MPFB head rig, in metres.
+    // Keep the same head pivot and framing across cached asset generations.
+    portrait = Boolean(model.getObjectByName("VioletPortrait"));
+    if (portrait) {
+      // The texture already includes studio lighting. Add only a soft
+      // change in brightness as the cheeks and nose turn towards the key.
+      ambient.color.set(0xffffff);
+      ambient.intensity = 2.72;
+      key.color.set(0xffffff);
+      key.intensity = 0.53;
+      rim.intensity = 0.16;
+      const skin = model.getObjectByName("Face");
+      if (skin instanceof Mesh && skin.material instanceof MeshBasicMaterial) {
+        const baked = skin.material;
+        skin.material = new MeshLambertMaterial({
+          map: baked.map,
+          side: baked.side,
+          vertexColors: baked.vertexColors,
+        });
+        baked.dispose();
+      }
+    }
     faceHeight = 0.26;
     center.y += 0.09;
     model.traverse((node) => {

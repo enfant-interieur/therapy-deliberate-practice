@@ -1,33 +1,28 @@
-// Run with the pinned conversion tools installed in a separate tools directory.
-import { refinePatient } from "./refine-patient.mjs";
+// The asset build is offline. The conversion dependencies do not ship to the web.
+import { buildPortrait, controls } from "./refine-patient.mjs";
 import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
 import assert from "node:assert/strict";
 
-const [tools, sources, output] = process.argv.slice(2);
+const [tools, sources, output, editable] = process.argv.slice(2);
 assert(
   tools && sources && output,
-  "Usage: node prepare-patient-avatar.mjs <tools-directory> <source-directory> <output-directory>",
+  "Expected tools, portrait directory, output directory and optionally an editable GLB path.",
 );
 const require = createRequire(join(resolve(tools), "package.json"));
-const { NodeIO } = require("@gltf-transform/core");
-const { ALL_EXTENSIONS } = require("@gltf-transform/extensions");
+const { Document, NodeIO } = require("@gltf-transform/core");
 const {
-  meshopt,
-  prune,
-  textureCompress,
-} = require("@gltf-transform/functions");
+  ALL_EXTENSIONS,
+  KHRMaterialsUnlit,
+} = require("@gltf-transform/extensions");
+const { meshopt, textureCompress } = require("@gltf-transform/functions");
 const { MeshoptEncoder, MeshoptDecoder } = require("meshoptimizer");
 const sharp = require("sharp");
+const { default: Delaunator } = require("delaunator");
 const sha = (bytes) => createHash("sha256").update(bytes).digest("hex");
-const model = await readFile(join(sources, "young-violet.glb"));
 const portrait = await readFile(join(sources, "young-violet.png"));
-assert.equal(
-  sha(model),
-  "4c372f1daf27caaede45f2cca2bb93e9d57dd90401ded0de38310ce3106d853c",
-);
 assert.equal(
   sha(portrait),
   "c30bb2e88c24b3a634ec8795aa2b512cca9cb4ab85f0b1c88938390e9aa54245",
@@ -39,61 +34,81 @@ const io = new NodeIO()
     "meshopt.encoder": MeshoptEncoder,
     "meshopt.decoder": MeshoptDecoder,
   });
-const document = await io.readBinary(model);
-const root = document.getRoot();
-// Retain the original sculpted speech shapes across the face, teeth and
-// tongue. Eye direction also moves the eyelids and the eye meshes together.
-const supported = new Set([
-  "jawOpen",
-  ...["aa", "E", "I", "O", "U", "PP", "FF", "SS", "CH", "DD", "RR"].map(
-    (shape) => "viseme_" + shape,
-  ),
-  "browInnerUp",
-  ...["Left", "Right"].flatMap((side) =>
-    [
-      "browDown",
-      "browOuterUp",
-      "eyeBlink",
-      "eyeLookIn",
-      "eyeLookOut",
-      "eyeLookUp",
-      "eyeLookDown",
-      "cheekSquint",
-      "mouthFrown",
-    ].map((name) => name + side),
-  ),
-]);
-for (const mesh of root.listMeshes()) {
-  const names = mesh.getExtras().targetNames;
-  if (!Array.isArray(names)) continue;
-  const keep = names.flatMap((name, index) =>
-    supported.has(name) ? [index] : [],
-  );
-  for (const primitive of mesh.listPrimitives()) {
-    const targets = primitive.listTargets();
-    assert.equal(targets.length, names.length);
-    targets.forEach((target, index) => {
-      if (!keep.includes(index)) target.dispose();
-    });
-  }
-  mesh.setExtras(keep.length ? { targetNames: keep.map((i) => names[i]) } : {});
-  mesh.setWeights(keep.map((i) => mesh.getWeights()[i] ?? 0));
-  for (const node of root
-    .listNodes()
-    .filter((node) => node.getMesh() === mesh)) {
-    if (node.getWeights().length)
-      node.setWeights(keep.map((i) => node.getWeights()[i] ?? 0));
-  }
+const doc = new Document();
+const buffer = doc.createBuffer();
+const scene = doc.createScene("Violet");
+doc.getRoot().setDefaultScene(scene);
+const bust = doc.createNode("VioletPortrait");
+const head = doc.createNode("Head");
+scene.addChild(bust);
+bust.addChild(head);
+const unlit = doc.createExtension(KHRMaterialsUnlit);
+const photo = doc
+  .createTexture("Violet")
+  .setImage(portrait)
+  .setMimeType("image/png");
+function material(name, textured, cutout = false) {
+  const m = doc
+    .createMaterial(name)
+    .setDoubleSided(true)
+    .setExtension("KHR_materials_unlit", unlit.createUnlit());
+  if (textured) m.setBaseColorTexture(photo);
+  if (cutout) m.setAlphaMode("MASK").setAlphaCutoff(0.43);
+  return m;
 }
-await refinePatient(document, sharp);
-await document.transform(
-  prune({ keepAttributes: true }),
-  textureCompress({
-    encoder: sharp,
-    targetFormat: "webp",
-    resize: [1024, 1024],
-    quality: 88,
-  }),
+const materials = {
+  skin: material("Complexion", true),
+  hair: material("VioletLocks", true, true),
+  body: material("Knit", true, true),
+  eye: material("Iris", true),
+  enamel: material("Enamel", false),
+  mouth: material("Oral", false),
+};
+const attribute = (type, data) =>
+  doc.createAccessor().setType(type).setArray(data).setBuffer(buffer);
+function add({
+  name,
+  mat,
+  positions,
+  indices,
+  uv,
+  rgb,
+  normals,
+  deltas,
+  fixed,
+}) {
+  for (const data of [positions, normals, uv, rgb])
+    assert(data.every(Number.isFinite), name);
+  const prim = doc
+    .createPrimitive()
+    .setMaterial(materials[mat])
+    .setAttribute("POSITION", attribute("VEC3", new Float32Array(positions)))
+    .setAttribute("NORMAL", attribute("VEC3", new Float32Array(normals)))
+    .setIndices(attribute("SCALAR", new Uint16Array(indices)));
+  if (materials[mat].getBaseColorTexture())
+    prim.setAttribute("TEXCOORD_0", attribute("VEC2", new Float32Array(uv)));
+  if (rgb.some((value) => value !== 1))
+    prim.setAttribute("COLOR_0", attribute("VEC3", new Float32Array(rgb)));
+  const mesh = doc.createMesh(name).addPrimitive(prim);
+  const keys = Object.keys(deltas);
+  if (keys.length) {
+    mesh.setExtras({ targetNames: keys }).setWeights(keys.map(() => 0));
+    for (const key of keys) {
+      const data = new Float32Array(deltas[key]);
+      assert(data.every(Number.isFinite) && data.some((v) => v !== 0), key);
+      prim.addTarget(
+        doc
+          .createPrimitiveTarget(key)
+          .setAttribute("POSITION", attribute("VEC3", data)),
+      );
+    }
+  }
+  (fixed ? bust : head).addChild(doc.createNode(name).setMesh(mesh));
+}
+buildPortrait({ add, Delaunator });
+if (editable) await writeFile(editable, await io.writeBinary(doc));
+await doc.transform(
+  textureCompress({ encoder: sharp, targetFormat: "webp", quality: 96 }),
   meshopt({
     encoder: MeshoptEncoder,
     level: "medium",
@@ -101,22 +116,30 @@ await document.transform(
     quantizeTexcoord: 14,
   }),
 );
-const bytes = await io.writeBinary(document);
-const primitives = root.listMeshes().flatMap((m) => m.listPrimitives());
+const bytes = await io.writeBinary(doc);
+const decoded = (await io.readBinary(bytes)).getRoot();
+const primitives = decoded.listMeshes().flatMap((m) => m.listPrimitives());
 const triangles = primitives.reduce(
-  (n, p) =>
-    n +
-    (p.getIndices()?.getCount() ?? p.getAttribute("POSITION").getCount()) / 3,
+  (n, p) => n + p.getIndices().getCount() / 3,
   0,
 );
+const face = decoded.listMeshes().find((m) => m.getName() === "Face");
+assert.deepEqual(face.getExtras().targetNames, controls);
+assert.equal(face.listPrimitives()[0].listTargets().length, 31);
 const fallback = await sharp(portrait)
   .resize({ width: 600, withoutEnlargement: true })
   .webp({ quality: 86 })
   .toBuffer();
-const retainedMorphs = [
-  ...new Set(root.listMeshes().flatMap((m) => m.getExtras().targetNames ?? [])),
-].sort();
-assert.deepEqual(retainedMorphs, [...supported].sort());
+console.log(
+  JSON.stringify({
+    bytes: bytes.length,
+    triangles,
+    primitives: primitives.length,
+    sha256: sha(bytes),
+    fallbackBytes: fallback.length,
+    fallbackSHA256: sha(fallback),
+  }),
+);
 assert(
   bytes.length <= 2 * 1024 * 1024 &&
     triangles <= 35000 &&
@@ -126,19 +149,3 @@ assert(
 await mkdir(output, { recursive: true });
 await writeFile(join(output, "patient-violet.glb"), bytes);
 await writeFile(join(output, "patient-violet.webp"), fallback);
-console.log(
-  JSON.stringify(
-    {
-      sourceBytes: model.length,
-      bytes: bytes.length,
-      triangles,
-      primitives: primitives.length,
-      retainedMorphs,
-      sha256: sha(bytes),
-      fallbackBytes: fallback.length,
-      fallbackSHA256: sha(fallback),
-    },
-    null,
-    2,
-  ),
-);

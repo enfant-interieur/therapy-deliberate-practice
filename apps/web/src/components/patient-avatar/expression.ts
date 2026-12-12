@@ -24,7 +24,11 @@ function gazeAt(time: number) {
   return { blink, left, right };
 }
 
-export function expression(time: number, motion?: Articulation) {
+export function expression(
+  time: number,
+  motion?: Articulation,
+  portrait = false,
+) {
   const { lips, emphasis = 0, lift = 0 } = motion ?? {};
   const { blink, left, right } = gazeAt(time);
   const follow = gazeAt(Math.max(0, time - 0.17));
@@ -32,8 +36,8 @@ export function expression(time: number, motion?: Articulation) {
   const tilt = Math.sin(time * 1.47) * ease;
   const down = 0.12 * left + 0.056 * right;
   const up = 0.035 * ease * (1 - left - right);
-  const lid = 0.134 + 0.865 * blink;
-  const brow = 0.05 + lift * 0.58 + emphasis * 0.18;
+  const lid = portrait ? blink : 0.134 + 0.865 * blink;
+  const brow = (portrait ? 0 : 0.05) + lift * 0.58 + emphasis * 0.18;
   const tension = Math.max(0, emphasis - lift) * 0.32;
   // These sculpted shapes already move the teeth, tongue and chin. Add
   // only a little extra jaw rotation, and none during a lip closure.
@@ -89,7 +93,7 @@ export function expression(time: number, motion?: Articulation) {
       : 0,
     pitch: 0.011 * tilt + 0.027 * follow.left - 0.045 * lift + 0.025 * emphasis,
     yaw:
-      0.018 +
+      (portrait ? 0 : 0.018) +
       0.017 * Math.sin(time * 1.13) * ease +
       0.05 * (follow.right - follow.left),
     roll:
