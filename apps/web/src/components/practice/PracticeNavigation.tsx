@@ -2,7 +2,23 @@ import type { ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import { useOutletContext } from "react-router-dom";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
+import { PracticeJourney } from "../PracticeJourney";
 import "./PracticeNavigation.css";
+
+export function PracticeGuide({ active }: { active: 1 | 2 }) {
+  const { t } = useTranslation();
+  const narrow = useMediaQuery("(max-width: 1023px)");
+  return narrow ? (
+    <details className="practice-guide">
+      <summary>{t("studio.journey.label")}</summary>
+      <PracticeJourney active={active} />
+    </details>
+  ) : (
+    <div className="mt-6">
+      <PracticeJourney active={active} />
+    </div>
+  );
+}
 
 // Reorder the keyed columns themselves so touch and keyboard follow the same
 // sequence. Their state (including drafts and media) survives a rotation.
@@ -21,12 +37,20 @@ export function PracticeColumns({
 
 function jump(id: string) {
   const target = document.getElementById(id);
-  target?.focus({ preventScroll: true });
-  target?.scrollIntoView({ block: "start", behavior: "instant" });
+  if (!target) return;
+  // The signed-in header changes height with language and viewport width.
+  const header = document.querySelector(".studio-header");
+  const inset = header?.getBoundingClientRect().height ?? 0;
+  target.focus({ preventScroll: true });
+  window.scrollTo({
+    top: window.scrollY + target.getBoundingClientRect().top - inset - 16,
+    behavior: "instant",
+  });
 }
 
 export function PracticeNavigation({ locked }: { locked: boolean }) {
   const { t } = useTranslation();
+  const compact = useMediaQuery("(max-width: 600px)");
   const setup = useOutletContext<{
     needsConnection?: boolean;
     openAiSetup?: () => void;
@@ -42,21 +66,22 @@ export function PracticeNavigation({ locked }: { locked: boolean }) {
           type="button"
           onClick={() => jump("current-prompt")}
         >
-          {t("firstPractice.prompt")} <span aria-hidden="true">↓</span>
+          {t(compact ? "firstPractice.promptShort" : "firstPractice.prompt")}{" "}
+          <span aria-hidden="true">↓</span>
         </button>
         <button
           className="studio-secondary"
           type="button"
           onClick={() => jump("practice-criteria")}
         >
-          {t("practice.taskCriteria")}
+          {t(compact ? "firstPractice.criteriaShort" : "practice.taskCriteria")}
         </button>
         <button
           className="studio-secondary"
           type="button"
           onClick={() => jump("practice-response")}
         >
-          {t("practice.responseLabel")}
+          {t(compact ? "firstPractice.replyShort" : "practice.responseLabel")}
         </button>
       </nav>
       {setup?.needsConnection && setup.openAiSetup && (

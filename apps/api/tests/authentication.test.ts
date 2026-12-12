@@ -823,3 +823,173 @@ test("auth request logs redact reset tokens in paths and callback query credenti
     h.sqlite.close();
   }
 });
+
+for (const delivery of ["signup", "resend"] as const) {
+  test(`exercise verification from ${delivery} opens in a new client and still requires sign-in`, async () => {
+    const h = harness();
+    try {
+      const destination = new URL("/login", "http://localhost");
+      destination.searchParams.set("returnTo", "/practice/task-reflection");
+      destination.searchParams.set("verified", "1");
+      const request = { ...signupBody, callbackURL: destination.href };
+      const signup = await h.call("/api/auth/sign-up/email", request);
+      assert.equal(signup.status, 200);
+      assert.equal(h.messages.length, 1);
+      if (delivery === "resend") {
+        const resend = await h.call("/api/auth/send-verification-email", {
+          email: request.email,
+          callbackURL: destination.href,
+        });
+        assert.equal(resend.status, 200);
+        assert.equal(h.messages.length, 2);
+      }
+
+      // No cookies or browser storage pass from registration into these requests.
+      const verified = await h.app.request(h.emailURL().href);
+      assert.equal(verified.status, 302);
+      const url = new URL(
+        verified.headers.get("location")!,
+        destination.origin,
+      );
+      assert.equal(url.href, destination.href);
+      assert.equal(
+        url.searchParams.get("returnTo"),
+        "/practice/task-reflection",
+      );
+      assert.equal((await h.call("/api/v1/me?verified=1")).status, 401);
+      const login = await h.call("/api/auth/sign-in/email", {
+        email: request.email,
+        password,
+      });
+      assert.equal(login.status, 200);
+      const me = await h.call("/api/v1/me", undefined, {
+        Cookie: cookieFrom(login),
+      });
+      assert.equal(me.status, 200);
+    } finally {
+      h.sqlite.close();
+    }
+  });
+}
+
+test("resume is private and finds the first surviving unfinished item, even out of order", async () => {
+  const h = harness();
+  try {
+    const route = "/api/v1/me/practice-resume";
+    assert.equal((await h.call(route)).status, 401);
+    const one = await createManagedSession(h.db, h.env, "resume-one");
+    const two = await createManagedSession(h.db, h.env, "resume-two");
+    const get = (path = route, headers = one.headers) =>
+      h.call(path, undefined, headers);
+    assert.equal(await (await get()).json(), null);
+    await get(route, two.headers);
+    const task = {
+      id: "reflection",
+      slug: "reflection",
+      title: "Reflect the feeling",
+      description: "Practice reflection",
+      skill_domain: "Communication",
+      base_difficulty: 2,
+      tags: [],
+      language: "en",
+      is_published: true,
+      created_at: 1,
+      updated_at: 1,
+    };
+    await h.db.insert(schema.tasks).values(task);
+    await h.db.insert(schema.taskExamples).values(
+      [1, 2, 3].map((n) => ({
+        id: "ex-" + n,
+        task_id: task.id,
+        difficulty: 2,
+        patient_text: "Sample turn " + n,
+        language: "en",
+        created_at: n,
+        updated_at: n,
+      })),
+    );
+    const active = {
+      id: "current",
+      user_id: one.user.id,
+      source_task_id: task.id,
+      mode: "single_task",
+      created_at: 2,
+    };
+    await h.db
+      .insert(schema.practiceSessions)
+      .values([
+        active,
+        { ...active, id: "old", created_at: 1 },
+        { ...active, id: "ended", ended_at: 4, created_at: 3 },
+        { ...active, id: "mixed", mode: "mixed_set", created_at: 4 },
+        { ...active, id: "empty", created_at: 5 },
+      ]);
+    const item = (session: string, n: number) => ({
+      id: session + "-" + n,
+      session_id: session,
+      position: n - 1,
+      task_id: task.id,
+      example_id: "ex-" + n,
+      target_difficulty: 2,
+      created_at: n,
+    });
+    await h.db
+      .insert(schema.practiceSessionItems)
+      .values([
+        item("old", 1),
+        item("current", 1),
+        item("current", 2),
+        item("current", 3),
+        item("ended", 1),
+        item("mixed", 1),
+      ]);
+    const attempt = (n: number) => ({
+      id: "attempt-" + n,
+      user_id: one.user.id,
+      session_id: "current",
+      session_item_id: "current-" + n,
+      task_id: task.id,
+      example_id: "ex-" + n,
+      started_at: 10,
+      completed_at: 11,
+      transcript: "Sample response",
+      evaluation: {},
+      overall_score: 3,
+      overall_pass: true,
+    });
+    await h.db
+      .insert(schema.attempts)
+      .values([
+        attempt(3),
+        { ...attempt(1), id: "pending", completed_at: null },
+        { ...attempt(1), id: "wrong-owner", user_id: two.user.id },
+      ]);
+    const response = await get();
+    assert.equal(response.headers.get("cache-control"), "private, no-store");
+    assert.deepEqual(await response.json(), {
+      session_id: "current",
+      task_id: task.id,
+      title: task.title,
+    });
+    assert.equal(await (await get(route, two.headers)).json(), null);
+    const read = async () => {
+      const sessions = await (
+        await get("/api/v1/sessions?task_id=reflection")
+      ).json();
+      return sessions.find((row: { id: string }) => row.id === "current");
+    };
+    assert.equal((await read()).first_unfinished_item_id, "current-1");
+    await h.db.insert(schema.attempts).values(attempt(1));
+    assert.equal((await read()).first_unfinished_item_id, "current-2");
+    await h.db.insert(schema.attempts).values(attempt(2));
+    assert.equal((await read()).first_unfinished_item_id, null);
+    assert.equal((await (await get()).json()).session_id, "old");
+    await h.db
+      .update(schema.tasks)
+      .set({ is_published: false })
+      .where(eq(schema.tasks.id, task.id));
+    assert.equal(await (await get()).json(), null);
+  } finally {
+    h.sqlite.close();
+  }
+});

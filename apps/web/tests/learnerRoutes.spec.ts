@@ -155,7 +155,9 @@ test.describe("requirements-mapped learner routes", () => {
     await installLearnerRoutes(page);
     await page.goto("/");
 
-    await expect(page.getByText(task.title)).toBeVisible();
+    await expect(
+      page.getByRole("heading", { level: 3, name: task.title, exact: true }),
+    ).toBeVisible();
     await expectNoSeriousAccessibilityViolations(page);
     await page
       .getByRole("link", { name: `View details — ${task.title}`, exact: true })
@@ -244,7 +246,9 @@ test.describe("requirements-mapped learner routes", () => {
       await expect(search).toBeInViewport({ ratio: 1 });
       await expect(search).toHaveValue("reflect");
       await expect(page).toHaveURL(/\/\?q=reflect&language=en$/);
-      await expect(page.getByText(task.title)).toBeVisible();
+      await expect(
+        page.getByRole("heading", { level: 3, name: task.title, exact: true }),
+      ).toBeVisible();
       await expectNoHorizontalOverflow(page);
     });
   }
@@ -333,7 +337,9 @@ test.describe("requirements-mapped learner routes", () => {
     await expect(resultStatus).toHaveText("Loading tasks...");
     await expect(page.getByText("Showing 0 tasks")).toHaveCount(0);
     releaseInitialRequest();
-    await expect(page.getByText(task.title)).toBeVisible();
+    await expect(
+      page.getByRole("heading", { level: 3, name: task.title, exact: true }),
+    ).toBeVisible();
     await expect(resultStatus).toHaveText("Showing 1 tasks");
 
     await page.getByRole("button", { name: "Advanced" }).click();
@@ -354,7 +360,9 @@ test.describe("requirements-mapped learner routes", () => {
     await expect(resultStatus).toBeEmpty();
     shouldFail = false;
     await page.getByRole("button", { name: "Try again" }).click();
-    await expect(page.getByText(task.title)).toBeVisible();
+    await expect(
+      page.getByRole("heading", { level: 3, name: task.title, exact: true }),
+    ).toBeVisible();
 
     await page.goto("/?q=empty");
     await page.goto("/?q=error");
@@ -363,7 +371,9 @@ test.describe("requirements-mapped learner routes", () => {
     await expect(page.getByText("No tasks match your filters.")).toBeVisible();
     await page.goForward();
     await expect(page).toHaveURL(/q=error/);
-    await expect(page.getByText(task.title)).toBeVisible();
+    await expect(
+      page.getByRole("heading", { level: 3, name: task.title, exact: true }),
+    ).toBeVisible();
     await expectNoSeriousAccessibilityViolations(page);
   });
 
@@ -553,11 +563,8 @@ test.describe("requirements-mapped learner routes", () => {
       browser_download_url: releaseUrl,
     };
     let releaseMode:
-      | "success"
-      | "missing"
-      | "rate-limit"
-      | "offline"
-      | "wrong-platform" = "success";
+      "success" | "missing" | "rate-limit" | "offline" | "wrong-platform" =
+      "success";
 
     await page.route(
       "https://api.github.com/repos/**/releases/latest",

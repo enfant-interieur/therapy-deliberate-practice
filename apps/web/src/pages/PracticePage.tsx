@@ -40,12 +40,12 @@ import {
 } from "../credits/creditRecording";
 import {
   PracticeColumns,
+  PracticeGuide,
   PracticeNavigation,
   JumpBack,
 } from "../components/practice/PracticeNavigation";
 import { SoundCheck } from "../components/practice/SoundCheck";
 import { initialPosition } from "../utils/practicePosition";
-import { PracticeJourney } from "../components/PracticeJourney";
 import { StatusPill } from "../components/StatusPill";
 import { Spinner } from "../components/Spinner";
 import { DeleteSessionConfirmDialog } from "../components/minigames/history/DeleteSessionConfirmDialog";
@@ -1801,9 +1801,7 @@ export const PracticePage = () => {
             </button>
           </div>
         )}
-        <div className="mt-6">
-          <PracticeJourney active={practice.evaluation ? 2 : 1} />
-        </div>
+        <PracticeGuide active={practice.evaluation ? 2 : 1} />
       </div>
       <PracticeColumns>
         <div className="min-w-0 space-y-6" key="reference">

@@ -151,16 +151,24 @@ for (const width of [360, 768, 1280]) {
       await native.evaluate((element: HTMLAudioElement) => {
         element.pause();
         element.currentTime = 5;
+        // Capture the actual restart, independent of time spent tracing 3D frames.
+        element.addEventListener(
+          "play",
+          () => {
+            element.dataset.replayedAt = String(element.currentTime);
+          },
+          { once: true },
+        );
       });
       await button(
         fr ? "Réécouter depuis le début" : "Replay from the start",
       ).click();
       await expect(native).toHaveJSProperty("paused", false);
-      expect(
-        await native.evaluate(
-          (element: HTMLAudioElement) => element.currentTime,
-        ),
-      ).toBeLessThan(3);
+      await expect
+        .poll(async () =>
+          Number((await native.getAttribute("data-replayed-at")) ?? NaN),
+        )
+        .toBeLessThan(0.5);
       await pause.click();
       await button(
         fr ? "Afficher le texte de la patiente" : "Show patient text",

@@ -56,6 +56,9 @@ export const installManagedBrowser = async (
   page: Page,
   { authenticated = true }: { authenticated?: boolean } = {},
 ) => {
+  await page.route("**/api/v1/me/practice-resume", (route) =>
+    fulfillJson(route, null),
+  );
   let currentSession: ManagedSession | null = authenticated
     ? createManagedSession()
     : null;

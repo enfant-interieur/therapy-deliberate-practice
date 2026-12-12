@@ -1,0 +1,641 @@
+import { test, expect, type Page, type Request } from "@playwright/test";
+import path from "node:path";
+import {
+  installAnonymousBrowser,
+  installAuthenticatedBrowser,
+  fulfillJson,
+  createManagedSession,
+  expectNoSeriousAccessibilityViolations,
+} from "./fixtures";
+
+const task = {
+  id: "reflect",
+  title: "Reflecting a feeling",
+  slug: "reflection",
+  description: "Name a feeling and leave room for a reply.",
+  skill_domain: "Communication",
+  language: "en",
+  base_difficulty: 2,
+  is_published: true,
+  tags: [],
+  authors: [],
+  created_at: 2,
+  updated_at: 2,
+  criteria: [
+    {
+      id: "one",
+      label: "Name the feeling",
+      description: "Acknowledge the concern in your own words.",
+    },
+  ],
+};
+const alternative = {
+  ...task,
+  id: "fr",
+  language: "fr",
+  title: "Refléter une émotion",
+  base_difficulty: 1,
+};
+const items = [
+  "I have so much on my mind.",
+  "I can't find the right words.",
+  "Sometimes it helps to talk.",
+].map((patient_text, i) => ({
+  patient_text,
+  session_item_id: "turn-" + i,
+  example_id: "ex-" + i,
+  task_id: task.id,
+  target_difficulty: 2,
+}));
+const current = {
+  id: "practice-1",
+  created_at: 2,
+  source_task_id: task.id,
+  mode: "single_task",
+  item_count: 3,
+  completed_count: 2,
+  first_unfinished_item_id: items[1].session_item_id,
+  items,
+};
+const practice = "/practice/reflect";
+
+async function shot(page: Page, name: string) {
+  if (process.env.STUDIO_CAPTURE_DIR)
+    await page.screenshot({
+      path: path.join(process.env.STUDIO_CAPTURE_DIR, name + ".png"),
+    });
+}
+async function routes(page: Page, first = false) {
+  let started = 0;
+  await page.route("**/api/auth/config", (r) =>
+    fulfillJson(r, {
+      ready: true,
+      emailPassword: true,
+      emailDelivery: true,
+      providers: { github: false, google: false, apple: false },
+    }),
+  );
+  await page.route("**/api/v1/admin/whoami", (r) =>
+    fulfillJson(r, { isAuthenticated: false, isAdmin: false, email: null }),
+  );
+  await page.route("**/api/v1/me", (r) =>
+    fulfillJson(r, {
+      id: "user-1",
+      display_name: "Learner",
+      hasOpenAiKey: true,
+    }),
+  );
+  let settings = {
+    aiMode: first ? "local_prefer" : "openai_only",
+    hasOpenAiKey: true,
+    hasServerOpenAiKey: true,
+    hasPersonalOpenAiKey: false,
+    localAiBaseUrl: "http://127.0.0.1:8484",
+    storeAudio: false,
+  };
+  await page.route("**/api/v1/me/settings", (r) => {
+    if (r.request().method() === "PUT")
+      settings = { ...settings, ...r.request().postDataJSON() };
+    return fulfillJson(r, settings);
+  });
+  await page.route("**/api/v1/tasks?*", (r) =>
+    fulfillJson(r, [
+      alternative,
+      task,
+      {
+        ...task,
+        id: "hard",
+        title: "A more difficult exercise",
+        base_difficulty: 5,
+      },
+    ]),
+  );
+  await page.route("**/api/v1/tasks/languages", (r) =>
+    fulfillJson(r, { languages: ["fr", "en"] }),
+  );
+  await page.route("**/api/v1/tasks/tags", (r) => fulfillJson(r, { tags: [] }));
+  await page.route("**/api/v1/tasks/skill-domains", (r) =>
+    fulfillJson(r, { skill_domains: [] }),
+  );
+  await page.route("**/api/v1/tasks/reflect*", (r) => fulfillJson(r, task));
+  await page.route("**/api/v1/sessions?*", (r) =>
+    fulfillJson(
+      r,
+      first && !started
+        ? []
+        : [
+            first
+              ? {
+                  ...current,
+                  completed_count: 0,
+                  first_unfinished_item_id: items[0].session_item_id,
+                }
+              : current,
+          ],
+    ),
+  );
+  await page.route("**/api/v1/sessions/start", (r) => {
+    started++;
+    return fulfillJson(r, { session_id: current.id, items });
+  });
+  await page.route("**/api/v1/sessions/practice-1/attempts", (r) =>
+    fulfillJson(r, []),
+  );
+  return () => started;
+}
+const button = (p: Page, name: string) =>
+  p.getByRole("button", { name, exact: true });
+const link = (p: Page, name: string) =>
+  p.getByRole("link", { name, exact: true });
+const fit = async (page: Page) =>
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth - innerWidth,
+    ),
+  ).toBe(0);
+async function credentials(page: Page) {
+  await page.getByLabel("Email", { exact: true }).fill("learner@example.test");
+  await page
+    .getByLabel("Password", { exact: true })
+    .fill("a synthetic practice passphrase");
+}
+
+test("a learner chooses, registers and follows an email in another browser through setup to a first draft", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(55000);
+  await installAnonymousBrowser(page);
+  await routes(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  let signup = "",
+    resend = "";
+  await page.route("**/api/auth/sign-up/email", (r) => {
+    signup = r.request().postDataJSON().callbackURL;
+    return fulfillJson(r, {
+      token: null,
+      user: { ...createManagedSession().user, emailVerified: false },
+    });
+  });
+  await page.route("**/api/auth/send-verification-email", (r) => {
+    resend = r.request().postDataJSON().callbackURL;
+    return fulfillJson(r, { status: true });
+  });
+  await page.goto("/");
+  await expect(
+    page.getByRole("region", { name: "A good place to start" }),
+  ).toContainText(task.title);
+  await expect(page.locator(".studio-task")).toHaveCount(3);
+  await expect(link(page, "Try this exercise")).toHaveAttribute(
+    "href",
+    practice,
+  );
+  await shot(page, "01-library");
+  await link(page, "Try this exercise").click();
+  await expect(page.locator(".exercise-destination")).toContainText(task.title);
+  await expect(page.locator(".exercise-destination a")).toHaveAttribute(
+    "href",
+    "/tasks/reflect",
+  );
+  await shot(page, "02-login");
+  await page.goto(practice + "?session=private-session&draft=unsent");
+  await link(page, "Create an account").click();
+  await expect(page.locator(".exercise-destination")).toContainText(task.title);
+  await expect(
+    page.getByRole("listitem").filter({ hasText: "Account" }),
+  ).toHaveAttribute("aria-current", "step");
+  await shot(page, "03-signup");
+  await expectNoSeriousAccessibilityViolations(page);
+  await credentials(page);
+  await page
+    .getByLabel("Confirm password", { exact: true })
+    .fill("a synthetic practice passphrase");
+  await button(page, "Create an account").click();
+  await expect(
+    page.getByRole("heading", { name: "Check your inbox" }),
+  ).toBeVisible();
+  await expect(page.locator(".exercise-destination")).toContainText(task.title);
+  await expect(link(page, "Back to sign in")).toHaveAttribute(
+    "href",
+    /private-session/,
+  );
+  await shot(page, "04-confirm");
+  await button(page, "Resend confirmation email").click();
+  await expect.poll(() => resend).toBe(signup);
+  const dest = new URL(resend);
+  expect(dest.origin).toBe(new URL(baseURL!).origin);
+  expect(dest.pathname).toBe("/login");
+  expect([...dest.searchParams.entries()]).toEqual([
+    ["returnTo", practice],
+    ["verified", "1"],
+  ]);
+  expect(dest.hash).toBe("");
+  const fresh = await browser.newPage({
+    baseURL,
+    viewport: { width: 360, height: 820 },
+  });
+  try {
+    const auth = await installAnonymousBrowser(fresh);
+    const started = await routes(fresh, true);
+    await fresh.route("**/api/auth/sign-in/email", (r) => {
+      auth.setSession(createManagedSession());
+      return fulfillJson(r, {
+        token: "synthetic",
+        user: createManagedSession().user,
+      });
+    });
+    await fresh.goto(resend);
+    await expect(fresh.locator(".exercise-destination")).toContainText(
+      task.title,
+    );
+    await expect(button(fresh, "Sign in")).toBeVisible();
+    expect(started()).toBe(0);
+    await fit(fresh);
+    await shot(fresh, "05-verified");
+    await credentials(fresh);
+    await button(fresh, "Sign in").click();
+    const dialog = fresh.getByRole("dialog");
+    await expect(dialog.locator(".exercise-destination")).toContainText(
+      task.title,
+    );
+    await expect(dialog.getByRole("heading")).toBeFocused();
+    await fit(fresh);
+    await shot(fresh, "06-connection");
+    await button(fresh, "Browse for now").click();
+    await expect(fresh.getByText(items[0].patient_text)).toBeVisible();
+    await button(fresh, "Choose a connection").click();
+    await button(fresh, "Studio connection").click();
+    await expect(dialog).toHaveCount(0);
+    await expect(fresh).toHaveURL(/\/practice\/reflect$/);
+    await expect(button(fresh, "Choose a connection")).toHaveCount(0);
+    await fresh.evaluate(() => scrollTo(0, 0));
+    await fit(fresh);
+    await expect(fresh.getByText(items[0].patient_text)).toBeInViewport({
+      ratio: 1,
+    });
+    await shot(fresh, "07-practice");
+    const guide = fresh.getByText("The practice cycle", { exact: true });
+    await guide.press("Enter");
+    await expect(fresh.locator(".practice-guide .studio-phases")).toBeVisible();
+    await guide.press("Enter");
+    const expectJump = async (id: string) => {
+      const target = fresh.locator(id);
+      await expect(target).toBeFocused();
+      const top = await target.evaluate(
+        (node) =>
+          node.getBoundingClientRect().top -
+          document.querySelector(".studio-header")!.getBoundingClientRect()
+            .bottom,
+      );
+      expect(top).toBeGreaterThanOrEqual(8);
+      await expect(target).toBeInViewport();
+    };
+    await button(fresh, "Reply").click();
+    await expectJump("#practice-response");
+    await button(fresh, "Prompt").focus();
+    await fresh.keyboard.press("Enter");
+    await expectJump("#current-prompt");
+    await expect(fresh.getByText(items[0].patient_text)).toBeInViewport();
+    await button(fresh, "See criteria").click();
+    await expectJump("#practice-criteria");
+    await button(fresh, "Back to prompt").click();
+    await expectJump("#current-prompt");
+    await fresh.getByRole("radio", { name: /^Type/ }).check();
+    const draft = fresh.getByLabel("Written response", { exact: true });
+    await draft.fill("It sounds like you have been carrying a lot.");
+    await fresh.setViewportSize({ width: 1280, height: 900 });
+    await expect(draft).toHaveValue(
+      "It sounds like you have been carrying a lot.",
+    );
+    await expect(button(fresh, "Evaluate written response")).toBeEnabled();
+    await fit(fresh);
+    await shot(fresh, "08-response");
+    expect(started()).toBe(1);
+  } finally {
+    await fresh.close();
+  }
+});
+
+test("resume uses the first incomplete prompt on a new device and honours a saved zero", async ({
+  page,
+}) => {
+  await installAuthenticatedBrowser(page, { hasOpenAiKey: true });
+  const started = await routes(page);
+  await page.route("**/api/v1/me/practice-resume", (r) =>
+    fulfillJson(r, {
+      task_id: task.id,
+      title: task.title,
+      session_id: current.id,
+    }),
+  );
+  await page.goto("/");
+  await link(page, "Resume practice").click();
+  await expect(page).toHaveURL(/\/practice\/reflect\?session=practice-1$/);
+  await expect(page.getByText(items[1].patient_text)).toBeVisible();
+  await page.locator("#current-prompt button").first().click();
+  await expect(page.getByText(items[0].patient_text)).toBeVisible();
+  await page.reload();
+  await expect(page.getByText(items[0].patient_text)).toBeVisible();
+  expect(started()).toBe(0);
+});
+
+test("a late resume response cannot display another account’s exercise", async ({
+  page,
+}) => {
+  const auth = await installAuthenticatedBrowser(page, { hasOpenAiKey: true });
+  await routes(page);
+  let release!: () => void;
+  const pending = new Promise<void>((res) => {
+    release = res;
+  });
+  let calls = 0;
+  let original!: Request;
+  await page.route("**/api/v1/me/practice-resume", async (r) => {
+    if (++calls !== 1) return fulfillJson(r, null);
+    original = r.request();
+    await pending;
+    await r.fulfill({
+      json: {
+        task_id: task.id,
+        title: "Earlier private session",
+        session_id: current.id,
+      },
+      headers: { "x-resume-test": "earlier" },
+    });
+  });
+  await page.goto("/");
+  await expect.poll(() => calls).toBe(1);
+  const next = createManagedSession();
+  next.user.id = "other";
+  next.session.userId = "other";
+  next.session.id = "other-session";
+  auth.setSession(next);
+  await page.evaluate(() =>
+    window.dispatchEvent(
+      new StorageEvent("storage", {
+        key: "better-auth.message",
+        newValue: JSON.stringify({
+          event: "session",
+          data: { trigger: "sign-in" },
+        }),
+      }),
+    ),
+  );
+  await expect.poll(() => calls).toBeGreaterThan(1);
+  release();
+  const result = await original.response();
+  if (result) {
+    expect(result.headers()["x-resume-test"]).toBe("earlier");
+    expect(await result.finished()).toBeNull();
+  } else {
+    expect(original.failure()?.errorText).toContain("ABORTED");
+  }
+  await expect(link(page, "Try this exercise")).toBeVisible();
+  await expect(page.getByText("Earlier private session")).toHaveCount(0);
+  await expect(link(page, "Resume practice")).toHaveCount(0);
+});
+
+test("French on tablet suggests the matching exercise, keeps the whole library and handles missing titles", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 768, height: 920 });
+  await page.addInitScript(() => localStorage.setItem("i18nextLng", "fr"));
+  await installAnonymousBrowser(page);
+  await routes(page);
+  await page.goto("/");
+  await expect(link(page, "Essayer cet exercice")).toHaveAttribute(
+    "href",
+    "/practice/fr",
+  );
+  await expect(page.locator(".studio-task")).toHaveCount(3);
+  await fit(page);
+  await shot(page, "09-french");
+  await page.route("**/api/v1/tasks/fr*", (r) =>
+    fulfillJson(r, { error: "Unavailable" }, 404),
+  );
+  await link(page, "Essayer cet exercice").click();
+  await expect(page.locator(".exercise-destination a")).toHaveAttribute(
+    "href",
+    "/",
+  );
+  await expect(button(page, "Se connecter")).toBeEnabled();
+  await fit(page);
+});
+
+test("sound check is opt-in, stops local input and preserves a typed draft", async ({
+  browser,
+  baseURL,
+}) => {
+  const context = await browser.newContext({
+    baseURL,
+    viewport: { width: 360, height: 820 },
+  });
+  try {
+    const page = await context.newPage();
+    await installAuthenticatedBrowser(page, { hasOpenAiKey: true });
+    await routes(page);
+    await page.addInitScript(() => {
+      const records = { requests: 0, stops: 0, active: 0, contexts: 0 };
+      Object.assign(window, { records });
+      const original = window.AudioContext;
+      class TestContext extends original {
+        constructor() {
+          super();
+          records.contexts++;
+        }
+        close() {
+          records.contexts--;
+          return super.close();
+        }
+      }
+      window.AudioContext = TestContext;
+      Object.defineProperty(navigator.mediaDevices, "getUserMedia", {
+        value: async () => {
+          records.requests++;
+          const ctx = new original(),
+            dst = ctx.createMediaStreamDestination(),
+            osc = ctx.createOscillator();
+          osc.connect(dst);
+          osc.start();
+          await ctx.resume();
+          records.active++;
+          const track = dst.stream.getAudioTracks()[0];
+          const stop = track.stop.bind(track);
+          track.stop = () => {
+            records.stops++;
+            records.active--;
+            stop();
+            osc.stop();
+            void ctx.close();
+          };
+          return dst.stream;
+        },
+      });
+    });
+    const read = () =>
+      page.evaluate(
+        () =>
+          (window as unknown as { records: Record<string, number> }).records,
+      );
+    const writes: string[] = [];
+    page.on("request", (r) => {
+      if (r.method() !== "GET") writes.push(r.method());
+    });
+    await page.goto(practice);
+    await page.getByRole("radio", { name: /^Type/ }).check();
+    await page
+      .getByLabel("Written response", { exact: true })
+      .fill("A draft remains here.");
+    await page.getByRole("radio", { name: /^Speak/ }).check();
+    await button(page, "Check sound").click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    await button(page, "Play test tone").click();
+    await expect(dialog.getByRole("status")).toContainText("Did you hear");
+    expect((await read()).requests).toBe(0);
+    await button(page, "Test microphone").click();
+    await expect(dialog.getByRole("status")).toContainText("Speak now");
+    await expect
+      .poll(async () =>
+        Number(await dialog.getByRole("meter").getAttribute("aria-valuenow")),
+      )
+      .toBeGreaterThan(0);
+    await fit(page);
+    await shot(page, "10-device");
+    await expect(dialog.getByRole("status")).toContainText("Sound detected");
+    expect(await read()).toEqual({
+      requests: 1,
+      stops: 1,
+      active: 0,
+      contexts: 0,
+    });
+    await button(page, "Test microphone").click();
+    await expect(dialog.getByRole("status")).toContainText("Speak now");
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    expect(await read()).toEqual({
+      requests: 2,
+      stops: 2,
+      active: 0,
+      contexts: 0,
+    });
+    await button(page, "Check sound").click();
+    await button(page, "Type instead").click();
+    const input = page.getByLabel("Written response", { exact: true });
+    await expect(input).toBeFocused();
+    await expect(input).toHaveValue("A draft remains here.");
+    expect(writes).toEqual([]);
+  } finally {
+    await context.close();
+  }
+});
+
+test("microphone denial, quiet input, late permission and missing devices have a safe exit", async ({
+  page,
+}) => {
+  await installAuthenticatedBrowser(page, { hasOpenAiKey: true });
+  await routes(page);
+  await page.addInitScript(() => {
+    let attempt = 0;
+    const events = { stops: 0 };
+    Object.assign(window, { events });
+    Object.defineProperty(navigator.mediaDevices, "getUserMedia", {
+      configurable: true,
+      value: async () => {
+        if (++attempt === 1)
+          throw new DOMException("denied", "NotAllowedError");
+        const ctx = new AudioContext(),
+          destination = ctx.createMediaStreamDestination();
+        const track = destination.stream.getAudioTracks()[0],
+          stop = track.stop.bind(track);
+        track.stop = () => {
+          events.stops++;
+          stop();
+          void ctx.close();
+        };
+        if (attempt === 3)
+          await new Promise<void>((resolve) => {
+            Object.assign(window, { grant: resolve });
+          });
+        return destination.stream;
+      },
+    });
+  });
+  const stops = () =>
+    page.evaluate(
+      () => (window as unknown as { events: { stops: number } }).events.stops,
+    );
+  await page.goto(practice);
+  await button(page, "Check sound").click();
+  const dialog = page.getByRole("dialog");
+  await button(page, "Test microphone").click();
+  await expect(dialog.getByRole("status")).toContainText(
+    "Microphone access is off",
+  );
+  await button(page, "Test microphone").click();
+  await expect(dialog.getByRole("status")).toContainText("Very little sound");
+  expect(await stops()).toBe(1);
+  await button(page, "Test microphone").click();
+  await expect(dialog.getByRole("status")).toContainText(
+    "Waiting for microphone",
+  );
+  await button(page, "Done").click();
+  await page.evaluate(() =>
+    (window as unknown as { grant: () => void }).grant(),
+  );
+  await expect.poll(stops).toBe(2);
+  await page.evaluate(
+    () =>
+      Object.defineProperty(navigator.mediaDevices, "getUserMedia", {
+        value: undefined,
+      }) && undefined,
+  );
+  await button(page, "Check sound").click();
+  await button(page, "Test microphone").click();
+  await expect(dialog.getByRole("status")).toContainText("couldn’t use");
+  await button(page, "Type instead").click();
+  await expect(
+    page.getByLabel("Written response", { exact: true }),
+  ).toBeFocused();
+});
+
+test("3D loads the model alongside the renderer only on request and cancels on exit", async ({
+  page,
+}) => {
+  await installAuthenticatedBrowser(page, { hasOpenAiKey: true });
+  await routes(page);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  let release!: () => void;
+  const blocked = new Promise<void>((r) => {
+    release = r;
+  });
+  let modules = 0,
+    models = 0;
+  await page.route(/\/patientScene(\.ts|-[\w-]+\.js)(\?.*)?$/, async (r) => {
+    modules++;
+    await blocked;
+    await r.continue();
+  });
+  await page.route("**/avatars/patient-violet.glb", async (r) => {
+    models++;
+    await blocked;
+    await r.abort();
+  });
+  await page.goto(practice);
+  await expect(button(page, "Show 3D patient")).toBeVisible();
+  expect([models, modules]).toEqual([0, 0]);
+  await button(page, "Show 3D patient").click();
+  await expect.poll(() => [models, modules]).toEqual([1, 1]);
+  await button(page, "Hide 3D patient").click();
+  release();
+  await expect(page.locator(".patient-avatar-frame")).toHaveCount(0);
+  await button(page, "Show 3D patient").click();
+  await expect(page.locator(".patient-avatar-frame")).toHaveAttribute(
+    "data-avatar-view",
+    "unavailable",
+  );
+  await expect(page.locator("#current-prompt")).toContainText(
+    items[1].patient_text,
+  );
+});
