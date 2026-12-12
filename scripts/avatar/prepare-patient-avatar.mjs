@@ -1,4 +1,5 @@
 // Run with the pinned conversion tools installed in a separate tools directory.
+import { refinePatient } from "./refine-patient.mjs";
 import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
@@ -84,6 +85,7 @@ for (const mesh of root.listMeshes()) {
       node.setWeights(keep.map((i) => node.getWeights()[i] ?? 0));
   }
 }
+await refinePatient(document, sharp);
 await document.transform(
   prune({ keepAttributes: true }),
   textureCompress({

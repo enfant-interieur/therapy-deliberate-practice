@@ -10,6 +10,7 @@ locally for the character. The face color is fitted from the generated portrait.
 - https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html
 - https://creativecommons.org/publicdomain/zero/1.0/
 
-The practice version retains the original triangle count and 31 controls
+The practice version adds a fitted jaw, cheeks and a procedurally generated
+fringe with a strand texture. It retains 31 controls
 for speech, gaze, eyelids, cheeks, brows and mouth corners.
 Textures are resized and compressed to WebP; geometry uses Meshopt compression.

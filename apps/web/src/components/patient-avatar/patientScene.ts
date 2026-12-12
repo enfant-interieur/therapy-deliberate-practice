@@ -3,6 +3,7 @@ import {
   DirectionalLight,
   Group,
   Mesh,
+  MeshStandardMaterial,
   PerspectiveCamera,
   Scene,
   SkinnedMesh,
@@ -81,12 +82,12 @@ export async function mountPatientScene(
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.setClearColor(0, 0);
   const scene = new Scene();
-  const camera = new PerspectiveCamera(31, 1, 0.03, 8);
-  const key = new DirectionalLight(0xffe7d7, 2.0);
-  key.position.set(-2, 4, 4);
-  const rim = new DirectionalLight(0xd1b6ff, 1.15);
+  const camera = new PerspectiveCamera(23, 1, 0.03, 8);
+  const key = new DirectionalLight(0xffece4, 2.22);
+  key.position.set(-2.3, 2.6, 4.5);
+  const rim = new DirectionalLight(0xffd1f1, 1.74);
   rim.position.set(2, 3, -4);
-  scene.add(new AmbientLight(0xf4edff, 1.15), key, rim);
+  scene.add(new AmbientLight(0xfff2f8, 1.64), key, rim);
 
   let model: Group | undefined;
   let disposed = false;
@@ -99,6 +100,7 @@ export async function mountPatientScene(
   const morphs: Array<{
     weights: number[];
     channels: [string, number][];
+    inside: boolean;
   }> = [];
   const center = new Vector3();
   let faceHeight = 0;
@@ -113,9 +115,11 @@ export async function mountPatientScene(
     else if (resolution.observe(now)) needsResize = true;
     if (needsResize && !resize()) return;
     const face = expression(pose?.time ?? 0, pose?.motion);
-    for (const { weights, channels } of morphs) {
+    for (const { weights, channels, inside } of morphs) {
       for (const [name, index] of channels)
-        weights[index] = face.weights[name] ?? 0;
+        weights[index] =
+          (face.weights[name] ?? 0) +
+          (inside && name === "jawOpen" ? face.lowerJaw : 0);
     }
     if (head)
       head.rotation.set(
@@ -145,7 +149,7 @@ export async function mountPatientScene(
       center.x,
       center.y - faceHeight * 0.16,
       center.z +
-        Math.max(faceHeight * 3.45, (faceHeight * 2.65) / camera.aspect),
+        Math.max(faceHeight * 4.42, (faceHeight * 3.42) / camera.aspect),
     );
     camera.lookAt(center.x, center.y - faceHeight * 0.16, center.z);
     camera.updateProjectionMatrix();
@@ -211,7 +215,27 @@ export async function mountPatientScene(
         !node.morphTargetDictionary
       )
         return;
+      // Approximate the lips’ shadow inside the mouth without a per-frame
+      // shadow pass. Keep the shared key light on the face and eyes.
+      const material = node.material;
+      if (
+        material instanceof MeshStandardMaterial &&
+        material.name === "Human.high-poly"
+      ) {
+        material.roughness = 0.32;
+        material.color.setRGB(1, 0.93, 0.86);
+      }
+      const inside =
+        material instanceof MeshStandardMaterial &&
+        ["Human.teeth_base", "Human.tongue01"].includes(material.name);
+      if (inside) {
+        material.color.multiplyScalar(
+          material.name === "Human.teeth_base" ? 0.32 : 0.17,
+        );
+        material.roughness = 1;
+      }
       morphs.push({
+        inside,
         weights: node.morphTargetInfluences,
         channels: Object.entries(node.morphTargetDictionary),
       });

@@ -39,8 +39,13 @@ Prepare the output with Node.js 24 and a separate tool installation containing
 node scripts/avatar/prepare-patient-avatar.mjs <tools-directory> <source-directory> <output-directory>
 ```
 
-The source model is 9,993,496 bytes. The prepared model is 1,144,404 bytes, with
-28,264 triangles, eight primitives and 31 facial controls. The
+The converter reshapes the cheeks and jaw in the neutral face and each
+retained expression, including the teeth and tongue. It adds a curved fringe
+with a generated strand texture to the original hair. The fringe follows the
+head bone and adds one primitive. It requires no additional runtime request.
+
+The source model is 9,993,496 bytes. The prepared model is 1,242,592 bytes, with
+33,896 triangles, nine primitives and 31 facial controls. The
 portrait fallback is 52,062 bytes. The model SHA-256 is
-`85995aff2ee0a67f5e7d3e1f072086a06b912d083b0b0254164ddbbe0c8844d0`.
+`c3c8943bca89e96f0911d29791127677c6f825cb48190bc09c4a659366f0c785`.
 Asset attribution is in `apps/web/public/avatars/ATTRIBUTION.txt`.

@@ -32,7 +32,7 @@ export function expression(time: number, motion?: Articulation) {
   const tilt = Math.sin(time * 1.47) * ease;
   const down = 0.12 * left + 0.056 * right;
   const up = 0.035 * ease * (1 - left - right);
-  const lid = 0.065 + 0.93 * blink;
+  const lid = 0.134 + 0.865 * blink;
   const brow = 0.05 + lift * 0.58 + emphasis * 0.18;
   const tension = Math.max(0, emphasis - lift) * 0.32;
   // These sculpted shapes already move the teeth, tongue and chin. Add
@@ -46,9 +46,9 @@ export function expression(time: number, motion?: Articulation) {
         0.03 * lips.U
       : 0,
     viseme_PP: 0.62 * (lips?.PP ?? 0),
-    viseme_O: 0.88 * (lips?.O ?? 0),
-    viseme_U: 0.78 * (lips?.U ?? 0),
-    viseme_aa: 0.56 * (lips?.aa ?? 0),
+    viseme_O: 0.76 * (lips?.O ?? 0),
+    viseme_U: 0.68 * (lips?.U ?? 0),
+    viseme_aa: 0.48 * (lips?.aa ?? 0),
     viseme_E: 0.72 * (lips?.E ?? 0),
     viseme_I: 0.67 * (lips?.I ?? 0),
     viseme_FF: 0.55 * (lips?.FF ?? 0),
@@ -78,9 +78,18 @@ export function expression(time: number, motion?: Articulation) {
   };
   return {
     weights,
+    // This portrait fit leaves the lower incisors high in rounded vowels.
+    // Articulate the inner jaw separately without stretching the lip opening.
+    lowerJaw: lips
+      ? 0.17 * lips.O +
+        0.13 * lips.aa +
+        0.085 * lips.E +
+        0.09 * lips.I +
+        0.12 * lips.U
+      : 0,
     pitch: 0.011 * tilt + 0.027 * follow.left - 0.045 * lift + 0.025 * emphasis,
     yaw:
-      0.04 +
+      0.018 +
       0.017 * Math.sin(time * 1.13) * ease +
       0.05 * (follow.right - follow.left),
     roll:
