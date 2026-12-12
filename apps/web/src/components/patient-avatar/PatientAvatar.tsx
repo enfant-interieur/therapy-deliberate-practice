@@ -1,11 +1,19 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { PatientPlayback } from "./PatientPlayback";
+import { useNarration } from "./narration";
 import type { PatientScene } from "./patientScene";
 
 type View = "loading" | "ready" | "portrait" | "unavailable";
 
 function AvatarStage({ speaking }: { speaking: boolean }) {
   const { t } = useTranslation();
+  const narration = useNarration();
+  const player = narration?.audio;
+  const source = narration?.source ?? null;
+  const [wave, setWave] = useState<{ source: string; bars: number[] } | null>(
+    null,
+  );
   const canvas = useRef<HTMLCanvasElement>(null);
   const scene = useRef<PatientScene | null>(null);
   const [view, setView] = useState<View>("loading");
@@ -33,12 +41,19 @@ function AvatarStage({ speaking }: { speaking: boolean }) {
       void import("./patientScene")
         .then(({ mountPatientScene }) => {
           if (controller.signal.aborted) return null;
-          return mountPatientScene(element, controller.signal, () => {
-            if (!controller.signal.aborted) {
-              clear();
-              setView("unavailable");
-            }
-          });
+          return mountPatientScene(
+            element,
+            controller.signal,
+            () => {
+              if (!controller.signal.aborted) {
+                clear();
+                setView("unavailable");
+              }
+            },
+            () => {
+              if (!controller.signal.aborted) setView("ready");
+            },
+          );
         })
         .then((renderer) => {
           if (!renderer) return;
@@ -47,7 +62,6 @@ function AvatarStage({ speaking }: { speaking: boolean }) {
             return;
           }
           scene.current = renderer;
-          setView("ready");
         })
         .catch(() => {
           if (!controller.signal.aborted) setView("unavailable");
@@ -62,35 +76,44 @@ function AvatarStage({ speaking }: { speaking: boolean }) {
   }, []);
 
   useEffect(() => {
-    scene.current?.setSpeaking(speaking);
-  }, [speaking, view]);
+    if (view !== "ready") return;
+    scene.current?.setNarration(player?.current ?? null, source, (bars) => {
+      if (source) setWave({ source, bars });
+    });
+  }, [player, source, view]);
 
   return (
-    <div className="patient-avatar-frame" data-avatar-view={view}>
-      {view !== "ready" && (
+    <>
+      <div className="patient-avatar-frame" data-avatar-view={view}>
         <img
           src="/avatars/patient-violet.webp"
           alt=""
           width="600"
           height="800"
         />
-      )}
-      <canvas
-        ref={canvas}
-        aria-hidden="true"
-        className={view === "ready" ? "is-ready" : ""}
-      />
-      <div className="patient-avatar-caption">
-        <span className="patient-avatar-name">
-          {t("practice.avatar.character")}
-        </span>
-        <span role="status">
-          {t(
-            `practice.avatar.${view === "ready" && speaking ? "speaking" : view}`,
-          )}
-        </span>
+        <canvas
+          ref={canvas}
+          aria-hidden="true"
+          className={view === "ready" ? "is-ready" : ""}
+        />
+        <div className="patient-avatar-caption">
+          <span className="patient-avatar-name">
+            {t("practice.avatar.character")}
+          </span>
+          <span role="status">
+            {t(
+              `practice.avatar.${view === "ready" && speaking ? "speaking" : view}`,
+            )}
+          </span>
+        </div>
       </div>
-    </div>
+      {narration && (
+        <PatientPlayback
+          narration={narration}
+          bars={view === "ready" && wave?.source === source ? wave.bars : null}
+        />
+      )}
+    </>
   );
 }
 

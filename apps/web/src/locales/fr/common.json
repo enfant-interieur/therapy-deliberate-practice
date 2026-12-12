@@ -925,6 +925,19 @@
       "portrait": "Portrait fixe · animations réduites",
       "unavailable": "3D indisponible · le texte et l’audio restent accessibles"
     },
+    "voice": {
+      "showText": "Afficher le texte de la patiente",
+      "hideText": "Masquer le texte de la patiente",
+      "audio": "Passer à l’audio",
+      "text": "Revenir au texte",
+      "automatic": "Lecture automatique activée pour la voix générée par IA.",
+      "play": "Écouter la patiente",
+      "pause": "Mettre l’audio en pause",
+      "seek": "Position de lecture de la voix",
+      "replay": "Réécouter depuis le début",
+      "preparing": "Préparation de la voix de la patiente…",
+      "unavailable": "Audio indisponible. Vous pouvez lire le texte de la patiente."
+    },
     "presentationMode": {
       "title": "Mode de pratique",
       "text": "Texte",

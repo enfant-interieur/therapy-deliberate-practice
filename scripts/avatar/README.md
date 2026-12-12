@@ -2,8 +2,22 @@
 
 The application serves `patient-violet.glb` and `patient-violet.webp` from its own
 origin. The 3D runtime loads only when a learner enables the patient view. The
-existing prompt audio drives the visual speaking state; this is gentle speech
-accompaniment, without phoneme alignment or a separate audio stream.
+patient view offers a separate switch to audio mode. It respects the existing
+autoplay setting. Play, pause, seek and replay use the same native audio
+element as the prompt. Switching back to text stops the voice.
+
+Once 3D is ready, the browser reads the current patient prompt from the audio
+bank. It measures root mean square amplitude in 20 ms windows, smooths the
+envelope and uses the playback position to drive jaw opening and the waveform.
+This follows speech intensity and pauses. It does not match individual phonemes.
+The offline decoder has no microphone input or audio output. Analysis accepts
+up to 6 MiB, 120 seconds and two channels at 16 kHz. Late results expire after
+five seconds. Native playback remains independent when analysis fails or the
+player uses a direct fallback URL.
+
+Rendering follows the visible media clock, capped at 30 frames per second.
+Idle scenes repaint only on changes. Reduced motion and graphics errors use
+the still portrait and keep the player controls available.
 
 The input files are the `young-violet.glb` and `young-violet.png` exports from the
 Avatar studio's generated gallery. The conversion checks their exact hashes.

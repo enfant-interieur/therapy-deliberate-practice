@@ -14,12 +14,18 @@ import {
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 
+import { followNarration } from "./speechMotion";
+import { patientFrames } from "./patientFrames";
+
 export type PatientScene = {
-  setSpeaking: (speaking: boolean) => void;
+  setNarration: (
+    audio: HTMLAudioElement | null,
+    source: string | null,
+    onWave: (levels: number[]) => void,
+  ) => void;
   dispose: () => void;
 };
 
-const MIN_FRAME_MS = 1000 / 30;
 const MAX_PIXEL_RATIO = 1.5;
 const MAX_BUFFER_WIDTH = 960;
 const MAX_BUFFER_HEIGHT = 630;
@@ -61,6 +67,7 @@ export async function mountPatientScene(
   canvas: HTMLCanvasElement,
   signal: AbortSignal,
   onContextLost: () => void,
+  onFirstFrame: () => void,
 ): Promise<PatientScene> {
   signal.throwIfAborted();
   const renderer = new WebGLRenderer({
@@ -81,10 +88,10 @@ export async function mountPatientScene(
 
   let model: Group | undefined;
   let disposed = false;
-  let speaking = false;
-  let visible = true;
-  let frame = 0;
-  let lastPaint = 0;
+  let narration: ReturnType<typeof followNarration> | undefined;
+  let visible = false;
+  let presented = false;
+  let needsResize = true;
   let observer: IntersectionObserver | undefined;
   let resizeObserver: ResizeObserver | undefined;
   const morphs: Array<{
@@ -96,44 +103,53 @@ export async function mountPatientScene(
   const center = new Vector3();
   let faceHeight = 0;
   let head: import("three").Object3D | undefined;
-  let headYaw = 0;
-  const paint = (time: number) => {
-    if (!model || disposed || !visible || document.hidden) return;
-    const seconds = time / 1000;
-    // This is a visual accompaniment to existing audio, not phoneme alignment.
-    const jaw = speaking
-      ? 0.06 + 0.19 * Math.abs(Math.sin(seconds * 11) * Math.cos(seconds * 3.7))
-      : 0;
-    const blink = speaking
-      ? Math.max(0.08, 1 - Math.abs((seconds % 4.7) - 4.4) / 0.1)
-      : 0.08;
+  const rest = new Vector3();
+  const active = () => narration?.active() ?? false;
+  const paint = () => {
+    if (!model || disposed) return;
+    if (needsResize && !resize()) return;
+    const pose = active() ? narration?.pose() : undefined;
+    const seconds = pose?.time ?? 0;
+    const energy = pose?.energy ?? 0;
+    // Limit the fitted rig's opening so loud peaks don't expose the tongue.
+    const jaw = energy * 0.34;
+    // A brief close and slower release. All motion follows the media clock.
+    const phase = (seconds + 1.4) % 4.65;
+    const lid = Math.max(
+      0,
+      1 - Math.abs(phase - 4.35) / (phase < 4.35 ? 0.09 : 0.15),
+    );
+    const blink = 0.08 + 0.9 * lid * lid * (3 - 2 * lid);
     for (const target of morphs) {
       if (target.jaw !== undefined) target.weights[target.jaw] = jaw;
       if (target.left !== undefined) target.weights[target.left] = blink;
       if (target.right !== undefined) target.weights[target.right] = blink;
     }
-    if (head)
-      head.rotation.y =
-        headYaw + 0.04 + (speaking ? Math.sin(seconds * 1.2) * 0.037 : 0);
+    if (head) {
+      const ease = Math.min(1, seconds / 0.4);
+      head.rotation.set(
+        rest.x + Math.sin(seconds * 2.1) * 0.014 * ease + energy * 0.009,
+        rest.y + 0.04 + Math.sin(seconds * 1.13) * 0.025 * ease,
+        rest.z + Math.sin(seconds * 0.87) * 0.012 * ease,
+      );
+    }
     renderer.render(scene, camera);
-    lastPaint = time;
+    if (!presented) {
+      presented = true;
+      onFirstFrame();
+    }
   };
-  const animate = (time: number) => {
-    frame = 0;
-    if (!speaking || disposed || !visible || document.hidden) return;
-    if (time - lastPaint >= MIN_FRAME_MS) paint(time);
-    frame = requestAnimationFrame(animate);
-  };
-  const sync = () => {
-    cancelAnimationFrame(frame);
-    frame = 0;
-    paint(performance.now());
-    if (speaking && visible && !document.hidden && !disposed)
-      frame = requestAnimationFrame(animate);
-  };
+  const frames = patientFrames(
+    () => visible && !document.hidden && !disposed,
+    active,
+    paint,
+  );
   const resize = () => {
     const { width, height } = canvas.getBoundingClientRect();
-    if (!model || disposed || width < 1 || height < 1) return;
+    if (width < 1 || height < 1) {
+      return false;
+    }
+    needsResize = false;
     camera.aspect = width / height;
     camera.position.set(
       center.x,
@@ -152,7 +168,7 @@ export async function mountPatientScene(
       ),
     );
     renderer.setSize(width, height, false);
-    paint(performance.now());
+    return true;
   };
   const lost = (event: Event) => {
     event.preventDefault();
@@ -161,12 +177,13 @@ export async function mountPatientScene(
   const dispose = () => {
     if (disposed) return;
     disposed = true;
-    cancelAnimationFrame(frame);
+    narration?.dispose();
+    frames.dispose();
     observer?.disconnect();
     resizeObserver?.disconnect();
     signal.removeEventListener("abort", dispose);
     canvas.removeEventListener("webglcontextlost", lost);
-    document.removeEventListener("visibilitychange", sync);
+    document.removeEventListener("visibilitychange", frames.request);
     if (model) releaseModel(model);
     renderer.dispose();
   };
@@ -189,7 +206,7 @@ export async function mountPatientScene(
     model.updateMatrixWorld(true);
     head = model.getObjectByName("Head");
     if (!head) throw new Error("avatar_rig_missing");
-    headYaw = head.rotation.y;
+    rest.set(head.rotation.x, head.rotation.y, head.rotation.z);
     head.getWorldPosition(center);
     // Framing is calibrated to this asset's MPFB head rig, in metres.
     faceHeight = 0.26;
@@ -212,18 +229,23 @@ export async function mountPatientScene(
       throw new Error("avatar_speech_rig_missing");
     observer = new IntersectionObserver(([entry]) => {
       visible = Boolean(entry?.isIntersecting);
-      sync();
+      frames.request();
     });
     observer.observe(canvas);
-    resizeObserver = new ResizeObserver(resize);
+    resizeObserver = new ResizeObserver(() => {
+      needsResize = true;
+      frames.request();
+    });
     resizeObserver.observe(canvas);
-    document.addEventListener("visibilitychange", sync);
-    resize();
+    document.addEventListener("visibilitychange", frames.request);
     return {
-      setSpeaking: (active) => {
-        if (active === speaking) return;
-        speaking = active;
-        sync();
+      setNarration: (audio, source, onWave) => {
+        narration?.dispose();
+        narration =
+          audio && source
+            ? followNarration(audio, source, frames.request, onWave)
+            : undefined;
+        frames.request();
       },
       dispose,
     };

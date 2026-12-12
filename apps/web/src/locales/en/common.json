@@ -925,6 +925,19 @@
       "portrait": "Still portrait · reduced motion",
       "unavailable": "3D unavailable · text and audio still work"
     },
+    "voice": {
+      "showText": "Show patient text",
+      "hideText": "Hide patient text",
+      "audio": "Switch to audio",
+      "text": "Back to text",
+      "automatic": "Auto-play is on for the AI-generated patient voice.",
+      "play": "Play patient audio",
+      "pause": "Pause patient audio",
+      "seek": "Patient audio position",
+      "replay": "Replay from the start",
+      "preparing": "Preparing the patient’s voice…",
+      "unavailable": "Audio is unavailable. You can read the prompt instead."
+    },
     "presentationMode": {
       "title": "Practice mode",
       "text": "Text",

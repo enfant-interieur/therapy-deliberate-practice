@@ -22,6 +22,8 @@ import {
   usePrepareLocalPracticeMutation,
   useStartSessionMutation,
 } from "../store/api";
+import { PatientInteraction } from "../components/patient-avatar/PatientInteraction";
+import { useNarrationSource } from "../components/patient-avatar/narration";
 import { PatientAvatar } from "../components/patient-avatar/PatientAvatar";
 import { OpenAiAccessDialog } from "../components/OpenAiAccessDialog";
 import { PracticeCreditQuote } from "../credits/PracticeCreditQuote";
@@ -270,8 +272,8 @@ export const PracticePage = () => {
       ? getPatientAudioEntry(taskId, currentExampleId)
       : undefined;
   const patientAudioStatus = currentAudioEntry?.status ?? "idle";
-  const patientAudioUrl =
-    currentAudioEntry?.blobUrl ?? currentAudioEntry?.audioUrl ?? null;
+  const { source: patientAudioUrl, onPlay: keepPatientSource } =
+    useNarrationSource(currentAudioEntry);
   const patientCacheKey = currentAudioEntry?.cacheKey ?? null;
   const patientAudioError = currentAudioEntry?.error ?? null;
   const hasCoachReview = Boolean(practice.evaluation);
@@ -820,7 +822,8 @@ export const PracticePage = () => {
   useEffect(() => {
     if (practiceMode !== "real_time") return;
     if (!autoPlayPatientAudio) return;
-    if (patientAudioStatus !== "ready") return;
+    if (patientAudioStatus !== "ready" || !patientAudioUrl?.startsWith("blob:"))
+      return;
     if (!patientAudioRef.current) return;
     if (!taskId || !currentExampleId) return;
     if (autoPlayedOnceRef.current === patientKey) return;
@@ -837,6 +840,7 @@ export const PracticePage = () => {
     autoPlayPatientAudio,
     currentExampleId,
     patientAudioStatus,
+    patientAudioUrl,
     playPatientAudio,
     patientKey,
     practiceMode,
@@ -1770,6 +1774,7 @@ export const PracticePage = () => {
 
   const handlePracticeModeChange = (mode: "standard" | "real_time") => {
     if (isPracticeTransitionLocked || mode === practiceMode) return;
+    if (mode === "standard") stopPatientAudio(patientAudioRef.current);
     invalidateActiveWork();
     setPracticeMode(mode);
   };
@@ -2116,7 +2121,17 @@ export const PracticePage = () => {
             </div>
           </details>
         </div>
-        <div className="space-y-6">
+        <PatientInteraction
+          narration={{
+            audio: patientAudioRef,
+            source: practiceMode === "real_time" ? patientAudioUrl : null,
+            audioMode: practiceMode === "real_time",
+            autoPlay: autoPlayPatientAudio,
+            failed: patientAudioStatus === "error",
+            locked: isPracticeTransitionLocked || !currentItem,
+            switchMode: handlePracticeModeChange,
+          }}
+        >
           <PatientAvatar
             speaking={practiceMode === "real_time" && patientSpeaking}
           />
@@ -2260,8 +2275,8 @@ export const PracticePage = () => {
                   onClick={() => setHidePatientText((prev) => !prev)}
                 >
                   {hidePatientText
-                    ? t("practice.showTranscript")
-                    : t("practice.hideTranscript")}
+                    ? t("practice.voice.showText")
+                    : t("practice.voice.hideText")}
                 </button>
                 {patientSpeaking && (
                   <span className="text-amber-200">
@@ -2269,7 +2284,8 @@ export const PracticePage = () => {
                   </span>
                 )}
               </div>
-              <div className="mt-5 space-y-4">
+              {/* Keep pack progress inline so the learner can still use the prompt. */}
+              <div className="mt-5 space-y-4 [&>.fixed]:contents">
                 {/*<TalkingPatientCanvas*/}
                 {/*  text={patientLine}*/}
                 {/*  play={patientPlay}*/}
@@ -2278,7 +2294,10 @@ export const PracticePage = () => {
                 {/*/>*/}
                 {showWarmupRing && (
                   <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-sm transition-opacity">
-                    <div className="flex items-center gap-4 rounded-2xl border border-white/10 bg-slate-950/80 px-4 py-3 shadow-[0_0_30px_rgba(196,170,250,0.35)]">
+                    <div
+                      role="status"
+                      className="flex items-center gap-4 rounded-2xl border border-white/10 bg-slate-950/80 px-4 py-3 shadow-[0_0_30px_rgba(196,170,250,0.35)]"
+                    >
                       <svg
                         className="h-12 w-12 -rotate-90"
                         viewBox="0 0 42 42"
@@ -2330,12 +2349,18 @@ export const PracticePage = () => {
                   <div className="space-y-3">
                     <audio
                       ref={patientAudioRef}
+                      aria-label={t("practice.patientAudio")}
                       className="audio-player w-full"
                       controls
                       preload="auto"
                       playsInline
                       src={patientAudioUrl}
+                      onError={() => {
+                        setPatientSpeaking(false);
+                        setCanRecord(true);
+                      }}
                       onPlay={() => {
+                        keepPatientSource();
                         playTokenRef.current += 1;
                         playAbortRef.current?.abort();
                         playAbortRef.current = null;
@@ -2793,7 +2818,7 @@ export const PracticePage = () => {
               )}
             </div>
           )}
-        </div>
+        </PatientInteraction>
       </section>
 
       {practice.evaluation && (
