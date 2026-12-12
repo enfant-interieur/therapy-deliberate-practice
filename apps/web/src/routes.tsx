@@ -1,6 +1,11 @@
 import { usePublishedLibrary } from "./pages/library/usePublishedLibrary";
 import { lazy, Suspense, type ReactNode } from "react";
-import { Link, Navigate, createBrowserRouter } from "react-router-dom";
+import {
+  Link,
+  Navigate,
+  createBrowserRouter,
+  useSearchParams,
+} from "react-router-dom";
 import { AppShell } from "./components/AppShell";
 import { AdminRouteGuard } from "./components/AdminRouteGuard";
 import { LocalizedText } from "./components/LocalizedText";
@@ -171,13 +176,22 @@ const LibraryEntry = () => {
   return loadRoute(<LibraryPage catalogue={catalogue} />);
 };
 
+// AppShell handles sign-in callbacks at the site root. Don't mount the
+// catalogue or normalize the URL before it reads the return destination.
+const HomeRoute = () => {
+  const [params] = useSearchParams();
+  if (params.get("error") || params.has("error_description"))
+    return <RouteLoading />;
+  return <LibraryEntry />;
+};
+
 export const router = createBrowserRouter([
   {
     path: "/",
     element: <AppShell />,
     errorElement: <RouteErrorPage />,
     children: [
-      { index: true, element: <LibraryEntry /> },
+      { index: true, element: <HomeRoute /> },
       { path: "tasks/:id", element: loadRoute(<ExerciseDetailPage />) },
       { path: "login", element: loadRoute(<LoginPage key="signin" />) },
       {
