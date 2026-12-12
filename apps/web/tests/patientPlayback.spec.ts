@@ -339,3 +339,44 @@ test("a late bank download respects direct playback, then restores autoplay on t
   await expect(native).toHaveJSProperty("paused", false);
   expect(bankDownloads).toBe(1);
 });
+
+test("retrying feedback after changing playback keeps the original attempt mode and patient cue", async ({
+  page,
+}) => {
+  await installPractice(page);
+  const bodies: Array<Record<string, unknown>> = [];
+  const text = "I hear how much this matters to you.";
+  await page.route("**/api/v1/practice/run", (r) => {
+    bodies.push(r.request().postDataJSON());
+    return fulfillJson(r, {
+      attemptId: "voice-before-text",
+      requestId: "feedback",
+      score_trust: "cloud_trusted",
+      transcript: { text },
+      errors: [{ stage: "scoring", message: "Interrupted feedback." }],
+    });
+  });
+  await page.goto("/practice/voice-task?session=demo");
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  await button("Audio").click();
+  const player = page.locator("audio[controls]");
+  await expect(player).toHaveAttribute("src", /^blob:/);
+  await player.evaluate((audio: HTMLAudioElement) => audio.pause());
+  await page.getByRole("radio", { name: /^Type/ }).check();
+  await page.getByLabel("Written response", { exact: true }).fill(text);
+  await button("Evaluate written response").click();
+  await expect(button("Retry feedback")).toBeVisible();
+  await button("Text").click();
+  await expect(player).toHaveCount(0);
+  await button("Retry feedback").click();
+  await expect.poll(() => bodies.length).toBe(2);
+  expect(bodies[0]).toMatchObject({
+    practice_mode: "real_time",
+    turn_context: {
+      patient_cache_key: clip.cache_key,
+      patient_statement_id: item.example_id,
+    },
+  });
+  expect(bodies[1]).toEqual({ ...bodies[0], attempt_id: "voice-before-text" });
+});
