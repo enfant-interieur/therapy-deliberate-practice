@@ -27,6 +27,7 @@ import {
 import { Tooltip } from "./Tooltip";
 import { Drawer } from "./Drawer";
 import { useMediaQuery } from "../hooks/useMediaQuery";
+import { practiceTaskId } from "../utils/exerciseDestination";
 import { safeInternalReturnTo } from "../utils/safeReturnTo";
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
@@ -211,7 +212,12 @@ export const AppShell = () => {
     );
     dispatch(hydrateSettings(settings));
     closeAiSetup();
-    if (settings.aiMode === STUDIO_CREDITS_MODE) navigate("/credits");
+    if (settings.aiMode === STUDIO_CREDITS_MODE) {
+      const task = practiceTaskId(location.pathname);
+      navigate("/credits", {
+        state: task ? { practicePath: "/practice/" + task } : null,
+      });
+    }
   };
 
   const handleDrawerMinigames = () => {
@@ -608,7 +614,17 @@ export const AppShell = () => {
             {t("auth.errors.signOut")}
           </p>
         )}
-        <Outlet context={{ openAiSetup }} />
+        <Outlet
+          context={{
+            openAiSetup,
+            needsConnection: Boolean(
+              isAuthenticated &&
+              settingsData &&
+              !hasInferenceSetup(settingsData) &&
+              !shouldOfferSetup,
+            ),
+          }}
+        />
       </main>
     </div>
   );

@@ -1,0 +1,74 @@
+.sound-check {
+  margin: auto;
+  width: min(31rem, calc(100vw - 2rem));
+  max-width: none;
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--studio-control-edge);
+  border-radius: 1.4rem;
+  background: linear-gradient(135deg, #31243e, #232137);
+  color: var(--studio-paper);
+  padding: clamp(1.25rem, 4vw, 2rem);
+  box-shadow: 0 2rem 5rem #10091cb0;
+}
+.sound-check::backdrop {
+  background: #140d22c9;
+  backdrop-filter: blur(5px);
+}
+.sound-check h2 {
+  font-size: clamp(1.9rem, 4vw, 2.4rem);
+  outline: none;
+  margin: 0.5rem 0 0.75rem;
+}
+.sound-check h2 + p {
+  color: var(--studio-secondary-text);
+  font-size: 0.95rem;
+  line-height: 1.55;
+}
+.sound-check-actions,
+.sound-check footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: stretch;
+}
+.sound-check-actions {
+  margin: 1.25rem 0 1rem;
+}
+.sound-check-actions button {
+  flex: 1 1 10.5rem;
+}
+.sound-check button {
+  min-height: 2.85rem;
+  font-weight: 600;
+  font-size: 0.92rem;
+  line-height: 1.4;
+}
+.sound-check button:disabled {
+  opacity: 0.55;
+}
+.sound-check-meter {
+  height: 0.65rem;
+  border-radius: 1rem;
+  background: #161222;
+  overflow: hidden;
+}
+.sound-check-meter span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #9781cf, #ffceaa);
+  border-radius: inherit;
+}
+.sound-check .sound-check-state {
+  margin: 0.85rem 0 1.25rem;
+  min-height: 4.2em;
+  font-size: 0.93rem;
+  line-height: 1.45;
+}
+.sound-check-type {
+  color: var(--studio-accent);
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+  padding: 0 0.5rem;
+}

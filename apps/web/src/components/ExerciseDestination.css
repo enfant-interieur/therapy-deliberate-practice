@@ -1,0 +1,134 @@
+.exercise-destination {
+  display: flex;
+  gap: 0.65rem;
+  align-items: center;
+  background: #f0e9f4;
+  color: #402954;
+  padding: 0.65rem 0.95rem;
+  margin-top: 1rem;
+  border-radius: 0.9rem;
+  overflow-wrap: anywhere;
+}
+.exercise-destination svg {
+  flex: none;
+}
+.exercise-destination span {
+  display: block;
+  font-size: 0.7rem;
+  line-height: 1.45;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+}
+.exercise-destination strong,
+.exercise-destination a {
+  font-size: 0.96rem;
+  font-weight: 650;
+  line-height: 1.4;
+}
+.exercise-destination a {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  text-decoration-color: #ab94bd;
+}
+.exercise-destination a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 0.9rem;
+}
+.exercise-destination:has(a) {
+  position: relative;
+  min-height: 3.9rem;
+}
+.exercise-destination:has(a:hover) {
+  background: #e9def0;
+}
+.ai-setup-dialog .exercise-destination {
+  background: #ffffff0c;
+  color: var(--studio-paper);
+  border: 1px solid var(--studio-line);
+}
+.ai-setup-dialog .exercise-destination :is(span, svg) {
+  color: var(--studio-accent);
+}
+.account-progress {
+  margin: 1rem 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.3rem;
+  color: var(--auth-muted);
+  font-size: 0.8rem;
+  font-weight: 530;
+}
+.account-progress li {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.account-progress span {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.45rem;
+  height: 1.45rem;
+  border-radius: 50%;
+  background: #ede6ee;
+  font-weight: 650;
+}
+.account-progress [aria-current] {
+  color: var(--auth-ink);
+  font-weight: 690;
+}
+.account-progress [aria-current] span {
+  background: #4b345f;
+  color: white;
+}
+.account-progress .done span {
+  background: #dcece3;
+  color: #23583b;
+}
+.auth-form-content:has(.account-progress, .exercise-destination) .auth-form {
+  gap: 0.95rem;
+  margin-top: 1.15rem;
+}
+.auth-form-content:has(.account-progress, .exercise-destination) .auth-switch {
+  margin-top: 0.85rem;
+  padding-top: 0.45rem;
+}
+.auth-layout:has(.account-progress, .exercise-destination) .auth-form-panel {
+  padding-block: 1.55rem;
+}
+.auth-confirmation .verification-guide {
+  font-weight: 550;
+  color: var(--auth-ink);
+  font-size: 0.94rem;
+}
+@media (max-width: 480px) {
+  .auth-layout:has(.account-progress, .exercise-destination) .auth-form-panel {
+    padding: 1.15rem;
+  }
+  .account-progress {
+    font-size: 0.74rem;
+  }
+  .account-progress li {
+    flex-direction: column;
+    flex: 1;
+    text-align: center;
+  }
+  .auth-form-content:has(.account-progress, .exercise-destination)
+    .auth-heading
+    p {
+    font-size: 0.87rem;
+    line-height: 1.42;
+  }
+  .auth-form-content:has(.account-progress, .exercise-destination)
+    .auth-form
+    input {
+    min-height: 2.8rem;
+    padding: 0.55rem 0.75rem;
+  }
+}

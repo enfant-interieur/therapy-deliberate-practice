@@ -267,3 +267,26 @@ button.ai-setup-path--primary:hover:not(:disabled) {
     right: 0.55rem;
   }
 }
+.ai-setup-choice-footer:has(p) {
+  align-items: center;
+  gap: 0.55rem 1rem;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.ai-setup-choice-footer p {
+  color: var(--studio-secondary-text);
+  font-size: 0.84rem;
+  flex: 1 1 13rem;
+  line-height: 1.45;
+}
+.ai-setup-dialog:has(.exercise-destination) .ai-setup-art {
+  height: clamp(3rem, 10vh, 6rem);
+}
+@media (max-width: 600px) {
+  .ai-setup-dialog:has(.exercise-destination) .ai-setup-art {
+    display: none;
+  }
+  .ai-setup-dialog .ai-setup-path {
+    min-height: 0;
+  }
+}

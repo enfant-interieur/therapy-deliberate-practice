@@ -4,6 +4,21 @@ import { PatientPlayback } from "./PatientPlayback";
 import { useNarration } from "./narration";
 import type { PatientScene } from "./patientScene";
 
+async function loadPatientModel(signal: AbortSignal) {
+  const response = await fetch("/avatars/patient-violet.glb", {
+    signal,
+    redirect: "error",
+    mode: "same-origin",
+  });
+  const limit = 2 * 1024 * 1024;
+  if (!response.ok || Number(response.headers.get("Content-Length")) > limit)
+    throw new Error("avatar_asset_unavailable");
+  const data = await response.arrayBuffer();
+  if (!data.byteLength || data.byteLength > limit)
+    throw new Error("avatar_asset_invalid");
+  return data;
+}
+
 type View = "loading" | "ready" | "portrait" | "unavailable";
 
 function AvatarStage({ speaking }: { speaking: boolean }) {
@@ -38,12 +53,22 @@ function AvatarStage({ speaking }: { speaking: boolean }) {
       const controller = new AbortController();
       pending = controller;
       setView("loading");
-      void import("./patientScene")
-        .then(({ mountPatientScene }) => {
+      // Start both transfers on explicit opt-in. Skip a cancelled mount before
+      // starting network work, including React's development-only effect replay.
+      void Promise.resolve()
+        .then(() => {
+          controller.signal.throwIfAborted();
+          return Promise.all([
+            import("./patientScene"),
+            loadPatientModel(controller.signal),
+          ]);
+        })
+        .then(([{ mountPatientScene }, model]) => {
           if (controller.signal.aborted) return null;
           return mountPatientScene(
             element,
             controller.signal,
+            model,
             () => {
               if (!controller.signal.aborted) {
                 clear();
@@ -64,7 +89,10 @@ function AvatarStage({ speaking }: { speaking: boolean }) {
           scene.current = renderer;
         })
         .catch(() => {
-          if (!controller.signal.aborted) setView("unavailable");
+          if (!controller.signal.aborted) {
+            controller.abort();
+            setView("unavailable");
+          }
         });
     };
     load();

@@ -9,8 +9,8 @@ import {
   type PracticeRunResponse,
 } from "@deliberate/shared";
 import {
+  type PracticeSessionSummary,
   type LocalPracticePreparation,
-  type PracticeSessionItem,
   useCommitLocalPracticeMutation,
   useGetTaskQuery,
   useGetStudioCreditsQuery,
@@ -38,6 +38,13 @@ import {
   creditRequestFingerprint,
   prepareCreditRecording,
 } from "../credits/creditRecording";
+import {
+  PracticeColumns,
+  PracticeNavigation,
+  JumpBack,
+} from "../components/practice/PracticeNavigation";
+import { SoundCheck } from "../components/practice/SoundCheck";
+import { initialPosition } from "../utils/practicePosition";
 import { PracticeJourney } from "../components/PracticeJourney";
 import { StatusPill } from "../components/StatusPill";
 import { Spinner } from "../components/Spinner";
@@ -107,7 +114,7 @@ const blobToBase64 = (blob: Blob, errorMessage: string) =>
 export const PracticePage = () => {
   const { t, i18n } = useTranslation();
   const { taskId } = useParams();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const requestedSessionId = searchParams.get("session");
   const { data: task } = useGetTaskQuery({ id: taskId ?? "" });
   const [startSession, { isLoading: isStartingSession }] =
@@ -145,14 +152,15 @@ export const PracticePage = () => {
     useCheckStudioCreditFeedbackMutation();
   const creditSubmitInFlight = useRef(false);
   const {
-    data: sessionHistory = [],
-    isLoading: isLoadingSessions,
+    currentData: sessionHistory = [],
+    isFetching: isLoadingSessions,
+    isError: sessionsUnavailable,
     refetch: refetchSessions,
   } = useGetPracticeSessionsQuery({ task_id: taskId }, { skip: !taskId });
-  const { data: sessionAttempts = [] } = useGetPracticeSessionAttemptsQuery(
-    practice.sessionId ?? "",
-    { skip: !practice.sessionId },
-  );
+  const { currentData: sessionAttempts = [] } =
+    useGetPracticeSessionAttemptsQuery(practice.sessionId ?? "", {
+      skip: !practice.sessionId,
+    });
   const [error, setError] = useState<string | null>(null);
   const [responseErrors, setResponseErrors] = useState<Array<{
     stage: string;
@@ -243,6 +251,17 @@ export const PracticePage = () => {
     isProcessing ||
     (evaluationStatus === "error" && Boolean(practice.currentAttemptId));
   const currentItem = practice.sessionItems[practice.currentIndex];
+  const [checkingItem, setCheckingItem] = useState<string | null>(null);
+  const closeSoundCheck = useCallback(() => setCheckingItem(null), []);
+  const focusTypedResponse = useRef(false);
+  useEffect(() => {
+    if (responseInputMode !== "typed" || !focusTypedResponse.current) return;
+    const frame = window.requestAnimationFrame(() => {
+      focusTypedResponse.current = false;
+      document.getElementById("typed-practice-response")?.focus();
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [responseInputMode]);
   const currentExampleId = currentItem?.example_id;
   const creditInputMode = responseInputMode === "spoken" ? "audio" : "typed";
   const creditCeiling = creditWallet?.ceilingMicros[creditInputMode];
@@ -443,6 +462,7 @@ export const PracticePage = () => {
   }, [cancelMicRecorder]);
 
   const resetSessionUI = useCallback(() => {
+    setCheckingItem(null);
     invalidateActiveWork();
     setError(null);
     setResponseErrors(null);
@@ -462,15 +482,25 @@ export const PracticePage = () => {
     autoPlayedOnceRef.current = null;
   }, [invalidateActiveWork, patientAudioBank, practiceMode]);
 
+  const openedRoute = useRef<string | null>(null);
+  const startingFor = useRef<string | null>(null);
   const startNewSession = useCallback(async () => {
-    if (!taskId) return;
+    if (!taskId || startingFor.current === taskId) return;
+    startingFor.current = taskId;
     invalidateActiveWork();
+    const generation = transitionGenerationRef.current;
     try {
       const result = await startSession({
         mode: "single_task",
         task_id: taskId,
         item_count: 5,
       }).unwrap();
+      if (transitionGenerationRef.current !== generation) return;
+      if (requestedSessionId) {
+        const params = new URLSearchParams(searchParams);
+        params.delete("session");
+        setSearchParams(params, { replace: true });
+      }
       dispatch(resetSessionState());
       dispatch(
         setSession({ sessionId: result.session_id, items: result.items }),
@@ -479,11 +509,17 @@ export const PracticePage = () => {
       resetSessionUI();
       await refetchSessions();
     } catch {
-      setError(t("practice.error.sessionFailed"));
+      if (transitionGenerationRef.current === generation)
+        setError(t("practice.error.sessionFailed"));
+    } finally {
+      if (startingFor.current === taskId) startingFor.current = null;
     }
   }, [
     dispatch,
     invalidateActiveWork,
+    searchParams,
+    setSearchParams,
+    requestedSessionId,
     refetchSessions,
     resetSessionUI,
     startSession,
@@ -505,6 +541,7 @@ export const PracticePage = () => {
         clearPracticeSessionDrafts(window.localStorage, userId, sessionId);
       }
       if (practice.sessionId === sessionId) {
+        openedRoute.current = null;
         dispatch(resetSessionState());
       }
       await refetchSessions();
@@ -524,23 +561,16 @@ export const PracticePage = () => {
   ]);
 
   const loadSession = useCallback(
-    (
-      sessionId: string,
-      items: PracticeSessionItem[],
-      fallbackIndex: number,
-    ) => {
+    (session: PracticeSessionSummary) => {
+      let saved: string | null = null;
+      try {
+        saved = window.localStorage.getItem(sessionIndexKey(session.id));
+      } catch {
+        // Storage may be blocked. The server still knows which items are complete.
+      }
       dispatch(resetSessionState());
-      dispatch(setSession({ sessionId, items }));
-      const cachedIndex = Number(
-        window.localStorage.getItem(sessionIndexKey(sessionId)),
-      );
-      const safeIndex =
-        Number.isFinite(cachedIndex) &&
-        cachedIndex >= 0 &&
-        cachedIndex < items.length
-          ? cachedIndex
-          : fallbackIndex;
-      dispatch(setCurrentIndex(safeIndex));
+      dispatch(setSession({ sessionId: session.id, items: session.items }));
+      dispatch(setCurrentIndex(initialPosition(session, saved)));
       resetSessionUI();
     },
     [dispatch, resetSessionUI, sessionIndexKey],
@@ -567,61 +597,30 @@ export const PracticePage = () => {
   }, [dispatch, taskId]);
 
   useEffect(() => {
-    if (!taskId) return;
-    if (!requestedSessionId) return;
-    if (isLoadingSessions) return;
-    const requestedSession = sessionHistory.find(
-      (session) => session.id === requestedSessionId,
-    );
-    if (!requestedSession) return;
-    if (isSessionCorrupted(requestedSession)) {
-      if (!practice.sessionId) {
-        void startNewSession();
-      }
+    if (!taskId || !userId || isLoadingSessions || sessionsUnavailable) return;
+    const route = JSON.stringify([userId, taskId, requestedSessionId]);
+    if (openedRoute.current === route && practice.sessionId) return;
+    const requested = requestedSessionId
+      ? sessionHistory.find((s) => s.id === requestedSessionId)
+      : null;
+    const selection = requested ?? latestSession;
+    if (
+      practice.sessionId &&
+      (!requested || requested.id === practice.sessionId)
+    ) {
+      openedRoute.current = route;
       return;
     }
-    if (practice.sessionId === requestedSession.id) return;
-    const fallbackIndex = Math.min(
-      requestedSession.completed_count,
-      Math.max(requestedSession.items.length - 1, 0),
-    );
-    loadSession(requestedSession.id, requestedSession.items, fallbackIndex);
+    if (selection && !isSessionCorrupted(selection)) {
+      openedRoute.current = route;
+      loadSession(selection);
+    } else if (openedRoute.current !== route) {
+      openedRoute.current = route;
+      void startNewSession();
+    }
   }, [
     isLoadingSessions,
-    isSessionCorrupted,
-    loadSession,
-    practice.sessionId,
-    requestedSessionId,
-    sessionHistory,
-    startNewSession,
-    taskId,
-  ]);
-
-  useEffect(() => {
-    if (!taskId) return;
-    if (practice.sessionId) return;
-    if (isLoadingSessions) return;
-    if (requestedSessionId) {
-      const requestedSession = sessionHistory.find(
-        (session) => session.id === requestedSessionId,
-      );
-      if (requestedSession) return;
-    }
-    if (latestSession) {
-      if (isSessionCorrupted(latestSession)) {
-        void startNewSession();
-        return;
-      }
-      const fallbackIndex = Math.min(
-        latestSession.completed_count,
-        Math.max(latestSession.items.length - 1, 0),
-      );
-      loadSession(latestSession.id, latestSession.items, fallbackIndex);
-      return;
-    }
-    void startNewSession();
-  }, [
-    isLoadingSessions,
+    sessionsUnavailable,
     isSessionCorrupted,
     latestSession,
     loadSession,
@@ -630,14 +629,19 @@ export const PracticePage = () => {
     sessionHistory,
     startNewSession,
     taskId,
+    userId,
   ]);
 
   useEffect(() => {
     if (!practice.sessionId) return;
-    window.localStorage.setItem(
-      sessionIndexKey(practice.sessionId),
-      practice.currentIndex.toString(),
-    );
+    try {
+      window.localStorage.setItem(
+        sessionIndexKey(practice.sessionId),
+        practice.currentIndex.toString(),
+      );
+    } catch {
+      // A failed local write must not interrupt practice.
+    }
   }, [practice.currentIndex, practice.sessionId, sessionIndexKey]);
 
   useEffect(() => {
@@ -1782,18 +1786,27 @@ export const PracticePage = () => {
   };
 
   return (
-    <div className="space-y-8">
+    <div className="practice-page space-y-8">
       <div className="studio-hero">
         <p className="studio-eyebrow">{t("studio.practice.kicker")}</p>
         <h1 className="studio-heading mt-3 text-3xl sm:text-4xl">
           {task?.title ?? t("practice.loadingExercise")}
         </h1>
+        <PracticeNavigation locked={isPracticeTransitionLocked} />
+        {sessionsUnavailable && !practice.sessionId && (
+          <div role="alert" className="practice-connect">
+            <p>{t("firstPractice.historyError")}</p>
+            <button type="button" onClick={() => void refetchSessions()}>
+              {t("firstPractice.retry")}
+            </button>
+          </div>
+        )}
         <div className="mt-6">
           <PracticeJourney active={practice.evaluation ? 2 : 1} />
         </div>
       </div>
-      <section className="grid gap-8 lg:grid-cols-[1fr_1.2fr]">
-        <div className="space-y-6">
+      <PracticeColumns>
+        <div className="min-w-0 space-y-6" key="reference">
           <details className="group rounded-3xl border border-white/10 bg-slate-900/60 p-6">
             <summary className="flex cursor-pointer items-center justify-between gap-3 text-lg font-semibold text-white">
               <span>{task?.title ?? t("practice.loadingExercise")}</span>
@@ -1832,11 +1845,20 @@ export const PracticePage = () => {
               </div>
             </div>
           </details>
-          <div className="rounded-3xl border border-white/10 bg-slate-900/60 p-6">
+          <div
+            id="practice-criteria"
+            role="region"
+            tabIndex={-1}
+            aria-label={t("practice.taskCriteria")}
+            className="rounded-3xl border border-white/10 bg-slate-900/60 p-6"
+          >
             <div>
-              <p className="text-xs uppercase tracking-[0.3em] text-teal-300">
-                {t("practice.taskCriteria")}
-              </p>
+              <div className="flex flex-wrap items-center justify-between gap-x-3">
+                <p className="text-xs uppercase tracking-[0.3em] text-teal-300">
+                  {t("practice.taskCriteria")}
+                </p>
+                <JumpBack toPrompt />
+              </div>
               <div className="mt-4 space-y-3">
                 {task?.criteria?.map((criterion, index) => (
                   <div
@@ -2047,10 +2069,6 @@ export const PracticePage = () => {
               {sessionHistory.map((session) => {
                 const isActive = session.id === practice.sessionId;
                 const isCorrupted = corruptedSessionIds.has(session.id);
-                const fallbackIndex = Math.min(
-                  session.completed_count,
-                  Math.max(session.items.length - 1, 0),
-                );
                 return (
                   <div
                     key={session.id}
@@ -2063,9 +2081,17 @@ export const PracticePage = () => {
                     <button
                       type="button"
                       className="flex-1 px-4 py-3 text-left transition hover:border-white/30 disabled:cursor-not-allowed disabled:opacity-60"
-                      onClick={() =>
-                        loadSession(session.id, session.items, fallbackIndex)
-                      }
+                      onClick={() => {
+                        if (
+                          requestedSessionId &&
+                          requestedSessionId !== session.id
+                        ) {
+                          const nextParams = new URLSearchParams(searchParams);
+                          nextParams.set("session", session.id);
+                          setSearchParams(nextParams, { replace: true });
+                        }
+                        loadSession(session);
+                      }}
                       disabled={isCorrupted || isPracticeTransitionLocked}
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -2124,6 +2150,7 @@ export const PracticePage = () => {
           </details>
         </div>
         <PatientInteraction
+          key="patient"
           narration={{
             audio: patientAudioRef,
             source: patientAudioUrl,
@@ -2138,7 +2165,13 @@ export const PracticePage = () => {
             speaking={practiceMode === "real_time" && patientSpeaking}
           />
           {practiceMode === "standard" ? (
-            <div className="relative rounded-3xl border border-white/10 bg-gradient-to-br from-slate-900/80 via-slate-950/90 to-slate-900/70 p-6 shadow-[0_20px_60px_-30px_rgba(15,23,42,0.8)]">
+            <div
+              id="current-prompt"
+              tabIndex={-1}
+              role="region"
+              aria-label={t("practice.patientPrompt")}
+              className="relative rounded-3xl border border-white/10 bg-gradient-to-br from-slate-900/80 via-slate-950/90 to-slate-900/70 p-6 shadow-[0_20px_60px_-30px_rgba(15,23,42,0.8)]"
+            >
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <p className="text-xs uppercase tracking-[0.3em] text-teal-300">
@@ -2204,7 +2237,13 @@ export const PracticePage = () => {
               </p>
             </div>
           ) : (
-            <div className="rounded-3xl border border-white/10 bg-gradient-to-br from-slate-900/80 via-slate-950/90 to-slate-900/70 p-6 shadow-[0_20px_60px_-30px_rgba(15,23,42,0.8)]">
+            <div
+              id="current-prompt"
+              tabIndex={-1}
+              role="region"
+              aria-label={t("practice.patientAudio")}
+              className="rounded-3xl border border-white/10 bg-gradient-to-br from-slate-900/80 via-slate-950/90 to-slate-900/70 p-6 shadow-[0_20px_60px_-30px_rgba(15,23,42,0.8)]"
+            >
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <p className="text-xs uppercase tracking-[0.3em] text-teal-300">
@@ -2423,10 +2462,60 @@ export const PracticePage = () => {
               </div>
             </div>
           )}
-          <div className="rounded-3xl border border-white/10 bg-slate-900/40 p-6">
-            <p className="text-xs uppercase tracking-[0.3em] text-teal-300">
-              {t("practice.responseLabel")}
-            </p>
+          <div
+            id="practice-response"
+            role="region"
+            tabIndex={-1}
+            aria-label={t("practice.responseLabel")}
+            className="rounded-3xl border border-white/10 bg-slate-900/40 p-6"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-x-2">
+              <p className="text-xs uppercase tracking-[0.3em] text-teal-300">
+                {t("practice.responseLabel")}
+              </p>
+              <JumpBack toPrompt={false} />
+              {responseInputMode === "spoken" && currentItem && (
+                <button
+                  type="button"
+                  className="open-sound-check"
+                  disabled={
+                    isResponseModeLocked ||
+                    isPracticeTransitionLocked ||
+                    patientSpeaking
+                  }
+                  onClick={() => setCheckingItem(currentItem.session_item_id)}
+                >
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 24 24"
+                    width="18"
+                    height="18"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                  >
+                    <rect x="9" y="2" width="6" height="13" rx="3" />
+                    <path d="M5 10v2a7 7 0 0 0 14 0v-2m-7 9v3" />
+                  </svg>
+                  {t("soundCheck.open")}
+                </button>
+              )}
+            </div>
+            {currentItem &&
+              checkingItem === currentItem.session_item_id &&
+              !isResponseModeLocked &&
+              !isPracticeTransitionLocked &&
+              !patientSpeaking &&
+              responseInputMode === "spoken" && (
+                <SoundCheck
+                  onClose={closeSoundCheck}
+                  onType={() => {
+                    focusTypedResponse.current = true;
+                    setResponseInputMode("typed");
+                  }}
+                />
+              )}
             <fieldset className="mt-4">
               <legend className="text-sm font-semibold text-white">
                 {t("practice.inputMode.legend")}
@@ -2821,7 +2910,7 @@ export const PracticePage = () => {
             </div>
           )}
         </PatientInteraction>
-      </section>
+      </PracticeColumns>
 
       {practice.evaluation && (
         <section

@@ -1,0 +1,105 @@
+.practice-start {
+  min-width: 0;
+  display: grid;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 1.25rem;
+  background: #30253e;
+}
+.practice-start > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+.practice-start:has(.practice-start-content) .studio-library-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+}
+.practice-start:has(.practice-start-content) {
+  position: relative;
+  min-height: clamp(17rem, 27vw, 22rem);
+}
+.practice-start-content {
+  align-self: stretch;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: clamp(1.1rem, 2.7vw, 2rem);
+  background: linear-gradient(180deg, #20172c05, #20172cde 37%, #251c37 100%);
+  box-shadow: inset 0 0 0 1px #f5e9ff33;
+  border-radius: inherit;
+  padding-top: clamp(5.5rem, 9vw, 8rem);
+  overflow-wrap: anywhere;
+}
+.practice-start-content .studio-eyebrow {
+  color: #ffe1a1;
+}
+.practice-start-content h2 {
+  font-size: clamp(1.6rem, 2.6vw, 2.25rem);
+  margin: 0.55rem 0;
+}
+.practice-start-content p:not(.studio-eyebrow) {
+  color: #f3eafc;
+  font-size: 0.94rem;
+  line-height: 1.5;
+}
+.practice-start-content > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.15rem;
+  margin-top: 1rem;
+}
+.practice-start-content a {
+  gap: 0.6rem;
+  min-height: 2.8rem;
+  display: inline-flex;
+  align-items: center;
+}
+.practice-start-details {
+  font-size: 0.92rem;
+  color: var(--studio-paper);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.24em;
+}
+.studio-hero-intro:has(.practice-start-content) .studio-hero-copy button {
+  background: transparent;
+  border: 1px solid var(--studio-control-edge);
+  color: var(--studio-paper);
+}
+.studio-hero-intro:has(.practice-start-content) .studio-hero-copy button:hover {
+  background: #ffffff15;
+}
+@media (max-width: 767px) {
+  .studio-hero-intro:has(.practice-start-content) {
+    gap: 1.2rem;
+  }
+  .studio-hero-intro:has(.practice-start-content) .studio-hero-title {
+    font-size: clamp(1.9rem, 6.7vw, 2.5rem);
+    margin-top: 0.75rem;
+  }
+  .studio-hero-intro:has(.practice-start-content)
+    .studio-hero-copy
+    > p:last-of-type {
+    margin-top: 0.7rem;
+    font-size: 0.93rem;
+    line-height: 1.45;
+  }
+  .studio-hero-intro:has(.practice-start-content) .studio-hero-copy button {
+    margin-top: 0.9rem;
+  }
+  .practice-start-content {
+    padding-top: 5rem;
+    background: linear-gradient(180deg, #20172c15, #20172cec 28%, #241b35 100%);
+  }
+  .practice-start-content > div {
+    gap: 0.2rem 0.8rem;
+  }
+  .practice-start-content a {
+    font-size: 0.84rem;
+  }
+}

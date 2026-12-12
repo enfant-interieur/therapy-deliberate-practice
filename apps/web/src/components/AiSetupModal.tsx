@@ -5,6 +5,8 @@ import {
   useState,
   type FormEvent,
 } from "react";
+import { useLocation } from "react-router-dom";
+import { ExerciseDestination } from "./ExerciseDestination";
 import { useTranslation } from "react-i18next";
 import { STUDIO_CREDITS_MODE } from "@deliberate/shared";
 import { useAccessibleDialog } from "../hooks/useAccessibleDialog";
@@ -68,6 +70,7 @@ export const AiSetupModal = ({
   onComplete,
 }: Props) => {
   const { t } = useTranslation();
+  const location = useLocation();
   const [screen, setScreen] = useState<Screen>(
     resumeLocal ? "local" : "choose",
   );
@@ -290,6 +293,7 @@ export const AiSetupModal = ({
           <p id={hintId}>{t(`aiSetup.${screen}.description`)}</p>
         </header>
 
+        <ExerciseDestination destination={location.pathname} inDialog />
         {issue && (
           <p className="ai-setup-error" role="alert">
             {t(`aiSetup.error.${issue}`)}
@@ -336,6 +340,7 @@ export const AiSetupModal = ({
               </button>
             </div>
             <div className="ai-setup-choice-footer">
+              <p>{t("firstPractice.browse")}</p>
               <button
                 type="button"
                 className="ai-setup-back"

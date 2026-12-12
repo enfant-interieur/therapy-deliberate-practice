@@ -2,6 +2,16 @@
 
 Therapy Deliberate Practice Studio helps psychotherapy trainees practise specific communication skills, record or type a response, and review structured feedback. The repository also contains an optional desktop Local Runtime Suite for running speech and language models on the learner's computer.
 
+## Starting and resuming practice
+
+Choose an exercise from the library or try its suggestion in your interface language. When you start from an exercise, its name stays visible through account creation and setup. The confirmation link carries the public exercise path so you can open it in another browser and sign in there. Private session information stays out of that link. You can also create an account first and choose an exercise after signing in.
+
+The connection dialog explains the available options for transcription and feedback. You can browse and draft a response before connecting. On smaller screens the prompt and response come before the reference material. Use the shortcuts to move between the prompt, criteria and your response.
+
+**Check sound** plays a short tone or measures microphone input on your device for four seconds. It only requests microphone access when you select **Test microphone**. The check saves and sends no audio. **Type instead** goes directly to the written response.
+
+The library offers a shortcut to your most recent unfinished exercise. The practice page honours a valid position saved in this browser. With no local position, it uses completed prompt identities to select the first unfinished prompt, including when you practised out of order.
+
 ## What is in this repository
 
 ```text

@@ -5,6 +5,14 @@ import { authClient, authErrorKey } from "../auth/client";
 import { useAuthCapabilities } from "../auth/useAuthCapabilities";
 import { useAppSelector } from "../store/hooks";
 import { safeInternalReturnTo } from "../utils/safeReturnTo";
+import {
+  AccountProgress,
+  ExerciseDestination,
+} from "../components/ExerciseDestination";
+import {
+  practiceTaskId,
+  verificationDestination,
+} from "../utils/exerciseDestination";
 import { AuthLayout } from "../components/AuthLayout";
 
 type Mode = "signin" | "signup" | "reset";
@@ -38,7 +46,12 @@ export const LoginPage = ({ mode = "signin" }: { mode?: Mode }) => {
       ? path
       : `${path}?returnTo=${encodeURIComponent(returnTo)}`;
   const loginURL = `${window.location.origin}/login?returnTo=${encodeURIComponent(returnTo)}`;
-  const verificationURL = `${loginURL}&verified=1`;
+  const verificationURL = new URL("/login", window.location.origin);
+  verificationURL.searchParams.set(
+    "returnTo",
+    verificationDestination(returnTo),
+  );
+  verificationURL.searchParams.set("verified", "1");
   const availableProviders = (["google", "github", "apple"] as const).filter(
     (provider) => capabilities?.ready && capabilities.providers[provider],
   );
@@ -113,7 +126,7 @@ export const LoginPage = ({ mode = "signin" }: { mode?: Mode }) => {
             email: cleanEmail,
             password,
             name: cleanEmail.split("@")[0],
-            callbackURL: verificationURL,
+            callbackURL: verificationURL.href,
           });
         return authClient.signIn.email({ email: cleanEmail, password });
       },
@@ -133,7 +146,7 @@ export const LoginPage = ({ mode = "signin" }: { mode?: Mode }) => {
       () =>
         authClient.sendVerificationEmail({
           email: email.trim().toLowerCase(),
-          callbackURL: verificationURL,
+          callbackURL: verificationURL.href,
         }),
       () => {
         setPassword("");
@@ -166,6 +179,16 @@ export const LoginPage = ({ mode = "signin" }: { mode?: Mode }) => {
       title={title}
       introduction={sent ? undefined : t(`auth.simple.${mode}Introduction`)}
     >
+      {mode !== "reset" && (
+        <>
+          <ExerciseDestination destination={returnTo} />
+          {(sent === "verification" || mode === "signup" || verified) && (
+            <AccountProgress
+              step={sent === "verification" ? 1 : mode === "signup" ? 0 : 2}
+            />
+          )}
+        </>
+      )}
       {(error || callbackError) && (
         <div
           role="alert"
@@ -205,6 +228,11 @@ export const LoginPage = ({ mode = "signin" }: { mode?: Mode }) => {
                   : "login.info.checkEmail",
             )}
           </p>
+          {sent === "verification" && practiceTaskId(returnTo) && (
+            <p className="verification-guide">
+              {t("firstPractice.returnGuide")}
+            </p>
+          )}
           <Link
             className="auth-primary"
             to={authPath("/login")}

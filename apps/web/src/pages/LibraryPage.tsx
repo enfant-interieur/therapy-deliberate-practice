@@ -1,5 +1,5 @@
 import { PracticeJourney } from "../components/PracticeJourney";
-import { StudioArtwork } from "../components/StudioArtwork";
+import { PracticeStart } from "../components/library/PracticeStart";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -157,10 +157,18 @@ export const LibraryPage = () => {
               {t("library.searchLabel")}
             </button>
           </div>
-          <StudioArtwork
-            scene="shelter"
-            priority
-            className="studio-library-art"
+          <PracticeStart
+            tasks={isSearchPending || isError ? [] : data}
+            browsing={
+              !searchState.q &&
+              !searchState.language &&
+              !searchState.skill_domain &&
+              !searchState.tags.length &&
+              searchState.difficulty_min == null &&
+              searchState.difficulty_max == null &&
+              !isAdvancedOpen
+            }
+            libraryReturnTo={libraryReturnTo}
           />
         </div>
         <div className="studio-hero-journey">

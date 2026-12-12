@@ -2,6 +2,55 @@
   "route": {
     "loading": "Chargement…"
   },
+  "firstPractice": {
+    "chosen": "Votre exercice",
+    "details": "Voir les détails de {{title}}",
+    "catalogue": "Choisir un exercice dans la bibliothèque",
+    "steps": "Création du compte",
+    "account": "Compte",
+    "email": "Vérification",
+    "signIn": "Connexion",
+    "returnGuide": "Sur un autre appareil, ouvrez le lien reçu par e-mail et connectez-vous pour retrouver cet exercice. Vous pouvez aussi revenir ici après la confirmation.",
+    "returnPractice": "Revenir à votre exercice",
+    "browse": "Vous pouvez lire la consigne et rédiger une réponse. Pour obtenir une évaluation, choisissez une connexion dans les paramètres.",
+    "resume": "Reprendre votre entraînement",
+    "resumeReason": "Il reste des situations à travailler dans cette séance.",
+    "continue": "Reprendre la séance",
+    "suggested": "Pour commencer",
+    "reason": "En français · Niveau {{difficulty}} sur 5. Cet exercice fait partie des plus accessibles en français.",
+    "begin": "Essayer cet exercice",
+    "preview": "Voir l’exercice",
+    "shortcuts": "Accès rapide",
+    "prompt": "Voir la réplique",
+    "criteria": "Voir les critères",
+    "back": "Retour à la réplique",
+    "draft": "Vous pouvez déjà rédiger votre réponse. Choisissez une connexion pour obtenir une transcription ou une évaluation.",
+    "connect": "Choisir une connexion",
+    "historyError": "Impossible de charger vos séances. Réessayez pour reprendre votre entraînement.",
+    "retry": "Réessayer"
+  },
+  "soundCheck": {
+    "open": "Vérifier le son",
+    "private": "Sur cet appareil uniquement",
+    "title": "Vérifier le son",
+    "about": "Écoutez une note pour tester vos haut-parleurs. Pour tester le micro, autorisez l’accès et parlez pendant quatre secondes. Aucun son n’est enregistré, conservé ou envoyé.",
+    "speaker": "Écouter une note",
+    "microphone": "Tester le micro",
+    "stop": "Arrêter le test",
+    "level": "Niveau du micro",
+    "idle": "Vous pouvez tester chaque appareil séparément ou choisir de répondre par écrit.",
+    "playing": "Lecture de la note…",
+    "played": "Avez-vous entendu la note ? Sinon, vérifiez le volume et la sortie audio, puis réessayez.",
+    "asking": "En attente de l’autorisation du micro. Vous pouvez arrêter le test à tout moment.",
+    "listening": "Parlez maintenant. La barre indique le niveau sonore.",
+    "heard": "Son détecté. Le test du micro est terminé.",
+    "quiet": "Le son est très faible. Vérifiez le micro ou rapprochez-vous, puis réessayez.",
+    "denied": "L’accès au micro est désactivé. Autorisez-le dans votre navigateur ou répondez par écrit.",
+    "unavailable": "Impossible de tester cet appareil. Vérifiez vos réglages audio ou répondez par écrit.",
+    "timeout": "Le délai a expiré. Vérifiez les autorisations et réessayez.",
+    "done": "Terminé",
+    "type": "Répondre par écrit"
+  },
   "drawer": {
     "close": "Fermer le panneau",
     "navigation": "Panneau de navigation"
@@ -853,14 +902,14 @@
   "aiSetup": {
     "choose": {
       "title": "Choisissez comment pratiquer",
-      "description": "Choisissez une connexion pour transcrire et évaluer vos réponses.",
+      "description": "Choisissez comment transcrire vos réponses orales et obtenir une évaluation de vos réponses orales ou écrites.",
       "studio": "IA du Studio",
       "prepaid": "Utilisez l’IA du Studio avec des crédits prépayés dès 5 USD.",
       "sharedTitle": "Connexion du Studio",
-      "shared": "Entraînez-vous avec la connexion du Studio. L’achat de crédits est temporairement indisponible.",
-      "unavailable": "L’achat de crédits de pratique est temporairement indisponible.",
+      "shared": "Commencez sans clé personnelle. L’achat de crédits est indisponible.",
+      "unavailable": "Les crédits du Studio sont indisponibles. Configurez votre connexion ou parcourez les exercices.",
       "custom": "Configuration personnalisée",
-      "customDetail": "Connectez une clé API OpenAI ou utilisez votre ordinateur."
+      "customDetail": "Utilisez votre clé API OpenAI ou associez l’application de bureau sur cet ordinateur."
     },
     "key": {
       "title": "Connectez une clé OpenAI",

@@ -2,6 +2,55 @@
   "route": {
     "loading": "Loading…"
   },
+  "firstPractice": {
+    "chosen": "Your exercise",
+    "details": "View {{title}} details",
+    "catalogue": "Find an exercise in the library",
+    "steps": "Account setup",
+    "account": "Account",
+    "email": "Verify email",
+    "signIn": "Sign in",
+    "returnGuide": "On another device? Open the email link there and sign in to continue this exercise. You can also sign in here after confirming.",
+    "returnPractice": "Return to your exercise",
+    "browse": "You can read the prompt and draft a reply now. Connect later in Settings for feedback.",
+    "resume": "Pick up where you left off",
+    "resumeReason": "You have an unfinished practice session.",
+    "continue": "Resume practice",
+    "suggested": "A good place to start",
+    "reason": "In English · Level {{difficulty}} of 5. One of the easiest exercises in this language.",
+    "begin": "Try this exercise",
+    "preview": "View exercise",
+    "shortcuts": "Practice shortcuts",
+    "prompt": "Go to prompt",
+    "criteria": "See criteria",
+    "back": "Back to prompt",
+    "draft": "You can draft your response now. Connect when you want transcription or feedback.",
+    "connect": "Choose a connection",
+    "historyError": "Your saved sessions couldn’t load. Try again to pick up where you left off.",
+    "retry": "Try again"
+  },
+  "soundCheck": {
+    "open": "Check sound",
+    "private": "Only on this device",
+    "title": "Check your sound",
+    "about": "Play a soft tone to check your speakers. To check the microphone, allow access and speak for four seconds. Nothing is recorded, saved or sent.",
+    "speaker": "Play test tone",
+    "microphone": "Test microphone",
+    "stop": "Stop test",
+    "level": "Microphone level",
+    "idle": "You can test either device. If you prefer, type your reply instead.",
+    "playing": "Playing a short tone…",
+    "played": "Did you hear the tone? If it was silent, check your volume and audio output, then try again.",
+    "asking": "Waiting for microphone permission. You can stop the test at any time.",
+    "listening": "Speak now. The bar shows the sound level.",
+    "heard": "Sound detected. The microphone test has stopped.",
+    "quiet": "Very little sound came through. Check your input device or move closer and try again.",
+    "denied": "Microphone access is off. Allow it in your browser settings and retry, or type your reply.",
+    "unavailable": "The sound check couldn’t use this device. Check your audio settings or try typing.",
+    "timeout": "The sound check timed out. Check device permissions and try again.",
+    "done": "Done",
+    "type": "Type instead"
+  },
   "drawer": {
     "close": "Close drawer",
     "navigation": "Navigation drawer"
@@ -853,14 +902,14 @@
   "aiSetup": {
     "choose": {
       "title": "Choose how you’ll practise",
-      "description": "Choose a connection for feedback and transcription.",
+      "description": "Choose how to transcribe spoken replies and get feedback on spoken or written practice.",
       "studio": "Studio AI",
       "prepaid": "Use the Studio’s AI with prepaid credits from US$5.",
       "sharedTitle": "Studio connection",
-      "shared": "Practise through the Studio while credit purchases are unavailable.",
-      "unavailable": "Practice Credit purchases are currently unavailable.",
+      "shared": "Start now without a personal key. Credit purchases are unavailable.",
+      "unavailable": "Studio credits are unavailable. Use a custom connection or browse for now.",
       "custom": "Custom setup",
-      "customDetail": "Connect an OpenAI API key or use your own computer."
+      "customDetail": "Use your own OpenAI API key or pair the desktop app on this computer."
     },
     "key": {
       "title": "Connect an OpenAI key",

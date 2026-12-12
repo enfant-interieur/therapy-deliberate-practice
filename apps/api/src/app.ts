@@ -130,6 +130,7 @@ import {
   fetchAdminSourceText,
   type AdminSourceFetchDependencies,
 } from "./services/adminSourceFetch";
+import { latestUnfinishedPractice } from "./services/practiceResume";
 import { runAtomicMutation } from "./db/atomic";
 import {
   getMinigameLimitCode,
@@ -1579,9 +1580,12 @@ export const createApiApp = ({
           publishedTasksCondition(),
         ),
       )
-      .leftJoin(
+      .innerJoin(
         taskExamples,
-        eq(practiceSessionItems.example_id, taskExamples.id),
+        and(
+          eq(practiceSessionItems.example_id, taskExamples.id),
+          eq(practiceSessionItems.task_id, taskExamples.task_id),
+        ),
       )
       .where(inArray(practiceSessionItems.session_id, sessionIds))
       .orderBy(practiceSessionItems.session_id, practiceSessionItems.position);
@@ -1656,7 +1660,12 @@ export const createApiApp = ({
           created_at: session.created_at,
           ended_at: session.ended_at ?? null,
           item_count: sessionItems.length,
-          completed_count: completed.size,
+          completed_count: sessionItems.filter((item) =>
+            completed.has(item.session_item_id),
+          ).length,
+          first_unfinished_item_id:
+            sessionItems.find((item) => !completed.has(item.session_item_id))
+              ?.session_item_id ?? null,
           items: sessionItems,
         };
       }),
@@ -1891,6 +1900,10 @@ export const createApiApp = ({
   app.use("/api/v1/admin/*", adminAuth);
 
   app.use("/api/v1/me/*", userAuth);
+  app.get("/api/v1/me/practice-resume", async (c) => {
+    c.header("Cache-Control", "private, no-store");
+    return c.json(await latestUnfinishedPractice(db, c.get("user").id));
+  });
   registerStudioCreditRoutes(
     app,
     db,

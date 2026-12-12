@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { Link, Navigate, useSearchParams } from "react-router-dom";
+import { practiceTaskId } from "../utils/exerciseDestination";
+import { Link, Navigate, useLocation, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
   STUDIO_CREDITS_MODE,
@@ -27,6 +28,11 @@ export const PracticeCreditsPage = () => {
   const language = i18n.language;
   const dispatch = useAppDispatch();
   const [params] = useSearchParams();
+  const { state } = useLocation();
+  const selected =
+    typeof state?.practicePath === "string"
+      ? practiceTaskId(state.practicePath)
+      : undefined;
   const checkout = params.get("checkout");
   const order = params.get("order") ?? undefined;
   const { currentData: settings, isLoading: loadingSettings } =
@@ -164,6 +170,11 @@ export const PracticeCreditsPage = () => {
 
   return (
     <div className="credit-page">
+      {selected && (
+        <Link className="credit-return mr-5" to={"/practice/" + selected}>
+          {t("firstPractice.returnPractice")}
+        </Link>
+      )}
       <Link className="credit-return" to="/">
         {t("credits.back")}
       </Link>

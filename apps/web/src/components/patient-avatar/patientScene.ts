@@ -66,6 +66,7 @@ function releaseModel(model: Group) {
 export async function mountPatientScene(
   canvas: HTMLCanvasElement,
   signal: AbortSignal,
+  data: ArrayBuffer,
   onContextLost: () => void,
   onFirstFrame: () => void,
 ): Promise<PatientScene> {
@@ -190,10 +191,6 @@ export async function mountPatientScene(
   signal.addEventListener("abort", dispose, { once: true });
   canvas.addEventListener("webglcontextlost", lost);
   try {
-    const response = await fetch("/avatars/patient-violet.glb", { signal });
-    if (!response.ok) throw new Error("avatar_asset_unavailable");
-    const data = await response.arrayBuffer();
-    signal.throwIfAborted();
     const loaded = await new GLTFLoader()
       .setMeshoptDecoder(MeshoptDecoder)
       .parseAsync(data, "");

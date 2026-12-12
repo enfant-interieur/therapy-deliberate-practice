@@ -1,7 +1,9 @@
 # Preparing the optional patient avatar
 
 The application serves `patient-violet.glb` and `patient-violet.webp` from its own
-origin. The 3D runtime loads only when a learner enables the patient view. The
+origin. Once a learner enables the view, the renderer and model load in
+parallel. With reduced motion, only the portrait loads. The portrait also
+remains visible until a frame is drawn or when graphics are unavailable. The
 patient view offers a separate switch to audio mode. It respects the existing
 autoplay setting. Play, pause, seek and replay use the same native audio
 element as the prompt. Switching back to text stops the voice.

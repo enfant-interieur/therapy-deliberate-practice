@@ -176,6 +176,7 @@ export type PracticeSessionSummary = {
   ended_at: number | null;
   item_count: number;
   completed_count: number;
+  first_unfinished_item_id?: string | null;
   items: PracticeSessionItem[];
 };
 
@@ -521,11 +522,20 @@ export const api = createApi({
     >({
       query: (body) => ({ url: "/sessions/start", method: "POST", body }),
     }),
+    // Use the signed-in user solely as a cache key. The server determines ownership.
+    getPracticeResume: builder.query<
+      { session_id: string; task_id: string; title: string } | null,
+      string
+    >({
+      query: () => ({ url: "/me/practice-resume", cache: "no-store" }),
+      keepUnusedDataFor: 0,
+    }),
     getPracticeSessions: builder.query<
       PracticeSessionSummary[],
       { task_id?: string }
     >({
       query: (params) => ({ url: "/sessions", params }),
+      keepUnusedDataFor: 0,
     }),
     deletePracticeSession: builder.mutation<
       { ok: boolean },
@@ -976,6 +986,7 @@ export const {
   useGetTaskExamplesQuery,
   useGetLeaderboardQuery,
   useStartSessionMutation,
+  useGetPracticeResumeQuery,
   useGetPracticeSessionsQuery,
   useDeletePracticeSessionMutation,
   useGetPracticeSessionAttemptsQuery,

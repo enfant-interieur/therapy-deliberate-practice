@@ -1,0 +1,113 @@
+.practice-shortcuts,
+.practice-connect {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  align-items: center;
+}
+.practice-shortcuts {
+  margin-top: 1.1rem;
+}
+.practice-connect {
+  margin-top: 0.85rem;
+  justify-content: space-between;
+  padding: 0.5rem 1rem;
+  background: #18122770;
+  border-radius: 0.9rem;
+}
+.practice-connect p {
+  font-size: 0.9rem;
+  color: var(--studio-secondary-text);
+  flex: 1 1 14rem;
+}
+.practice-return,
+.practice-connect button,
+.open-sound-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  font-weight: 600;
+  font-size: 0.89rem;
+  min-height: 44px;
+  color: var(--studio-accent);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.practice-return {
+  display: none;
+}
+.practice-columns :is(#current-prompt, #practice-criteria, #practice-response) {
+  scroll-margin-top: 1.25rem;
+  overflow-wrap: anywhere;
+}
+.practice-columns
+  :is(#current-prompt, #practice-criteria, #practice-response):focus {
+  outline: 2px solid var(--studio-accent);
+  outline-offset: 4px;
+}
+.practice-columns #current-prompt button[aria-label] {
+  min-width: 44px;
+  min-height: 44px;
+}
+@media (max-width: 1023px) {
+  .practice-return {
+    display: inline-flex;
+  }
+  .practice-page .studio-hero {
+    padding-block: 1.1rem;
+  }
+  .practice-page .studio-hero h1 {
+    font-size: clamp(1.65rem, 5vw, 2rem);
+    margin-top: 0.5rem;
+    overflow-wrap: anywhere;
+  }
+  .practice-page .studio-hero .studio-phases {
+    gap: 0.75rem;
+  }
+  .practice-page .studio-hero > div:has(.studio-phases) {
+    margin-top: 1rem;
+  }
+  .practice-shortcuts {
+    gap: 0.4rem;
+  }
+  .practice-shortcuts button {
+    padding: 0.5rem 0.75rem;
+  }
+  .practice-page .practice-columns {
+    margin-top: 1rem;
+  }
+  .practice-columns #current-prompt,
+  .practice-columns #practice-response {
+    padding: 1.1rem;
+  }
+  .practice-columns #current-prompt > div:first-child > div:nth-child(2) {
+    flex-wrap: wrap;
+  }
+  .practice-columns
+    #current-prompt
+    > div:first-child
+    > div:nth-child(2)
+    > span {
+    padding: 0.3rem 0.5rem;
+    letter-spacing: 0.08em;
+  }
+}
+@media (max-width: 600px) {
+  .practice-shortcuts button {
+    flex: 1 1 auto;
+    font-size: 0.82rem;
+  }
+  .practice-columns #current-prompt > p {
+    font-size: 1.35rem;
+    line-height: 1.55;
+    margin-top: 0.9rem;
+  }
+  .practice-page .studio-phase {
+    overflow-wrap: anywhere;
+    padding-top: 0.5rem;
+  }
+  .practice-page .studio-phase p {
+    line-height: 1.35;
+  }
+}
