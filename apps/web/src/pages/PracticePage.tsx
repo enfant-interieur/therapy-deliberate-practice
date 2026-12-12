@@ -273,7 +273,9 @@ export const PracticePage = () => {
       : undefined;
   const patientAudioStatus = currentAudioEntry?.status ?? "idle";
   const { source: patientAudioUrl, onPlay: keepPatientSource } =
-    useNarrationSource(currentAudioEntry);
+    useNarrationSource(
+      practiceMode === "real_time" ? currentAudioEntry : undefined,
+    );
   const patientCacheKey = currentAudioEntry?.cacheKey ?? null;
   const patientAudioError = currentAudioEntry?.error ?? null;
   const hasCoachReview = Boolean(practice.evaluation);
@@ -2124,7 +2126,7 @@ export const PracticePage = () => {
         <PatientInteraction
           narration={{
             audio: patientAudioRef,
-            source: practiceMode === "real_time" ? patientAudioUrl : null,
+            source: patientAudioUrl,
             audioMode: practiceMode === "real_time",
             autoPlay: autoPlayPatientAudio,
             failed: patientAudioStatus === "error",

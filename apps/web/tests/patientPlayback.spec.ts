@@ -258,3 +258,65 @@ test("cache failure keeps direct sound and the existing autoplay preference", as
   await expect(media).toHaveAttribute("src", clip.audio_url);
   await expect(media).toHaveJSProperty("paused", true);
 });
+
+test("a late bank download respects direct playback, then restores autoplay on the next audio visit", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await installPractice(page);
+  let release!: () => void;
+  const hold = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let bankDownloads = 0;
+  await page.route("**/api/v1/tts/voice", async (route) => {
+    if (route.request().resourceType() === "fetch") {
+      bankDownloads++;
+      await hold;
+    }
+    await route.fulfill({ contentType: "audio/wav", body: testAudio() });
+  });
+  await page.addInitScript(() => {
+    const create = URL.createObjectURL.bind(URL);
+    URL.createObjectURL = (data) => {
+      const url = create(data);
+      if (data instanceof Blob && data.type === "audio/wav")
+        performance.mark("test-prompt-available");
+      return url;
+    };
+  });
+  await page.goto("/practice/voice-task?session=demo");
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  await button("Show 3D patient").click();
+  await button("Switch to audio").click();
+  const native = page.locator("audio[controls]");
+  const position = () =>
+    native.evaluate((element: HTMLAudioElement) => element.currentTime);
+  let pausedAt: number;
+  try {
+    await expect(native).toHaveAttribute("src", clip.audio_url, {
+      timeout: 12000,
+    });
+    await button("Play patient audio").click();
+    await expect(native).toHaveJSProperty("paused", false);
+    await expect.poll(position).toBeGreaterThan(0.25);
+    await button("Pause patient audio").click();
+    await expect(native).toHaveJSProperty("paused", true);
+    pausedAt = await position();
+  } finally {
+    release();
+  }
+  await page.waitForFunction(
+    () => performance.getEntriesByName("test-prompt-available").length > 0,
+  );
+  await expect(native).toHaveAttribute("src", clip.audio_url);
+  await expect(native).toHaveJSProperty("paused", true);
+  await expect(native).toHaveJSProperty("currentTime", pausedAt);
+  await button("Back to text").click();
+  await expect(native).toHaveCount(0);
+  await button("Switch to audio").click();
+  await expect(native).toHaveAttribute("src", /^blob:/);
+  await expect(native).toHaveJSProperty("paused", false);
+  expect(bankDownloads).toBe(1);
+});
