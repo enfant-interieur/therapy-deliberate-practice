@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PatientAudioBank } from "./PatientAudioBank";
-import { revokeAllBlobUrls } from "./cache";
+import { getPatientBlob, getBlobUrlForAudio, revokeAllBlobUrls } from "./cache";
 
 type PrefetchResult = {
   cache_key: string;
@@ -20,8 +20,7 @@ type PrefetchBatchResult = {
   }>;
 };
 
-const createResponse = (body = "audio") =>
-  new Response(new Blob([body]), { status: 200 });
+const createResponse = (body = "audio") => new Response(body, { status: 200 });
 
 const createDeferred = <T>() => {
   let resolve: (value: T) => void;
@@ -102,13 +101,11 @@ describe("PatientAudioBank", () => {
     const audioUrl = "/api/v1/tts/cache-hit";
     store.set(audioUrl, createResponse());
 
-    const prefetchSingle = vi
-      .fn()
-      .mockResolvedValue({
-        cache_key: "cache-hit",
-        status: "ready",
-        audio_url: audioUrl,
-      });
+    const prefetchSingle = vi.fn().mockResolvedValue({
+      cache_key: "cache-hit",
+      status: "ready",
+      audio_url: audioUrl,
+    });
     const prefetchBatch = vi.fn(
       async () => ({ items: [] }) as PrefetchBatchResult,
     );
@@ -203,5 +200,117 @@ describe("PatientAudioBank", () => {
     expect(statuses).toContain("generating");
     expect(statuses).toContain("downloading");
     expect(statuses.at(-1)).toBe("ready");
+  });
+});
+
+describe("playable patient audio is independent of persistent storage", () => {
+  const clip = {
+    cache_key: "clip",
+    status: "ready" as const,
+    audio_url: "/api/v1/tts/clip",
+  };
+  const makeBank = () =>
+    new PatientAudioBank({
+      prefetchSingle: async () => clip,
+      prefetchBatch: async () => ({
+        items: [{ ...clip, statement_id: "line" }],
+      }),
+    });
+
+  it("uses one playable copy while the write is pending, even if it later fails", async () => {
+    const { cache } = setupCacheStorage();
+    const write = createDeferred<void>();
+    vi.mocked(cache.put).mockReturnValue(write.promise);
+    const bank = makeBank();
+    await bank.ensureReady("task", "line");
+    const entry = bank.getEntry("task", "line")!;
+    expect(entry.status).toBe("ready");
+    expect(getPatientBlob(entry.blobUrl!)?.size).toBe(5);
+    await vi.waitFor(() => expect(cache.put).toHaveBeenCalledOnce());
+    bank.setStatus("task", "line", "playing");
+    write.reject(new DOMException("Full", "QuotaExceededError"));
+    await Promise.resolve();
+    expect(bank.getEntry("task", "line")?.status).toBe("playing");
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+
+  it("falls through after a 350 ms storage stall and ignores a late hit", async () => {
+    vi.useFakeTimers();
+    try {
+      const { cache } = setupCacheStorage();
+      const hit = createDeferred<Response>();
+      vi.mocked(cache.match).mockReturnValue(hit.promise);
+      const bank = makeBank();
+      const pending = bank.ensureReady("task", "line");
+      await vi.advanceTimersByTimeAsync(349);
+      expect(fetch).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(fetch).toHaveBeenCalledOnce();
+      await pending;
+      hit.resolve(createResponse("late data"));
+      await vi.advanceTimersByTimeAsync(1);
+      expect(bank.getEntry("task", "line")?.status).toBe("ready");
+      expect(URL.createObjectURL).toHaveBeenCalledOnce();
+      expect(getPatientBlob("blob:audio")?.size).toBe(5);
+      expect(cache.put).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each(["single", "batch"])(
+    "a revoked %s body cannot displace a new request with the same key",
+    async (kind) => {
+      const bank = makeBank();
+      const first = createDeferred<Blob>();
+      const second = createDeferred<Blob>();
+      const reading = [first, second].map(() => createDeferred<void>());
+      for (const [i, pending] of [first, second].entries()) {
+        const response = createResponse();
+        const copy = response.clone();
+        vi.spyOn(response, "clone").mockReturnValue(copy);
+        vi.spyOn(copy, "blob").mockImplementation(() => {
+          reading[i].resolve();
+          return pending.promise;
+        });
+        vi.mocked(fetch).mockResolvedValueOnce(response);
+      }
+      const old =
+        kind === "single"
+          ? bank.ensureReady("task", "line")
+          : bank.warmupBatch("task", ["line"]);
+      await reading[0].promise;
+      if (kind === "single") bank.revoke("task", "line");
+      else bank.revokeAll();
+      const fresh = bank.ensureReady("task", "line");
+      await reading[1].promise;
+      const identity = bank.getEntry("task", "line")?.inFlight;
+      expect(identity).toBeDefined();
+      first.resolve(new Blob(["old"]));
+      await old;
+      expect(URL.createObjectURL).not.toHaveBeenCalled();
+      expect(getBlobUrlForAudio(clip.audio_url)).toBeUndefined();
+      expect(bank.getEntry("task", "line")?.inFlight).toBe(identity);
+      expect(bank.getEntry("task", "line")?.status).toBe("downloading");
+      second.resolve(new Blob(["current"]));
+      await fresh;
+      expect(URL.createObjectURL).toHaveBeenCalledOnce();
+      expect(getPatientBlob("blob:audio")?.size).toBe(7);
+      expect(bank.getEntry("task", "line")?.status).toBe("ready");
+    },
+  );
+
+  it("does not publish stale warm-up results after the session is cleared", async () => {
+    const result = createDeferred<PrefetchBatchResult>();
+    const bank = new PatientAudioBank({
+      prefetchSingle: async () => clip,
+      prefetchBatch: () => result.promise,
+    });
+    const pending = bank.warmupBatch("task", ["line"]);
+    bank.revokeAll();
+    result.resolve({ items: [{ ...clip, statement_id: "line" }] });
+    await pending;
+    expect(fetch).not.toHaveBeenCalled();
+    expect(bank.getEntries()).toEqual([]);
   });
 });

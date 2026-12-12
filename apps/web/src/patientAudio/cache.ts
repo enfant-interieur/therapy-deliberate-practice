@@ -21,7 +21,7 @@ export async function readCachedAudio(audioUrl: string) {
     return await Promise.race([
       lookup(),
       new Promise<undefined>((resolve) => {
-        timer = setTimeout(resolve, READ_BUDGET_MS);
+        timer = setTimeout(() => resolve(undefined), READ_BUDGET_MS);
       }),
     ]);
   } catch {

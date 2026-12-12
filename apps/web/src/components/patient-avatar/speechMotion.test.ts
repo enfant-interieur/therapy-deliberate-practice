@@ -17,7 +17,7 @@ const buffer = {
   getChannelData: () => samples,
 };
 const prompt = (size = 4) =>
-  toBlobUrl("prompt", new Response(new Uint8Array(size)));
+  toBlobUrl("prompt", new Blob([new Uint8Array(size)]));
 
 function player(source: string) {
   return Object.assign(new EventTarget(), {

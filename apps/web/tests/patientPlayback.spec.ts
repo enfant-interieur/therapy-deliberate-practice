@@ -181,6 +181,32 @@ for (const width of [360, 768, 1280]) {
         )
         .toBeLessThan(0.5);
       await pause.click();
+      const speed = page.getByRole("combobox", {
+        name: fr ? "Vitesse de lecture de la voix" : "Patient playback speed",
+      });
+      await speed.selectOption("0.75");
+      await expect(native).toHaveJSProperty("playbackRate", 0.75);
+      await native.evaluate((el: HTMLAudioElement) => {
+        el.playbackRate = 1.25;
+        el.currentTime = 10;
+      });
+      await expect(speed).toHaveValue("1.25");
+      await expect(native).toHaveJSProperty("currentTime", 10);
+      await button(
+        fr
+          ? "Reculer de cinq secondes et écouter"
+          : "Go back five seconds and play",
+      ).press("Enter");
+      await expect(native).toHaveJSProperty("paused", false);
+      await pause.click();
+      const time = await native.evaluate(
+        (el: HTMLAudioElement) => el.currentTime,
+      );
+      expect(time).toBeGreaterThanOrEqual(4.99);
+      expect(time).toBeLessThan(8);
+      await expect(
+        button(fr ? "Écouter par extraits" : "Listen in parts"),
+      ).toHaveCount(0);
       await button(
         fr ? "Afficher le texte de la patiente" : "Show patient text",
       ).click();
@@ -240,7 +266,7 @@ test("audio preparation never blocks a return to text or starts a second player"
   }
 });
 
-test("cache failure keeps direct sound and the existing autoplay preference", async ({
+test("a failed in-memory download keeps direct sound and the existing autoplay preference", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -253,6 +279,13 @@ test("cache failure keeps direct sound and the existing autoplay preference", as
         },
       },
     }),
+  );
+  // A storage exception alone can now use the in-memory copy. Fail the
+  // fetch as well to exercise the native player's direct URL fallback.
+  await page.route("**/api/v1/tts/voice", (route) =>
+    route.request().resourceType() === "fetch"
+      ? route.abort()
+      : route.fallback(),
   );
   await page.goto("/practice/voice-task?session=demo");
   await page.getByRole("button", { name: "Audio", exact: true }).click();
@@ -379,4 +412,122 @@ test("retrying feedback after changing playback keeps the original attempt mode 
     },
   });
   expect(bodies[1]).toEqual({ ...bodies[0], attempt_id: "voice-before-text" });
+});
+
+test("denied storage keeps one in-memory cue and never overrides disabled autoplay", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const requests = await installPractice(page);
+  await page.addInitScript(() =>
+    Object.defineProperty(window, "caches", {
+      get() {
+        throw new DOMException("Storage blocked", "SecurityError");
+      },
+    }),
+  );
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  await page.goto("/practice/voice-task?session=demo");
+  await button("Audio").click();
+  const media = page.locator("audio[controls]");
+  await expect(media).toHaveAttribute("src", /^blob:/);
+  const original = await media.getAttribute("src");
+  await page.getByLabel("Auto-play patient audio").uncheck();
+  await button("Text").click();
+  await button("Show 3D patient").click();
+  await button("Switch to audio").click();
+  await expect(media).toHaveAttribute("src", original!);
+  await expect(media).toHaveJSProperty("readyState", 4);
+  await expect(media).toHaveJSProperty("paused", true);
+  await button("Play patient audio").press("Space");
+  await expect(media).toHaveJSProperty("paused", false);
+  await button("Pause patient audio").click();
+  expect(requests.downloads).toBe(1);
+});
+
+test("real voice pauses support a single replay section, native seeking and full replay with full storage", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 768, height: 960 });
+  await page.addInitScript(() => {
+    localStorage.setItem("i18nextLng", "fr");
+    Object.defineProperty(window, "caches", {
+      value: {
+        open: async () => ({
+          match: async () => undefined,
+          put: async () => {
+            throw new DOMException("Full", "QuotaExceededError");
+          },
+        }),
+      },
+    });
+  });
+  await installPractice(page);
+  let downloads = 0;
+  await page.route("**/api/v1/tts/voice", (route) => {
+    downloads++;
+    const data = testAudio();
+    const tone = data.subarray(44, 44 + 32000);
+    tone.copy(data, 44 + 2 * 32000);
+    tone.copy(data, 44 + 4 * 32000);
+    return route.fulfill({ contentType: "audio/wav", body: data });
+  });
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  await page.goto("/practice/voice-task?session=demo");
+  await button("Afficher la patiente en 3D").press("Enter");
+  const frame = page.locator(".patient-avatar-frame");
+  await frame.scrollIntoViewIfNeeded();
+  await expect(frame).toHaveAttribute("data-avatar-view", /ready|unavailable/, {
+    timeout: 15000,
+  });
+  await button("Passer à l’audio").press("Enter");
+  const media = page.locator("audio[controls]");
+  await expect(media).toHaveAttribute("src", /^blob:/);
+  await expect(media).toHaveJSProperty("paused", false);
+  await button("Mettre l’audio en pause").click();
+  await page
+    .getByRole("combobox", { name: "Vitesse de lecture de la voix" })
+    .selectOption("1.25");
+  // Without WebGL the no-analysis path must keep its native controls.
+  if ((await frame.getAttribute("data-avatar-view")) === "unavailable") {
+    await expect(button("Écouter par extraits")).toHaveCount(0);
+    await expect(media).toHaveJSProperty("playbackRate", 1.25);
+    expect(downloads).toBe(1);
+    return;
+  }
+  const toggle = button("Écouter par extraits");
+  await toggle.press("Enter");
+  const second = page.getByRole("button", {
+    name: /Écouter l’extrait 2 sur 3/,
+  });
+  await second.press("Space");
+  await expect(button("Mettre l’extrait 2 en pause")).toBeVisible();
+  await expect(media).toHaveJSProperty("paused", true);
+  const time = () => media.evaluate((a: HTMLAudioElement) => a.currentTime);
+  expect(await time()).toBeGreaterThan(3.1);
+  expect(await time()).toBeLessThan(3.95);
+  await second.press("Enter");
+  await expect(media).toHaveJSProperty("paused", false);
+  await media.evaluate((a: HTMLAudioElement) => {
+    a.currentTime = 6;
+  });
+  await expect(second).toBeVisible();
+  await expect.poll(time).toBeGreaterThan(6.1);
+  await second.click();
+  await button("Réécouter depuis le début").click();
+  await expect(second).toBeVisible();
+  await expect.poll(time).toBeLessThan(1.5);
+  await button("Mettre l’audio en pause").click();
+  await second.click();
+  await toggle.click();
+  await expect(media).toHaveJSProperty("paused", true);
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  expect(downloads).toBe(1);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
 });
