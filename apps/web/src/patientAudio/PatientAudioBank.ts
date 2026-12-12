@@ -142,14 +142,23 @@ export class PatientAudioBank {
     exerciseId: string,
     statementId: string,
     task: Promise<void>,
+    signal?: AbortSignal,
   ) {
-    this.updateEntry(exerciseId, statementId, { inFlight: task });
-    try {
-      await task;
-    } finally {
+    // Reading a cached body cannot be aborted. Release the slot immediately
+    // so returning to the same prompt need not wait on a cancelled owner.
+    const release = () => {
       if (this.getEntry(exerciseId, statementId)?.inFlight === task) {
         this.updateEntry(exerciseId, statementId, { inFlight: undefined });
       }
+    };
+    this.updateEntry(exerciseId, statementId, { inFlight: task });
+    if (signal?.aborted) release();
+    else signal?.addEventListener("abort", release, { once: true });
+    try {
+      await task;
+    } finally {
+      signal?.removeEventListener("abort", release);
+      release();
     }
   }
 
@@ -171,6 +180,7 @@ export class PatientAudioBank {
       exerciseId,
       statementId,
       this.runEnsureReady(exerciseId, statementId, signal),
+      signal,
     );
   }
 
@@ -222,7 +232,9 @@ export class PatientAudioBank {
             current,
             signal,
           );
-          downloadTasks.push(this.track(exerciseId, statementId, downloadTask));
+          downloadTasks.push(
+            this.track(exerciseId, statementId, downloadTask, signal),
+          );
         } else {
           this.updateEntry(exerciseId, statementId, {
             status: "generating",

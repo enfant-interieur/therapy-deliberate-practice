@@ -300,6 +300,42 @@ describe("playable patient audio is independent of persistent storage", () => {
     },
   );
 
+  it("reopens the same prompt immediately after cancelling a pending cache read", async () => {
+    const { cache } = setupCacheStorage();
+    const bank = makeBank();
+    const oldHit = createDeferred<Response>();
+    const newHit = createDeferred<Response>();
+    const read = [createDeferred<void>(), createDeferred<void>()];
+    const first = new AbortController();
+    const second = new AbortController();
+    vi.mocked(cache.match)
+      .mockImplementationOnce(() => {
+        read[0].resolve();
+        return oldHit.promise;
+      })
+      .mockImplementationOnce(() => {
+        read[1].resolve();
+        return newHit.promise;
+      });
+    const old = bank.ensureReady("task", "line", first.signal);
+    await read[0].promise;
+    first.abort();
+    expect(bank.getEntry("task", "line")?.inFlight).toBeUndefined();
+    const fresh = bank.ensureReady("task", "line", second.signal);
+    await read[1].promise;
+    const next = bank.getEntry("task", "line")?.inFlight;
+    expect(next).toBeDefined();
+    oldHit.resolve(createResponse("old"));
+    await old;
+    expect(URL.createObjectURL).not.toHaveBeenCalled();
+    expect(bank.getEntry("task", "line")?.inFlight).toBe(next);
+    newHit.resolve(createResponse("current"));
+    await fresh;
+    expect(getPatientBlob("blob:audio")?.size).toBe(7);
+    expect(bank.getEntry("task", "line")?.status).toBe("ready");
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it("does not publish stale warm-up results after the session is cleared", async () => {
     const result = createDeferred<PrefetchBatchResult>();
     const bank = new PatientAudioBank({
