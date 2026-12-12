@@ -117,6 +117,32 @@ test("callback failures use safe localized copy and reject an external return de
     .click();
 });
 
+test("a sign-in error description at the site root never starts a catalogue search", async ({
+  page,
+}) => {
+  await installAnonymousBrowser(page);
+  await page.route("**/api/v1/admin/whoami", (r) =>
+    fulfillJson(r, { isAuthenticated: false, isAdmin: false, email: null }),
+  );
+  await page.route("**/api/v1/tasks/sample", (route) =>
+    fulfillJson(route, { id: "sample", title: "Reflecting feelings" }),
+  );
+  const searches: string[] = [];
+  await page.route("**/api/v1/tasks?*", (r) => {
+    searches.push(r.request().url());
+    return fulfillJson(r, []);
+  });
+  await page.goto(
+    "/?error_description=synthetic-message&q=reflect&returnTo=%2Fpractice%2Fsample",
+  );
+  await expect(page).toHaveURL(
+    /\/login\?returnTo=%2Fpractice%2Fsample&authError=failed$/,
+  );
+  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(page.locator("body")).not.toContainText("synthetic-message");
+  expect(searches).toEqual([]);
+});
+
 test("signup, confirmation resend and reset request preserve private account responses", async ({
   page,
 }) => {
@@ -327,11 +353,9 @@ test("a same-page account refresh clears private forms and reloads account metho
     ),
   );
   await page.goto("/profile");
-  const security = page
-    .locator("section")
-    .filter({
-      has: page.getByRole("heading", { name: "Account security", exact: true }),
-    });
+  const security = page.locator("section").filter({
+    has: page.getByRole("heading", { name: "Account security", exact: true }),
+  });
   await expect(security.getByText("Google", { exact: true })).toBeVisible();
   await security
     .getByLabel("Current password", { exact: true })
