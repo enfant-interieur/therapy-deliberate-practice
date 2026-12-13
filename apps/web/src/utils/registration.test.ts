@@ -2,7 +2,11 @@ import { expect, it } from "vitest";
 import type { Task } from "@deliberate/shared";
 import en from "../locales/en/registration.json";
 import fr from "../locales/fr/registration.json";
-import { registrationChoices, registrationLanguage } from "./registration";
+import {
+  registrationChoices,
+  registrationLanguage,
+  registrationResendLanguage,
+} from "./registration";
 
 it("allows only a single language hint on the public verification callback", () => {
   const read = (href: string) =>
@@ -35,6 +39,26 @@ it("allows only a single language hint on the public verification callback", () 
   ]) {
     expect(read(bad)).toBeUndefined();
   }
+});
+
+it("only carries a local resend language through a plain public sign-in link", () => {
+  const read = (path: string, language: unknown) =>
+    registrationResendLanguage(new URL(path, "https://studio.test"), language);
+  expect(read("/login", "fr")).toBe("fr");
+  expect(read("/login?returnTo=%2Fpractice%2Fabc", "en")).toBe("en");
+  for (const hint of [undefined, "de", {}, ["en"]])
+    expect(read("/login", hint)).toBeUndefined();
+  for (const path of [
+    "/signup",
+    "/login#changed",
+    "/login?returnTo=/history",
+    "/login?returnTo=//elsewhere",
+    "/login?returnTo=/practice/abc%3Fprivate",
+    "/login?returnTo=/&returnTo=/",
+    "/login?returnTo=/&verified=1",
+    "/login?authError=denied",
+  ])
+    expect(read(path, "fr")).toBeUndefined();
 });
 
 it("lists at most three unique public exercises, omitting unsafe IDs and unwanted fields", () => {

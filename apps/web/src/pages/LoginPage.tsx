@@ -15,7 +15,11 @@ import {
 } from "../utils/exerciseDestination";
 import { AuthLayout } from "../components/AuthLayout";
 import { RegistrationExercise } from "../components/RegistrationExercise";
-import type { Starter } from "../utils/registration";
+import {
+  registrationLanguage,
+  registrationResendLanguage,
+  type Starter,
+} from "../utils/registration";
 
 type Mode = "signin" | "signup" | "reset";
 type Provider = "google" | "github" | "apple";
@@ -74,7 +78,17 @@ function AccountForm({ mode }: { mode: Mode }) {
     verificationDestination(returnTo),
   );
   verificationURL.searchParams.set("verified", "1");
-  if (directSignup) verificationURL.searchParams.set("lang", language);
+  const confirmationLanguage = sentCallback
+    ? registrationLanguage(new URL(sentCallback))
+    : mode === "signin"
+      ? registrationResendLanguage(
+          new URL(window.location.href),
+          location.state?.registrationLanguage,
+        )
+      : undefined;
+  const mailLanguage =
+    confirmationLanguage ?? (directSignup ? language : undefined);
+  if (mailLanguage) verificationURL.searchParams.set("lang", mailLanguage);
   const availableProviders = (["google", "github", "apple"] as const).filter(
     (provider) => capabilities?.ready && capabilities.providers[provider],
   );
@@ -273,6 +287,11 @@ function AccountForm({ mode }: { mode: Mode }) {
           <Link
             className="auth-primary"
             to={authPath("/login")}
+            state={
+              confirmationLanguage
+                ? { registrationLanguage: confirmationLanguage }
+                : undefined
+            }
             onClick={() => {
               setSent(null);
               setSentCallback(undefined);

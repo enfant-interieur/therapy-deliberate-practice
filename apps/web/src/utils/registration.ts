@@ -38,6 +38,26 @@ export function registrationChoices(
     .slice(0, 3);
 }
 
+function publicDestination(target: string | null) {
+  if (target === "/") return true;
+  const id = target && practiceTaskId(target);
+  return !!id && target === "/practice/" + id;
+}
+
+// Only the language travels in local navigation state. Reuse it for a
+// resend from the plain sign-in link, never to choose a destination.
+export function registrationResendLanguage(
+  url: URL,
+  hint: unknown,
+): RegistrationLanguage | undefined {
+  if (url.pathname !== "/login" || url.hash || (hint !== "en" && hint !== "fr"))
+    return;
+  if (!url.search) return hint;
+  const params = url.searchParams;
+  if (params.size === 1 && publicDestination(params.get("returnTo")))
+    return hint;
+}
+
 // A display preference for a fresh browser, never proof of verification.
 // Read only the narrow form of the callback our direct signup sends.
 export function registrationLanguage(
@@ -51,10 +71,8 @@ export function registrationLanguage(
     params.size !== 3 ||
     params.get("verified") !== "1" ||
     (lang !== "en" && lang !== "fr") ||
-    !target
+    !publicDestination(target)
   )
     return;
-  if (target === "/") return lang;
-  const id = practiceTaskId(target);
-  if (id && target === "/practice/" + id) return lang;
+  return lang;
 }

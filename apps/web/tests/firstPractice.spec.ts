@@ -1053,6 +1053,24 @@ test("direct signup can choose a public exercise and reach it in a fresh browser
   await page.locator("#language-select").selectOption("fr");
   await page.locator(".auth-confirmation button").click();
   await expect.poll(() => again).toBe(first);
+  // Asking for a new link after an early sign-in must keep the original
+  // exercise and language, even when the interface has since switched.
+  await page.route("**/api/auth/sign-in/email", (r) =>
+    fulfillJson(
+      r,
+      { code: "EMAIL_NOT_VERIFIED", message: "Verification required" },
+      403,
+    ),
+  );
+  await page.locator(".auth-confirmation a").click();
+  await expect(page).toHaveURL(/\/login\?returnTo=%2Fpractice%2Freflect$/);
+  await page.locator("#auth-email").fill("learner@example.test");
+  await page.locator("#auth-password").fill("a synthetic practice passphrase");
+  await page.locator(".auth-form button[type=submit]").click();
+  again = "";
+  await page.locator("#auth-error button").click();
+  await expect(page.locator(".auth-confirmation")).toBeVisible();
+  expect(again).toBe(first);
   expect(started()).toBe(0);
   expect(lists).toHaveLength(1);
   const fresh = await browser.newPage({
