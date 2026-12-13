@@ -970,3 +970,265 @@ test("start recovery keeps a quiet draft and carries one real feedback criterion
   expect(requests[1].attempt_id).toBe("try-1");
   expect(starts).toBe(2);
 });
+
+test("direct signup can choose a public exercise and reach it in a fresh browser", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await installAnonymousBrowser(page);
+  const started = await routes(page);
+  const lists: URL[] = [];
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (url.pathname === "/api/v1/tasks") lists.push(url);
+  });
+  let first = "",
+    again = "";
+  await page.route("**/api/auth/sign-up/email", (r) => {
+    first = r.request().postDataJSON().callbackURL;
+    return fulfillJson(r, {
+      token: null,
+      user: { ...createManagedSession().user, emailVerified: false },
+    });
+  });
+  await page.route("**/api/auth/send-verification-email", (r) => {
+    again = r.request().postDataJSON().callbackURL;
+    return fulfillJson(r, { status: true });
+  });
+  await page.goto("/signup");
+  const toggle = page.locator(".registration-choice");
+  await expect(toggle).toHaveAccessibleName(/Choose a first exercise/);
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  expect(lists).toHaveLength(0);
+  await credentials(page);
+  await toggle.press("Enter");
+  const choices = page.locator(".registration-option");
+  await expect(choices).toHaveCount(2);
+  expect(lists).toHaveLength(1);
+  expect(Object.fromEntries(lists[0].searchParams)).toEqual({
+    language: "en",
+    published: "1",
+    sort: "difficulty_asc",
+    limit: "3",
+  });
+  await expect(choices.first()).toContainText(task.title);
+  await fit(page);
+  await expectNoSeriousAccessibilityViolations(page);
+  await choices.first().press("Escape");
+  await expect(toggle).toBeFocused();
+  await toggle.press("Space");
+  await choices.last().press("Enter");
+  await expect(toggle).toContainText("A more difficult exercise");
+  await toggle.click();
+  await button(page, "Choose later in the library").click();
+  await expect(toggle).toHaveAccessibleName(/Choose a first exercise/);
+  await toggle.press("Enter");
+  await choices.first().press("Space");
+  await expect(toggle).toBeFocused();
+  await expect(toggle).toContainText(task.title);
+  await expect(page.locator("#auth-password")).not.toHaveValue("");
+  await page.locator("#auth-confirm").fill("different passphrase");
+  await button(page, "Create an account").click();
+  await expect(page.locator("#auth-error")).toBeVisible();
+  expect(first).toBe("");
+  await expect(toggle).toContainText(task.title);
+  await page.locator("#auth-confirm").fill("a synthetic practice passphrase");
+  await button(page, "Create an account").press("Enter");
+  await expect(page.locator(".exercise-destination")).toContainText(task.title);
+  await expect(link(page, "Back to sign in")).toHaveAttribute(
+    "href",
+    "/login?returnTo=%2Fpractice%2Freflect",
+  );
+  const url = new URL(first);
+  expect(url.origin).toBe(new URL(baseURL!).origin);
+  expect(url.pathname).toBe("/login");
+  expect([...url.searchParams]).toEqual([
+    ["returnTo", practice],
+    ["verified", "1"],
+    ["lang", "en"],
+  ]);
+  expect(url.hash).toBe("");
+  await page.locator("#language-select").selectOption("fr");
+  await page.locator(".auth-confirmation button").click();
+  await expect.poll(() => again).toBe(first);
+  expect(started()).toBe(0);
+  expect(lists).toHaveLength(1);
+  const fresh = await browser.newPage({
+    baseURL,
+    locale: "fr-FR",
+    viewport: { width: 360, height: 880 },
+  });
+  try {
+    const auth = await installAnonymousBrowser(fresh);
+    const starts = await routes(fresh, true);
+    await fresh.route("**/api/auth/sign-in/email", (r) => {
+      const session = createManagedSession();
+      auth.setSession(session);
+      return fulfillJson(r, { token: "synthetic", user: session.user });
+    });
+    await fresh.goto(again);
+    await expect(fresh.locator(".exercise-destination")).toContainText(
+      task.title,
+    );
+    await expect(fresh.locator("html")).toHaveAttribute("lang", "en");
+    expect(starts()).toBe(0);
+    await credentials(fresh);
+    await button(fresh, "Sign in").click();
+    await expect(
+      fresh.getByRole("dialog").locator(".exercise-destination"),
+    ).toContainText(task.title);
+    await button(fresh, "Studio connection").click();
+    await expect(fresh.getByRole("dialog")).toHaveCount(0);
+    await expect(fresh).toHaveURL(/\/practice\/reflect$/);
+    await expect(fresh.getByText(items[0].patient_text)).toBeVisible();
+    await fresh.getByRole("radio", { name: /^Type/ }).check();
+    await fresh.locator("#typed-practice-response").fill("A synthetic reply.");
+    await expect(button(fresh, "Evaluate written response")).toBeEnabled();
+    await fit(fresh);
+    expect(starts()).toBe(1);
+  } finally {
+    await fresh.close();
+  }
+});
+
+test("French direct signup remains available through slow, failed and empty suggestions and keeps the library default", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await installAnonymousBrowser(page);
+  await routes(page);
+  await page.setViewportSize({ width: 360, height: 880 });
+  await page.addInitScript(() => localStorage.setItem("i18nextLng", "fr"));
+  let attempts = 0,
+    callback = "";
+  let release!: () => void;
+  const delayed = new Promise<void>((r) => {
+    release = r;
+  });
+  await page.route("**/api/v1/tasks?*", async (r) => {
+    attempts++;
+    if (attempts === 1) {
+      await delayed;
+      return fulfillJson(r, {}, 503);
+    }
+    return fulfillJson(r, []);
+  });
+  await page.route("**/api/auth/sign-up/email", (r) => {
+    callback = r.request().postDataJSON().callbackURL;
+    return fulfillJson(r, {
+      token: null,
+      user: { ...createManagedSession().user, emailVerified: false },
+    });
+  });
+  await page.goto("/signup");
+  const submit = button(page, "Créer un compte");
+  await expect(submit).toBeEnabled();
+  await expect(submit).toBeInViewport({ ratio: 1 });
+  await expect(page.locator("form button[type=submit]")).toHaveCount(1);
+  expect(attempts).toBe(0);
+  await page.locator(".registration-choice").press("Enter");
+  await expect(page.getByText(/Recherche d’exercices/)).toBeVisible();
+  await expect(submit).toBeEnabled();
+  release();
+  await expect(
+    page.getByText(/Impossible de charger les exercices/),
+  ).toBeVisible();
+  await button(page, "Réessayer").press("Enter");
+  await expect(page.getByText(/Aucun exercice en français/)).toBeVisible();
+  await fit(page);
+  await button(page, "Choisir plus tard dans la bibliothèque").press("Enter");
+  await page.locator("#auth-email").fill("new@example.test");
+  for (const id of ["#auth-password", "#auth-confirm"])
+    await page.locator(id).fill("a synthetic practice passphrase");
+  await submit.click();
+  await expect(page.locator(".verification-guide")).toContainText(
+    "bibliothèque",
+  );
+  expect(new URL(callback).search).toBe("?returnTo=%2F&verified=1&lang=fr");
+  await expect(page.locator(".auth-confirmation a")).toHaveAttribute(
+    "href",
+    "/login",
+  );
+  expect(attempts).toBe(2);
+  const fresh = await browser.newPage({
+    baseURL,
+    locale: "en-US",
+    viewport: { width: 1100, height: 900 },
+  });
+  try {
+    const auth = await installAnonymousBrowser(fresh);
+    await routes(fresh);
+    await fresh.goto(callback);
+    await expect(button(fresh, "Se connecter")).toBeEnabled();
+    await expect(fresh.locator("html")).toHaveAttribute("lang", "fr");
+    await fresh.locator("#language-select").selectOption("en");
+    await fresh.reload();
+    await expect(button(fresh, "Sign in")).toBeEnabled();
+    await expect(fresh.locator("html")).toHaveAttribute("lang", "en");
+    await fresh.route("**/api/auth/sign-in/email", (r) => {
+      const session = createManagedSession();
+      auth.setSession(session);
+      return fulfillJson(r, { token: "synthetic", user: session.user });
+    });
+    await credentials(fresh);
+    await button(fresh, "Sign in").click();
+    await expect(link(fresh, "Try this exercise")).toBeVisible();
+    await expect(fresh).toHaveURL(baseURL! + "/");
+  } finally {
+    await fresh.close();
+  }
+});
+
+test("switching language while choosing never offers stale results or replaces an explicit choice", async ({
+  page,
+}) => {
+  await installAnonymousBrowser(page);
+  await routes(page);
+  await page.setViewportSize({ width: 1120, height: 900 });
+  let finish!: () => void;
+  const delay = new Promise<void>((r) => {
+    finish = r;
+  });
+  let requested = false;
+  await page.route("**/api/v1/tasks?*", async (r) => {
+    if (new URL(r.request().url()).searchParams.get("language") === "en") {
+      requested = true;
+      await delay;
+      return fulfillJson(r, [task]);
+    }
+    return fulfillJson(r, [
+      alternative,
+      { ...alternative, id: "more", title: "É".repeat(135) },
+    ]);
+  });
+  await page.goto("/signup?returnTo=%2F");
+  const toggle = page.locator(".registration-choice");
+  await toggle.click();
+  await expect.poll(() => requested).toBe(true);
+  await page.locator("#language-select").selectOption("fr");
+  const choice = page.locator(".registration-option").first();
+  await expect(choice).toContainText(alternative.title);
+  const late = page.waitForResponse((r) => r.url().includes("language=en"));
+  finish();
+  await (await late).finished();
+  await page.setViewportSize({ width: 768, height: 940 });
+  await expect(choice).toContainText(alternative.title);
+  await expect(page.getByText(task.title)).toHaveCount(0);
+  await fit(page);
+  await choice.press("Enter");
+  await page.setViewportSize({ width: 1120, height: 900 });
+  await page.locator("#language-select").selectOption("en");
+  await expect(toggle).toContainText(alternative.title);
+  await expect(link(page, "Back to sign in")).toHaveAttribute(
+    "href",
+    "/login?returnTo=%2Fpractice%2Ffr",
+  );
+  for (const target of ["/history", "/practice/reflect", "//example.com"]) {
+    await page.goto("/signup?returnTo=" + encodeURIComponent(target));
+    await expect(page.locator("#auth-email")).toBeVisible();
+    await expect(toggle).toHaveCount(0);
+  }
+});

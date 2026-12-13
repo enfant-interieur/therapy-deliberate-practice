@@ -824,13 +824,19 @@ test("auth request logs redact reset tokens in paths and callback query credenti
   }
 });
 
-for (const delivery of ["signup", "resend"] as const) {
-  test(`exercise verification from ${delivery} opens in a new client and still requires sign-in`, async () => {
+for (const [delivery, language] of [
+  ["signup", null],
+  ["resend", null],
+  ["signup", "fr"],
+  ["resend", "en"],
+] as const) {
+  test(`exercise verification from ${delivery} (${language ?? "catalogue"}) opens in a new client and still requires sign-in`, async () => {
     const h = harness();
     try {
       const destination = new URL("/login", "http://localhost");
       destination.searchParams.set("returnTo", "/practice/task-reflection");
       destination.searchParams.set("verified", "1");
+      if (language) destination.searchParams.set("lang", language);
       const request = { ...signupBody, callbackURL: destination.href };
       const signup = await h.call("/api/auth/sign-up/email", request);
       assert.equal(signup.status, 200);
