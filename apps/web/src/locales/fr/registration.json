@@ -1,0 +1,14 @@
+{
+  "choose": "Choisir un premier exercice",
+  "optional": "Facultatif",
+  "chosen": "Votre premier exercice",
+  "change": "Modifier le premier exercice",
+  "level": "Niveau {{level}} sur 5",
+  "after": "Après la connexion, vous accéderez directement à l’exercice choisi.",
+  "loading": "Recherche d’exercices en français…",
+  "later": "Choisir plus tard dans la bibliothèque",
+  "empty": "Aucun exercice en français n’est proposé ici. Vous pouvez créer votre compte et parcourir la bibliothèque plus tard.",
+  "error": "Impossible de charger les exercices. Vous pouvez quand même créer votre compte.",
+  "retry": "Réessayer",
+  "guide": "Après la connexion, choisissez votre premier exercice dans la bibliothèque."
+}

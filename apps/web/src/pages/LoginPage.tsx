@@ -14,12 +14,25 @@ import {
   verificationDestination,
 } from "../utils/exerciseDestination";
 import { AuthLayout } from "../components/AuthLayout";
+import { RegistrationExercise } from "../components/RegistrationExercise";
+import type { Starter } from "../utils/registration";
 
 type Mode = "signin" | "signup" | "reset";
 type Provider = "google" | "github" | "apple";
 
 export const LoginPage = ({ mode = "signin" }: { mode?: Mode }) => {
-  const { t } = useTranslation();
+  const location = useLocation();
+  // A different signup link must never inherit a pending choice or resend.
+  return (
+    <AccountForm key={mode === "signup" ? location.key : mode} mode={mode} />
+  );
+};
+
+function AccountForm({ mode }: { mode: Mode }) {
+  const { t, i18n } = useTranslation();
+  const { t: registration } = useTranslation("registration");
+  const [choice, setChoice] = useState<Starter>();
+  const [sentCallback, setSentCallback] = useState<string>();
   const navigate = useNavigate();
   const location = useLocation();
   const { isAuthenticated, authChecked } = useAppSelector(
@@ -38,7 +51,16 @@ export const LoginPage = ({ mode = "signin" }: { mode?: Mode }) => {
     () => new URLSearchParams(location.search),
     [location.search],
   );
-  const returnTo = safeInternalReturnTo(params.get("returnTo")) ?? "/";
+  const directSignup =
+    mode === "signup" &&
+    (!params.has("returnTo") ||
+      (params.getAll("returnTo").length === 1 &&
+        params.get("returnTo") === "/"));
+  const language = i18n.resolvedLanguage === "fr" ? "fr" : "en";
+  const returnTo =
+    directSignup && choice
+      ? "/practice/" + choice.id
+      : (safeInternalReturnTo(params.get("returnTo")) ?? "/");
   const verified = params.get("verified") === "1";
   const callbackError = params.get("authError");
   const authPath = (path: string) =>
@@ -52,6 +74,7 @@ export const LoginPage = ({ mode = "signin" }: { mode?: Mode }) => {
     verificationDestination(returnTo),
   );
   verificationURL.searchParams.set("verified", "1");
+  if (directSignup) verificationURL.searchParams.set("lang", language);
   const availableProviders = (["google", "github", "apple"] as const).filter(
     (provider) => capabilities?.ready && capabilities.providers[provider],
   );
@@ -134,6 +157,7 @@ export const LoginPage = ({ mode = "signin" }: { mode?: Mode }) => {
         if (mode !== "signin") {
           setPassword("");
           setConfirm("");
+          if (mode === "signup") setSentCallback(verificationURL.href);
           setSent(mode === "reset" ? "reset" : "verification");
         }
       },
@@ -146,7 +170,7 @@ export const LoginPage = ({ mode = "signin" }: { mode?: Mode }) => {
       () =>
         authClient.sendVerificationEmail({
           email: email.trim().toLowerCase(),
-          callbackURL: verificationURL.href,
+          callbackURL: sentCallback ?? verificationURL.href,
         }),
       () => {
         setPassword("");
@@ -181,10 +205,20 @@ export const LoginPage = ({ mode = "signin" }: { mode?: Mode }) => {
     >
       {mode !== "reset" && (
         <>
-          <ExerciseDestination destination={returnTo} />
+          {directSignup && !sent ? null : (
+            <ExerciseDestination destination={returnTo} />
+          )}
           {(sent === "verification" || mode === "signup" || verified) && (
             <AccountProgress
               step={sent === "verification" ? 1 : mode === "signup" ? 0 : 2}
+            />
+          )}
+          {directSignup && !sent && (
+            <RegistrationExercise
+              language={language}
+              choice={choice}
+              choose={setChoice}
+              disabled={Boolean(busy)}
             />
           )}
         </>
@@ -233,11 +267,15 @@ export const LoginPage = ({ mode = "signin" }: { mode?: Mode }) => {
               {t("firstPractice.returnGuide")}
             </p>
           )}
+          {sent === "verification" && directSignup && !choice && (
+            <p className="verification-guide">{registration("guide")}</p>
+          )}
           <Link
             className="auth-primary"
             to={authPath("/login")}
             onClick={() => {
               setSent(null);
+              setSentCallback(undefined);
               setResent(false);
               setError(null);
             }}
@@ -420,4 +458,4 @@ export const LoginPage = ({ mode = "signin" }: { mode?: Mode }) => {
       )}
     </AuthLayout>
   );
-};
+}

@@ -1,0 +1,14 @@
+{
+  "choose": "Choose a first exercise",
+  "optional": "Optional",
+  "chosen": "Your first exercise",
+  "change": "Change first exercise",
+  "level": "Level {{level}} of 5",
+  "after": "After signing in, you’ll go straight to the exercise you pick.",
+  "loading": "Finding exercises in English…",
+  "later": "Choose later in the library",
+  "empty": "No English exercises are available here. You can still create your account and browse later.",
+  "error": "Exercises couldn’t load. You can still create your account.",
+  "retry": "Try again",
+  "guide": "After signing in, choose your first exercise from the library."
+}
