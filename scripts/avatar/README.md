@@ -1,123 +1,218 @@
-# The 3D patient
+# Seated patients in Therapy Studio
 
-The optional practice view renders a seated fictional adult. The default camera
-shows the patient from head to shoes. Seated frames the hands, Close-up shows
-the face and Dialogue looks past a listening therapist. The Shaman setting
-uses its own listener in the same cedar grove. All six settings support all
-four shots. The dialogue camera travels 156 mm toward the patient over 8.4
-seconds with a small lateral move and lens shift to keep the eyes in place.
-Pauses freeze that move and a seek returns to the corresponding position. An independent checkbox controls the Studio palette. Only the
-setting identifier and that preference go into local storage.
+In practice, choose **Show 3D patient**. Choose Violet, Malik, Élise, Kenji,
+Nadia or Rafael below the picture. The appearance, setting and shot can change
+during the same exercise. The assigned patient audio, clock, playback speed,
+draft and attempt stay in place. A separate checkbox matches Studio colours
+to the selected setting. The scene remembers the character ID, setting ID
+and colour preference in local storage where available.
 
-## Runtime
+| Shot | Composition |
+| --- | --- |
+| Full body | Head to planted shoes, including the seat and floor |
+| Seated | Face, torso and hands together |
+| Close-up | Eye contact and articulation |
+| Dialogue | Over the listener’s shoulder, with a gentle push toward the patient |
 
-The site loads the renderer and character after the learner enables the view.
-The selected room, furniture and any foreground listener decode separately.
-Thumbnails are small. A failed selection retains the previous set and palette.
-Reduced motion uses a pre-rendered wide shot. Loss of WebGL switches to the
-same still and offers a retry without replacing the audio player.
+Office, Forest, Shaman, Bench, Oak and Meadow each support all four shots.
+Forest and Shaman share the same cedar grove. In the Shaman setting a
+second adult with a drum sits in the foreground. The other settings add a
+listening therapist for Dialogue. The camera moves 156 mm forward, 27 mm
+sideways and 6 mm up over 8.4 seconds. Lens shift keeps the eyes in position.
+The move settles once. Pause holds the frame and seek retrieves a pose
+directly from the media clock.
 
-The Three.js scene uses metre units, a right-handed Y-up coordinate system
-and a camera looking down the negative Z axis. `optics.json` defines the
-projection, horizon, floor, seat height and texture bounds for the five
-physical sets. The sixth setting reuses the grove's geometry and maps.
-The head, hands, legs, clothing and shoes are meshes. Eye and mouth surfaces
-are articulated separately. Contact occlusion, ground shadows and grass
-connect the speaker and furniture to the floor. Distant scenery uses a
-calibrated depth surface. The listener is rendered at near focus in a
-separate pass. These assets are intended for the authored frontal views
-and small camera translations. Hidden surfaces inferred from the reference
-images will break down in an unrestricted walk around the subject.
+## Geometry and light
 
-The native patient player supplies the current time. An offline audio context
-decodes the existing bank entry to 16 kHz. A worker measures 25 ms windows
-every 10 ms. English or French text hints help assign likely sounds to the
-measured syllables. Each sample blends fourteen speech shapes, jaw and teeth,
-with eye, brow, breath and hand motion. This is an estimate, especially for
-names, code switching and unexpected pauses. The scene does not record, infer
-emotion or send audio or text anywhere. Direct playback, missing voice data,
-a five-second analysis timeout, clips over 6 MiB or 120 seconds and decoder
-errors leave native playback available. Seeking samples a pose directly.
+The runtime in `apps/web/src/components/patient-avatar` uses Three.js,
+WebGL 2 and local Meshopt glTF. All production assets are under
+`apps/web/public/avatars`. Only the requested patient loads after opt-in.
+A slow or failed replacement keeps the previous person or setting. A
+lost graphics context offers a matching still and retry. Reduced motion
+uses a still for each person and place without loading 3D models.
 
-The renderer caps drawing at 30 fps. An idle or hidden scene has no continuous
-draw loop. Slower playback devices can step down to 80% and 64% per dimension
-while retaining the layout size. Pausing restores the full drawing resolution.
-All production files are in `apps/web/public/avatars`. The browser build does
-not need Blender, artwork or the conversion dependencies.
+The renderer uses metres, Y up and a camera looking down negative Z.
+`optics.json` holds the five physical sets’ lens, horizon, floor and seat
+measurements. One character uses 15 primitives and at most 68,000 triangles
+and 2 MiB on the wire. Individual landmarks, head contours, hair, wardrobe
+fitting and materials follow two fictional references per patient. Each
+uses 34 facial controls and three posture controls. Eye surfaces, lips,
+teeth, jaw and tongue move separately. The body, footwear, seat and listener
+have geometry. The far landscape is an image projected onto a calibrated
+depth surface. These reconstructions suit the four front-facing cameras,
+small translations and a seated performance. Hidden surfaces are inferred.
+Free orbit and walking need additional geometry and references.
+
+The web shader evaluates a curvature-dependent RGB diffusion table, local
+skin roughness, corneal reflections, hair highlights and textile detail.
+See [Penner’s pre-integrated skin presentation](https://advances.realtimerendering.com/s2011/)
+and [NVIDIA’s skin rendering chapter](https://developer.nvidia.com/gpugems/gpugems3/part-iii-rendering/chapter-14-advanced-techniques-realistic-real-time-skin)
+for background. Each clean setting supplies low-frequency directional fill
+via [spherical harmonics](https://graphics.stanford.edu/papers/envmap/) and
+a [Three.js light probe](https://threejs.org/docs/pages/LightProbe.html).
+Light beyond the visible field is estimated. Local occlusion, cast
+shadows and a world-space sunlight pattern tie the clothes and upholstery
+to the same light. The defocused listener has a separate pass. The renderer
+caps animation at 30 fps and suspends idle and hidden frames. Playback can
+step down to 80% or 64% per dimension under load. Pause restores full detail.
+
+## Local speech animation
+
+The visual layer never opens a microphone or makes an analysis request. It
+reuses the decoded practice cue. A worker measures 25 ms windows on a 10 ms
+grid at 16 kHz. Every other frame supplies 32 mel bands to a 41,151-parameter
+temporal classifier with signed 8-bit convolution weights. English and French
+pronunciation cues, acoustic energy and the predicted speech shapes drive
+coarticulation, lip closure and expressive timing. Each person has independent
+blink, glance, breath, nod and posture timing. These movements make no
+inference about clinical state. Direct playback, missing cues, decode errors,
+analysis exceeding five seconds, clips over 6 MiB or longer than 120 seconds
+leave the native player available.
+
+The 57 KB profile is trained offline on synthetic speech. The art archive
+contains `speech/` with code, features, validation data, checks and provenance.
+The synthesis and recognition models are absent from the site. On 41 separate
+synthetic lines, closures within 30 ms of the adjusted p, b and m reference
+times improved from 135/180 to 160/180. At the sampled vowel centres the
+count of unintended closures fell from 4/515 to 3/515. These measurements use
+recognizer landmarks. They do not measure human perception. Pronunciation, names,
+code switching, noise and unusual pauses can still produce mistimed shapes.
 
 ## Rebuild the assets
 
-Run the following from the project root with Node 24 and the workspace
-dependencies installed. Set `WORK` to a writable directory outside the web
-root and `PLATES` to the directory of original environment PNGs in the art
-archive. The originals are only needed to re-encode the environment maps.
-The character and listener references live in `scripts/avatar/reference`.
+Run from the source root in Bash with Node 24. Use `npm ci` once for the
+workspace. The website builds directly from the checked-in assets. Rebuilding
+artwork additionally needs the extracted `Therapy-Art-Sources` folder and
+Playwright Chromium. Set `ART` to the absolute path of that folder. This
+example keeps the conversion dependencies and editable meshes out of the
+browser build. It deliberately replaces the generated files in the checkout.
 
-```sh
-mkdir -p "$WORK/tools" "$WORK/blender" "$WORK/shots"
-npm install --prefix "$WORK/tools" --save-exact @gltf-transform/core@4.3.0 @gltf-transform/extensions@4.5.1 @gltf-transform/functions@4.3.0 meshoptimizer@1.3.0 sharp@0.35.5 delaunator@5.0.1
-node scripts/avatar/prepare-patient-avatar.mjs "$WORK/tools" scripts/avatar/reference apps/web/public/avatars "$WORK/blender/Violet.glb"
-node scripts/avatar/prepare-environments.mjs "$WORK/tools" "$PLATES" apps/web/public/avatars/scenes
-node scripts/avatar/render-scenes.mjs "$WORK/shots" 5187
-node scripts/avatar/prepare-environments.mjs "$WORK/tools" "$PLATES" apps/web/public/avatars/scenes "$WORK/shots"
+```bash
+set -e
+WORK="$(mktemp -d)"
+PUB=apps/web/public/avatars
+RIG=apps/web/src/components/patient-avatar
+TOOLS="$ART/builder"
+PLATES="$ART/plates"
+PEOPLE=(violet malik elise kenji nadia rafael)
+mkdir -p "$WORK"/{blender,shots,practice,review}
+npm ci --prefix "$TOOLS"
+npx playwright install chromium
+
+for id in "${PEOPLE[@]}"; do
+  node scripts/avatar/prepare-patient-avatar.mjs "$TOOLS" scripts/avatar/reference \
+    "$PUB" "$WORK/blender/$id.glb" "$id"
+done
+node scripts/avatar/prepare-environments.mjs "$TOOLS" "$PLATES" "$PUB/scenes"
+node scripts/avatar/bake-probes.mjs "$TOOLS" "$PUB/scenes" "$RIG/probes.json"
+node scripts/avatar/render-scenes.mjs "$WORK/shots" 5187 \
+  {violet,malik,elise,kenji,nadia,rafael}:{office,grove,ritual,bench,oak,meadow}{,-medium,-close,-dialogue}
+node scripts/avatar/prepare-stills.mjs "$TOOLS" "$WORK/shots" "$PUB"
 ```
 
-The character converter verifies the source image hashes. The optimized
-model contains 64,550 triangles in 15 meshes, under the 68,000 triangle
-and 2 MiB limits. The optional fourth argument produces an uncompressed
-editing copy with shape keys. Keep this larger file out of the web build.
-Each artwork pair uses 1672 × 941 pixels. For example, `office.png` includes
-the chair and `office-clean.png` supplies the room behind the chair.
-Changing composition requires recalibrating the corresponding seat.
+On macOS, `export AVATAR_METAL=1` before captures to use Metal. These scripts
+otherwise use Chromium’s software renderer. Captures run against an intercepted
+local origin. A shot named `nadia:bench-dialogue` produces `nadia-bench-dialogue.png`.
+Plain `nadia:bench` produces the full-body view. For still generation only, use
+`{violet,malik,elise,kenji,nadia,rafael}:{office,grove,ritual,bench,oak,meadow}`
+plus `{violet,malik,elise,kenji,nadia,rafael}:office-close`. For a single-person
+mouth, blink and gaze sheet, run `--poses kenji` in a fresh output directory.
 
-## Review and authoring
+### Reference fits
 
-The render script uses Playwright Chromium with an intercepted local origin.
-Install the Chromium binary for the workspace's Playwright version first.
-Pass names such as `office-dialogue`, `grove-medium`, `ritual`, `oak-close`,
-`bench` and `meadow` to select individual shots. The default renders all wide
-stills. `--poses` captures individual mouth shapes, blinks and eye movements.
-For `--take`, `--tour` and `--practice`, place an artificial reading of the line in
-`demo-line.mjs` at `$WORK/shots/narration.wav`. Use a synthetic recording only.
-The practice fixture serves a local production build with a mock account.
-It exercises a missing listener, a missing seat and WebGL context loss.
-`--take` steps through an uninterrupted shot at 24 fps. `--tour` adds a
-two-second introduction before the voice and six seconds of cutaways at
-the end. Use a fresh output directory for each frame sequence.
-The single-file preview contains the actor, scenery and example narration
-for review without a service or credentials.
+`scripts/avatar/reference/cast-prompts.json` records the inputs for the five
+additional identities. The fitted landmarks and manual contours belong to the
+exact portrait and seated artwork. The builder checks the SHA-256 digests
+and requires a 1312 × 1199 portrait and 1672 × 941 seated reference. For
+new poses, recheck the skull, hair, neck, wardrobe and registration controls
+alongside the automatic fit. A new camera or environment composition also
+requires recalibrating the seat and floor in `optics.json`.
 
-```sh
+The saved fits are sufficient to rebuild all six people. To remeasure,
+install `npm ci --prefix "$ART/landmarks"` and place the
+[face model](https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task)
+and [full pose model](https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task)
+in `$ART/landmarks` under their original filenames. The script checks the
+model hashes and runs [MediaPipe](https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker/web_js)
+on synthetic artwork locally. Inspect the results before replacing saved fits.
+
+```bash
+node scripts/avatar/measure-references.mjs "$ART/landmarks" "$WORK/fits" \
+  {,seated-}{violet,malik,elise,kenji,nadia,rafael}
+```
+
+## Check practice, the offline preview and the films
+
+The practice fixture uses local production files, a mock account and artificial
+audio. It checks missing scenery, missing listeners and WebGL context loss.
+The standalone preview embeds all 12 synthetic examples. At rest it follows
+the selected voice and language. A line already in progress stays available
+through swaps until the reviewer requests the new line or playback ends.
+This sample library is separate from the exercise bank.
+
+```bash
 npm run typecheck -w apps/web
 npm run lint -w apps/web
 npm test -w apps/web
 npm run build -w apps/web
-node scripts/avatar/render-scenes.mjs "$WORK/shots" 5187 --practice
-node scripts/avatar/preview/build.mjs "$WORK/shots/narration.wav" "$WORK/shots/Therapy-3D-Preview.html"
-node scripts/avatar/render-scenes.mjs "$WORK/shots" 5187 --preview
+(cd apps/web && ../../node_modules/.bin/playwright test \
+  patientCast.spec.ts patientPlayback.spec.ts --workers=1)
+cp "$ART/clips/line.wav" "$WORK/practice/narration.wav"
+node scripts/avatar/render-scenes.mjs "$WORK/practice" 5187 --practice
+node scripts/avatar/preview/build.mjs "$ART/examples" "$WORK/review/Therapy-3D-Preview.html"
+node scripts/avatar/render-scenes.mjs "$WORK/review" 5187 --preview
+node scripts/avatar/benchmark.mjs "$WORK/review/Therapy-3D-Preview.html" \
+  "$WORK/review/dialogue.json" dialogue kenji
+node scripts/avatar/film.mjs "$ART/clips" "$WORK/frames" "$WORK/review"
 ```
 
-Blender imports the editable GLB and the actual set meshes exported from the
-web modules. The commands below include the optional 24 fps example. Pass
-the original plates directory at the end of the creation command for lossless textures.
-Without that argument Blender uses the same compact WebP maps as the site.
-Add `--full` after the output directory in the verification command to
-render the selected frames at the project's full 1920 × 1080 and 32 samples.
-Omit the raw audio argument to build a static project. The packed file can
-be reopened with automatic script execution disabled. Scenes 01 through 06
-have wide, seated and close cameras. Scenes 07 through 12 have the dialogue
-camera and linked scenery and lighting. Select a scene from the top bar.
-Use the active camera to inspect composition and the timeline to scrub the
-performance. Cycles shading and depth of field differ from the real-time
-WebGL approximation. The verification script checks the closed body,
-seating and listener surfaces, planted shoes, motion, packed files and
-focus distance. It casts vertical rays every centimetre across the seat
-to confirm support below the hips and detect excessive intersections.
+The benchmark records WebGL submissions, idle draws and resources through
+eight swaps. Keep other GPU work idle during measurement. The film exporter
+requires FFmpeg and FFprobe with H.264 and AAC. It samples the web camera at
+24 fps for the six-person film and continuous office take, encodes English
+and French subtitle tracks, and verifies durations. Use `--reuse` only when
+re-encoding the same source frames. The review movies and audio files stay
+outside the public directory.
 
-```sh
-cp "$WORK/shots/narration.wav" "$WORK/blender/example.wav"
-ffmpeg -i "$WORK/blender/example.wav" -ac 1 -ar 16000 -f f32le "$WORK/blender/line.raw"
-node scripts/avatar/blender/export.mjs "$WORK/blender/sets.json" "$WORK/blender/line.raw"
-blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python scripts/avatar/blender/create_studio.py -- "$WORK/blender" "$WORK/blender/Therapy-Studio.blend" "$PLATES"
-blender --background --factory-startup --disable-autoexec "$WORK/blender/Therapy-Studio.blend" --python-exit-code 1 --python scripts/avatar/blender/verify_studio.py -- "$WORK/blender" 1-wide-1 1-close-55 7-dialogue-70 3-wide-87 9-dialogue-98
+## Edit the packed project in Blender
+
+In Blender 5.3 select the location in **Scene** and the speaker in **View Layer**.
+Scenes 01–06 have Wide, Medium and Close cameras. Scenes 07–12 contain linked
+sets and the moving Dialogue camera. Switch to the active camera, select
+Rendered shading and scrub the timeline. F12 renders the selected layer.
+Linked actions give all six characters the same single synthetic line with
+individual nonverbal movement. The embedded `Studio guide` is ordinary text.
+Automatic script execution can remain off.
+
+The exporter below takes the editable GLBs from `$WORK/blender`. It writes
+the set geometry, per-person animation and six floating-point environment
+maps. Pass the original plate directory for lossless textures, or omit it to
+use the compact web textures. Omitting `line.raw` from the exporter builds
+a static project. A new performance needs the corresponding words and
+language in the export script. Blender uses Cycles lighting and lens depth of
+field. The web shaders approximate those effects and include a separate
+pattern for sunlight through leaves.
+
+```bash
+STUDIO="$WORK/blender"
+cp "$ART/clips/line.wav" "$STUDIO/example.wav"
+ffmpeg -i "$STUDIO/example.wav" -ac 1 -ar 16000 -f f32le "$STUDIO/line.raw"
+node scripts/avatar/blender/export.mjs "$STUDIO/sets.json" "$STUDIO/line.raw"
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 \
+  --python scripts/avatar/blender/create_studio.py -- \
+  "$STUDIO" "$STUDIO/Therapy-Studio.blend" "$PLATES"
+blender --background --factory-startup --disable-autoexec "$STUDIO/Therapy-Studio.blend" \
+  --python-exit-code 1 --python scripts/avatar/blender/verify_studio.py -- \
+  "$STUDIO" --full violet-1-wide-1 malik-6-wide-1 elise-9-dialogue-82 \
+  kenji-5-close-55 nadia-4-medium-13 rafael-3-close-1
 ```
+
+Use `person-scene-camera-frame`, with scene and frame starting at one.
+Omit `--full` for fast proofs. The verification script opens the packed file
+and checks 144 compositions, layer isolation, lighting, closed geometry,
+planted feet, motion, focus and support under the hips. It samples the seat
+every centimetre. For a new Shaman location thumbnail, render
+`empty-3-wide-1` without `--full` using lossless plates. Copy
+`empty-3-wide-1.png` to the plate directory and rerun the environment builder.
+The empty-seat render retains the guide and removes the patient's weight
+from the seat for this thumbnail only.
