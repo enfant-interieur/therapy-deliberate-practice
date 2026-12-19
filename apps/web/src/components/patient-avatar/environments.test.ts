@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { afterEach, expect, it, vi } from "vitest";
 import { environments, asSceneUrl, readPreference } from "./environments";
-import { Group, PerspectiveCamera, Vector3 } from "three";
+import { Group, PerspectiveCamera, Vector3, type BufferGeometry } from "three";
+import { listenerGeometry } from "./listeners";
 import { buildScenery, lens, placeSpeaker } from "./scenery";
 import { framePatient, framings } from "./camera";
 import { seatGeometry } from "./seating";
@@ -13,7 +14,7 @@ afterEach(() => vi.unstubAllGlobals());
 it.each(environments)(
   "loads bounded local WebP assets and a solid relief behind the speaker for %s",
   (id) => {
-    const limits = { small: 16, room: 512, seat: 288, still: 384 };
+    const limits = { small: 16, room: 512, seat: 288, still: 384, guide: 288 };
     for (const asset of Object.keys(limits) as Array<keyof typeof limits>) {
       const path = asSceneUrl(id, asset);
       expect(path).toMatch(/^\/avatars\/scenes\/[a-z-]+\.webp$/);
@@ -125,6 +126,7 @@ it.each(environments)(
       expect(box.max.z - box.min.z).toBeGreaterThan(0.65);
       expect(box.max.x - box.min.x).toBeGreaterThan(0.85);
       expect(geometry.userData.parts.length).toBeGreaterThanOrEqual(2);
+      verifyClosedSections(geometry);
       expect(feet.length).toBeGreaterThanOrEqual(3);
       expect(geometry.index!.count / 3).toBeLessThan(10500);
       const vertices = geometry.getAttribute("position");
@@ -237,5 +239,52 @@ it.each(environments)(
     expect(sample(0)).toEqual(a);
     framePatient(camera, actor, "wide", 16 / 9, 0, 0, true, 8.4);
     expect(camera.position.z).toBe(lens.distance);
+  },
+);
+
+// Every edge has exactly two incident faces with opposite winding. A
+// duplicated seam that merely looks sealed in a straight-on shot fails.
+function verifyClosedSections(geometry: BufferGeometry) {
+  const n = geometry.getAttribute("position").count;
+  const indices = geometry.index!;
+  const edges = new Set<number>();
+  for (let i = 0; i < indices.count; i += 3) {
+    for (let j = 0; j < 3; j++) {
+      const a = indices.getX(i + j),
+        b = indices.getX(i + ((j + 1) % 3));
+      if (a === b || a >= n || b >= n) throw Error("Invalid triangle");
+      edges.add(a * n + b);
+    }
+  }
+  expect(edges.size).toBe(indices.count);
+  for (const e of edges)
+    if (!edges.has((e % n) * n + Math.floor(e / n)))
+      throw Error("Unpaired seam");
+}
+
+it.each([true, false])(
+  "builds a seated, independently articulated listener (therapist %s)",
+  (therapist) => {
+    const meshes = listenerGeometry(therapist);
+    try {
+      for (const g of Object.values(meshes)) {
+        verifyClosedSections(g);
+        for (const name of ["position", "color", "normal"])
+          expect(g.getAttribute(name).array.every(Number.isFinite)).toBe(true);
+        expect(g.getAttribute("uv").array.every((v) => v >= 0 && v <= 1)).toBe(
+          true,
+        );
+        g.computeBoundingBox();
+        const { min, max } = g.boundingBox!;
+        expect(min.y).toBeGreaterThanOrEqual(lens.floor - 0.00001);
+        expect(max.z - min.z).toBeGreaterThan(0.2);
+        expect(max.z).toBeLessThan(lens.distance - 1.7);
+      }
+      expect(meshes.Head.boundingBox!.max.y).toBeGreaterThan(lens.eye);
+      for (const body of [meshes.Clothing, meshes.Stool])
+        expect(body.boundingBox!.min.y).toBeCloseTo(lens.floor, 5);
+    } finally {
+      Object.values(meshes).forEach((g) => g.dispose());
+    }
   },
 );

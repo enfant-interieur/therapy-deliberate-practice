@@ -1,5 +1,6 @@
 import { BufferGeometry, Float32BufferAttribute, Vector3 } from "three";
 import { station } from "./seating";
+import { sealRings } from "./sweep";
 import optics from "./optics.json";
 
 // The camera peers past the listener's right shoulder. Fit the near side
@@ -31,7 +32,7 @@ class Sections {
         station(path, j / rows, i),
       );
       const mid = 0.5 * (low + high);
-      for (let i = 0; i <= columns; i++) {
+      for (let i = 0; i < columns; i++) {
         const angle = (2 * Math.PI * i) / columns;
         const across = mid - 0.5 * (high - low) * Math.cos(angle);
         const facing = Math.sin(angle);
@@ -40,21 +41,26 @@ class Sections {
         const sample =
           across + (mid - across) * (0.014 + Math.max(0, -facing) * 0.57);
         const vertex = unproject(x, y, z + radius * facing);
-        const n = this.points.length / 3;
         this.points.push(vertex.x, vertex.y, vertex.z);
         this.uv.push(
           (horizontal ? x : sample) / 1024,
-          1 - (horizontal ? sample : y) / 1536,
+          1 - Math.min(1535.5, horizontal ? sample : y) / 1536,
         );
         const shade = 0.84 + 0.12 * Math.min(1, 1.8 * facing);
         this.color.push(shade, shade, shade);
-        if (i && j) {
-          const a = n - columns - 2;
-          if (horizontal) this.indices.push(a, a + 1, n, a, n, n - 1);
-          else this.indices.push(a, n, a + 1, a, n - 1, n);
-        }
       }
     }
+    sealRings(
+      this.indices,
+      this.points,
+      [
+        { values: this.uv, size: 2 },
+        { values: this.color, size: 3 },
+      ],
+      columns,
+      rows,
+      horizontal,
+    );
   }
   finish() {
     const shape = new BufferGeometry();

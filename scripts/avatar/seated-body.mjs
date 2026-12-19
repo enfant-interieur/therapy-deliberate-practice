@@ -1,4 +1,5 @@
 import { Surface, bell, clamp, curve, mix, ramp } from "./portrait-surface.mjs";
+import { sealRings } from "../../apps/web/src/components/patient-avatar/sweep.ts";
 import optics from "../../apps/web/src/components/patient-avatar/optics.json" with { type: "json" };
 
 import posture from "../../apps/web/src/components/patient-avatar/posture.json" with { type: "json" };
@@ -22,6 +23,23 @@ class Part extends Surface {
           ? ["handPress"]
           : [],
       true,
+    );
+  }
+  sweep(columns, rows, sample, reverse) {
+    for (let j = 0; j <= rows; j++)
+      for (let i = 0; i < columns; i++)
+        this.vertex(sample(i / columns, j / rows));
+    sealRings(
+      this.indices,
+      this.positions,
+      [
+        { values: this.uv, size: 2 },
+        { values: this.rgb, size: 3 },
+        ...Object.values(this.deltas).map((values) => ({ values, size: 3 })),
+      ],
+      columns,
+      rows,
+      reverse,
     );
   }
   vertex({ x, y, z, u = x, v = y, shade = 1 }) {
@@ -77,7 +95,7 @@ function loft(
   const profiles = stations[0].map((_, i) =>
     stations.map((row, j) => [j, row[i]]),
   );
-  mesh.grid(
+  mesh.sweep(
     columns,
     rows,
     (s, t) => {
@@ -425,10 +443,10 @@ function legs(add) {
       [964, 486, 586, 0.015, 0.089],
       [1006, 481, 598, -0.008, 0.097],
       [1044, 482, 594, -0.073, 0.096],
-      [1090, 479, 593, -0.138, 0.107],
-      [1155, 476, 581, -0.199, 0.108],
-      [1214, 488, 559, -0.224, 0.072],
-      [1233, 506, 535, -0.225, 0.044],
+      [1090, 479, 593, -0.122, 0.097],
+      [1155, 476, 581, -0.156, 0.089],
+      [1200, 489, 558, -0.142, 0.065],
+      [1217, 505, 535, -0.121, 0.033],
     ],
     false,
   );
@@ -521,7 +539,7 @@ function legs(add) {
     const paths = stations[0].map((_, i) =>
       stations.map((row, j) => [j, row[i]]),
     );
-    shoes.grid(
+    shoes.sweep(
       30,
       34,
       (s, t) => {

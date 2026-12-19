@@ -19,6 +19,7 @@ import {
 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { grassGeometry } from "./groundCover";
+import { sealRings } from "./sweep";
 import { physicalSet, type Environment } from "./locations";
 import optics from "./optics.json";
 
@@ -60,7 +61,7 @@ export function seatGeometry(location: Environment) {
     indices: number[] = [];
   const feet: Foot[] = [];
   const partNames: string[] = [];
-  function vertex(v: Vector3, shade = 1) {
+  function vertex(v: Vector3, shade = 1, support?: "seat" | "log", front = 0) {
     const px = focal / (distance - v.z);
     const x = width * 0.5 + (v.x - left) * px,
       y = horizon + (eye - v.y) * px;
@@ -68,11 +69,33 @@ export function seatGeometry(location: Environment) {
     // cylinder turns away under the front fold of the blanket.
     const under = Math.exp(-(((x - 1125) / 231) ** 4 + ((y - 538) / 178) ** 4));
     const retreat = id === "grove" ? 0.38 * under : 0;
-    const position = unproject(
-      x,
-      y + (id === "grove" ? 20 : 5) * under,
-      v.z - retreat,
-    );
+    const row = y + (id === "grove" ? 20 : 5) * under;
+    let depth = v.z - retreat;
+    if (support) {
+      // Intersect the original camera ray with a loaded seat 355 mm
+      // above the floor, rising by 18 mm per metre towards the front.
+      // Holding its projection fixed retains the wood grain and stitching.
+      const log = support === "log",
+        cedar = id === "grove";
+      const slope = 0.018;
+      const loaded = floor + (log ? 0.304 : 0.355) + slope * 0.29;
+      const ray = (row - horizon) / focal;
+      const level = (ray * distance - eye + loaded) / (ray - slope);
+      const rear = cedar ? -0.69 : -0.514;
+      // The far knee sits behind the near one. Tuck the front rail
+      // beneath the thighs so the shin clears it in the angled pose.
+      const near = cedar
+        ? log
+          ? -0.186
+          : -0.314
+        : 0.055 - Math.max(0, 1130 - x) * 0.00112;
+      const back = Math.max(0, -front) * (log ? 0.347 : cedar ? 0.136 : 0.229);
+      const contact = Math.min(near, Math.max(rear, level)) - back;
+      const dx = Math.max(0, (1004 - x) / 145, (x - 1264) / 128);
+      const weight = Math.max(0, 1 - dx);
+      depth = mix(depth, contact, weight * weight * (3 - 2 * weight));
+    }
+    const position = unproject(x, row, depth);
     coordinates.push(position.x, Math.max(floor, position.y), position.z);
     uv.push((x - rect.left) / rect.width, 1 - (y - rect.top) / rect.height);
     // Soft ambient occlusion under the patient, independent of cast shadows.
@@ -93,27 +116,40 @@ export function seatGeometry(location: Environment) {
       shade * (1 - 0.75 * cushion) * (1 - 0.31 * back) * (1 - 0.52 * crease);
     color.push(ao, ao, ao);
   }
-  function grid(
+  function sweep(
     name: string,
-    n: number,
-    m: number,
+    rows: number,
+    columns: number,
+    reverse: boolean,
     sample: (s: number, t: number) => void,
   ) {
     partNames.push(name);
-    for (let j = 0; j <= m; j++)
-      for (let i = 0; i <= n; i++) {
-        const k = coordinates.length / 3;
-        sample(i / n, j / m);
-        if (i && j) indices.push(k - n - 2, k - n - 1, k, k - n - 2, k, k - 1);
-      }
+    for (let j = 0; j <= rows; j++)
+      for (let i = 0; i < columns; i++) sample(j / rows, i / columns);
+    sealRings(
+      indices,
+      coordinates,
+      [
+        { values: uv, size: 2 },
+        { values: color, size: 3 },
+      ],
+      columns,
+      rows,
+      reverse,
+    );
   }
   // Two edge rails, two edge depths and a section radius define each
   // cross section. Wrap the profile around the back and close both ends.
-  function loft(name: string, path: Profile[], vertical = false, square = 1) {
+  function loft(
+    name: string,
+    path: Profile[],
+    vertical = false,
+    square = 1,
+    support?: "seat" | "log",
+  ) {
     const n = Math.max(6, 3 * (path.length - 1)),
-      m = 16;
-    const start = coordinates.length / 3;
-    grid(name, n, m, (s, t) => {
+      m = support ? (id === "bench" ? 26 : 40) : 16;
+    sweep(name, n, m, !vertical, (s, t) => {
       const theta = turn * t;
       const round = (d: number) => Math.sign(d) * Math.abs(d) ** square;
       const f = (1 - round(Math.cos(theta))) * 0.5;
@@ -126,13 +162,10 @@ export function seatGeometry(location: Environment) {
       vertex(
         unproject(vertical ? across : along, vertical ? along : across, z),
         1 + Math.min(front, 0) * 0.34,
+        support,
+        front,
       );
     });
-    for (const end of [0, n]) {
-      const k = start + end;
-      for (let j = 1; j < m - 1; j++)
-        indices.push(k, k + (n + 1) * j, k + (n + 1) * (j + 1));
-    }
   }
   function tube(name: string, path: Tube[], sides = 10) {
     const curve = new CatmullRomCurve3(
@@ -141,8 +174,7 @@ export function seatGeometry(location: Environment) {
     const n = path.length * 4;
     const { normals, binormals } = curve.computeFrenetFrames(n, false);
     const points = curve.getSpacedPoints(n);
-    const start = coordinates.length / 3;
-    grid(name, n, sides, (s, t) => {
+    sweep(name, n, sides, true, (s, t) => {
       const i = Math.round(s * n),
         p = points[i],
         r =
@@ -155,14 +187,6 @@ export function seatGeometry(location: Environment) {
           .addScaledVector(binormals[i], r * Math.sin(turn * t)),
       );
     });
-    for (const end of [0, n]) {
-      for (let j = 1; j < sides - 1; j++)
-        indices.push(
-          start + end,
-          start + end + (n + 1) * j,
-          start + end + (n + 1) * (j + 1),
-        );
-    }
   }
   function leg(
     name: string,
@@ -237,6 +261,7 @@ export function seatGeometry(location: Environment) {
       ],
       false,
       0.55,
+      "seat",
     );
     loft("Rolled near arm", [
       [1227, 724, 754, 0.089, 0.087, 0.016],
@@ -252,19 +277,25 @@ export function seatGeometry(location: Environment) {
       [1493, 344, 380, -0.324, -0.321, 0.022],
     ]);
   } else if (id === "grove") {
-    loft("Fallen cedar", [
-      [602, 617, 678, -0.793, -0.755, 0.044],
-      [638, 540, 666, -0.746, -0.73, 0.125],
-      [695, 496, 683, -0.704, -0.659, 0.173],
-      [767, 478, 699, -0.651, -0.611, 0.172],
-      [864, 484, 723, -0.574, -0.531, 0.201],
-      [996, 497, 757, -0.47, -0.414, 0.202],
-      [1221, 493, 794, -0.29, -0.216, 0.226],
-      [1406, 505, 852, -0.162, -0.071, 0.235],
-      [1492, 489, 849, -0.107, -0.042, 0.218],
-      [1568, 531, 781, -0.058, -0.05, 0.127],
-      [1596, 604, 688, -0.044, -0.046, 0.055],
-    ]);
+    loft(
+      "Fallen cedar",
+      [
+        [602, 617, 678, -0.793, -0.755, 0.044],
+        [638, 540, 666, -0.746, -0.73, 0.125],
+        [695, 496, 683, -0.704, -0.659, 0.173],
+        [767, 478, 699, -0.651, -0.611, 0.172],
+        [864, 484, 723, -0.574, -0.531, 0.201],
+        [996, 497, 757, -0.47, -0.414, 0.202],
+        [1221, 493, 794, -0.29, -0.216, 0.226],
+        [1406, 505, 852, -0.162, -0.071, 0.235],
+        [1492, 489, 849, -0.107, -0.042, 0.218],
+        [1568, 531, 781, -0.058, -0.05, 0.127],
+        [1596, 604, 688, -0.044, -0.046, 0.055],
+      ],
+      false,
+      1,
+      "log",
+    );
     loft(
       "Folded handwoven blanket",
       [
@@ -282,6 +313,7 @@ export function seatGeometry(location: Environment) {
       ],
       false,
       0.59,
+      "seat",
     );
     for (const [x, y, r] of [
       [738, 688, 0.42],
@@ -310,6 +342,7 @@ export function seatGeometry(location: Environment) {
       ],
       false,
       0.48,
+      "seat",
     );
     loft(
       "Far split trestle",
@@ -379,6 +412,7 @@ export function seatGeometry(location: Environment) {
       ],
       false,
       0.32,
+      "seat",
     );
     tube("Cast return", [
       [639, 517, -0.53, 6],
@@ -514,11 +548,11 @@ export function seatGeometry(location: Environment) {
     loft("Stretched canvas back", [
       [850, 555, 579, -0.33, -0.321, 0.006],
       [881, 419, 620, -0.388, -0.315, 0.046],
-      [945, 388, 635, -0.445, -0.372, 0.073],
-      [1014, 358, 635, -0.501, -0.409, 0.086],
-      [1126, 282, 625, -0.592, -0.504, 0.092],
-      [1260, 265, 653, -0.548, -0.449, 0.093],
-      [1347, 264, 638, -0.516, -0.342, 0.078],
+      [945, 388, 635, -0.53, -0.438, 0.073],
+      [1014, 358, 635, -0.645, -0.54, 0.086],
+      [1126, 282, 625, -0.715, -0.632, 0.092],
+      [1260, 265, 653, -0.661, -0.565, 0.093],
+      [1347, 264, 638, -0.544, -0.396, 0.078],
       [1401, 267, 616, -0.421, -0.251, 0.067],
       [1440, 272, 481, -0.361, -0.208, 0.057],
       [1467, 279, 368, -0.326, -0.23, 0.042],
@@ -538,6 +572,7 @@ export function seatGeometry(location: Environment) {
       ],
       false,
       0.5,
+      "seat",
     );
     loft(
       "Leather valance",

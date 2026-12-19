@@ -4,7 +4,9 @@ The optional practice view renders a seated fictional adult. The default camera
 shows the patient from head to shoes. Seated frames the hands, Close-up shows
 the face and Dialogue looks past a listening therapist. The Shaman setting
 uses its own listener in the same cedar grove. All six settings support all
-four shots. An independent checkbox controls the Studio palette. Only the
+four shots. The dialogue camera travels 156 mm toward the patient over 8.4
+seconds with a small lateral move and lens shift to keep the eyes in place.
+Pauses freeze that move and a seek returns to the corresponding position. An independent checkbox controls the Studio palette. Only the
 setting identifier and that preference go into local storage.
 
 ## Runtime
@@ -61,7 +63,7 @@ node scripts/avatar/prepare-environments.mjs "$WORK/tools" "$PLATES" apps/web/pu
 ```
 
 The character converter verifies the source image hashes. The optimized
-model contains 63,450 triangles in 15 meshes, under the 68,000 triangle
+model contains 64,550 triangles in 15 meshes, under the 68,000 triangle
 and 2 MiB limits. The optional fourth argument produces an uncompressed
 editing copy with shape keys. Keep this larger file out of the web build.
 Each artwork pair uses 1672 × 941 pixels. For example, `office.png` includes
@@ -75,9 +77,13 @@ Install the Chromium binary for the workspace's Playwright version first.
 Pass names such as `office-dialogue`, `grove-medium`, `ritual`, `oak-close`,
 `bench` and `meadow` to select individual shots. The default renders all wide
 stills. `--poses` captures individual mouth shapes, blinks and eye movements.
-For `--take` and `--practice`, place an artificial reading of the sentence in
+For `--take`, `--tour` and `--practice`, place an artificial reading of the line in
 `demo-line.mjs` at `$WORK/shots/narration.wav`. Use a synthetic recording only.
 The practice fixture serves a local production build with a mock account.
+It exercises a missing listener, a missing seat and WebGL context loss.
+`--take` steps through an uninterrupted shot at 24 fps. `--tour` adds a
+two-second introduction before the voice and six seconds of cutaways at
+the end. Use a fresh output directory for each frame sequence.
 The single-file preview contains the actor, scenery and example narration
 for review without a service or credentials.
 
@@ -99,7 +105,10 @@ have wide, seated and close cameras. Scenes 07 through 12 have the dialogue
 camera and linked scenery and lighting. Select a scene from the top bar.
 Use the active camera to inspect composition and the timeline to scrub the
 performance. Cycles shading and depth of field differ from the real-time
-WebGL approximation.
+WebGL approximation. The verification script checks the closed body,
+seating and listener surfaces, planted shoes, motion, packed files and
+focus distance. It casts vertical rays every centimetre across the seat
+to confirm support below the hips and detect excessive intersections.
 
 ```sh
 cp "$WORK/shots/narration.wav" "$WORK/blender/example.wav"
