@@ -41,11 +41,16 @@ export async function exerciseSceneRecovery(page: Page) {
     /Office · Dialogue/,
   );
   await page.route("**/scenes/bench-seat.webp", (r) => r.abort(), { times: 1 });
-  await radio("Bench").check();
+  // The failed request can roll back the input before the click returns.
+  // Check the stable selection on either side of the explicit retry.
+  await radio("Bench").click();
   await expect(page.getByText("Couldn’t open “Bench”.")).toBeVisible();
+  await expect(radio("Office")).toBeChecked();
+  await expect(radio("Bench")).not.toBeChecked();
   await expect(frame).toHaveAttribute("data-environment", "office");
   await expect(shell).toHaveAttribute("data-scene", "office");
   await retry.press("Enter");
+  await expect(radio("Bench")).toBeChecked();
   await expect(frame).toHaveAttribute("data-environment", "bench");
   await expect(shell).toHaveAttribute("data-scene", "bench");
   await expect(canvas).toHaveAttribute("data-recovery", "initial");

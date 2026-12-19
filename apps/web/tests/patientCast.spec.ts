@@ -70,8 +70,9 @@ test("a patient swap retains the camera, colour, draft, renderer and running rec
   const paused = await audio.evaluate((el: HTMLAudioElement) => el.currentTime);
   // An unreachable asset leaves the current patient and preference intact.
   await page.route("**/patient-elise.glb", (r) => r.abort(), { times: 1 });
-  await radio("Élise").check();
+  await radio("Élise").click();
   await expect(page.getByText("Couldn’t load Élise.")).toBeVisible();
+  await expect(radio("Élise")).not.toBeChecked();
   await expect(radio("Malik")).toBeChecked();
   await expect(frame).toHaveAttribute("data-character", "malik");
   expect(await page.evaluate((key) => localStorage.getItem(key), storage)).toBe(
@@ -81,6 +82,7 @@ test("a patient swap retains the camera, colour, draft, renderer and running rec
     .locator(".patient-characters")
     .getByRole("button", { name: "Try again" })
     .click();
+  await expect(radio("Élise")).toBeChecked();
   await expect(frame).toHaveAttribute("data-character", "elise");
 
   // Supersede a delayed model before any bytes are delivered.
@@ -164,8 +166,9 @@ test("reduced motion retains a matching still, recovers from a failed change and
   await page.route("**/kenji-ritual-still.webp", (route) => route.abort(), {
     times: 1,
   });
-  await radio("Kenji").check();
+  await radio("Kenji").click();
   await expect(page.getByText("Impossible d’afficher Kenji.")).toBeVisible();
+  await expect(radio("Kenji")).not.toBeChecked();
   await expect(radio("Élise")).toBeChecked();
   await expect(frame).toHaveAttribute("data-character", "elise");
   await expect(still).toHaveAttribute(
@@ -176,6 +179,7 @@ test("reduced motion retains a matching still, recovers from a failed change and
     .locator(".patient-characters")
     .getByRole("button", { name: "Réessayer" })
     .press("Enter");
+  await expect(radio("Kenji")).toBeChecked();
   await expect(frame).toHaveAttribute("data-character", "kenji");
   await expect(still).toHaveAttribute(
     "src",
