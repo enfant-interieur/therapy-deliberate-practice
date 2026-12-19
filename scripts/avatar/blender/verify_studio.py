@@ -62,6 +62,8 @@ verified = 0
 for scene in scene_list:
     bpy.context.window.scene = scene
     cameras = [obj for obj in scene.objects if obj.type == 'CAMERA']
+    dome = next(n for n in scene.world.node_tree.nodes if n.type == 'TEX_ENVIRONMENT')
+    assert dome.image.is_float and dome.image.packed_file and dome.outputs['Color'].is_linked
     dialogue = scene.name.endswith(' | Dialogue')
     assert len(cameras) == (1 if dialogue else 3)
     assert scene.camera.name.endswith('Dialogue' if dialogue else 'Wide')

@@ -420,7 +420,7 @@ function buildFace(add, Delaunator, fit) {
       move: expression(x, y, upper, eye),
     });
   }
-  const { triangles } = Delaunator.from(
+  const { triangles, hull } = Delaunator.from(
     sites,
     (p) => p.x,
     (p) => p.ty,
@@ -434,6 +434,7 @@ function buildFace(add, Delaunator, fit) {
       continue;
     mesh.indices.push(a.index, b.index, c.index);
   }
+  rollJaw(mesh, sites, hull);
   // Roll each wet edge back into the cavity. Use the same endpoint
   // motion as the surrounding skin to avoid cracks along the lip line.
   for (const j of [0, 1]) {
@@ -711,4 +712,56 @@ export function buildPortrait({
   buildEyes(add, fit);
   buildMouth(add, fit);
   buildBust({ add, width, relief, speechKeys, mouthMotion, fit, wardrobe });
+}
+
+// Fold the actual triangulation boundary under the jaw. This shares vertices
+// and normals with the cheek and chin, even when the convex hull has skipped
+// a sample. The fixed cervical surface takes over at the back of the arch.
+function rollJaw(face, sites, hull) {
+  const border = new Map();
+  for (const i of hull) {
+    const { x, y, index } = sites[i];
+    if (y < 533) continue;
+    const z = relief(x, y),
+      sign = Math.sign(x - cx);
+    const spread = ramp(511, 649, y);
+    const temple =
+      ramp(32, -5, width(y) - Math.abs(x - cx)) *
+      ramp(456, 522, y) *
+      ramp(734, 690, y);
+    const start = face.rgb[index * 3];
+    const ring = [index];
+    for (const t of [0.051, 0.16, 0.354, 0.64, 1]) {
+      const turn = Math.sin(Math.PI * t) ** 0.71;
+      const drop =
+        spread * (7.6 * turn - 21 * t * t + Math.max(0, 724 - y) * t * 0.27);
+      const shade = start * (1 - 0.62 * ramp(0.008, 0.42, t) - 0.13 * t);
+      const p = face.vertex({
+        x: mix(x, cx, 0.066 * t + 0.298 * t * t),
+        y: y + drop,
+        z: mix(z, -34, t),
+        u:
+          x -
+          sign *
+            (13 * temple + (7 + 12 * temple) * t) *
+            ramp(0, 24, Math.abs(x - cx)),
+        v: y - 12 * t,
+        color: [shade, shade * (1 - 0.045 * turn), shade * (1 - 0.075 * turn)],
+        move: (key) => {
+          const change = mouthMotion(x, y, false, key);
+          return change?.map((d) => d * (1 - 0.71 * t * t));
+        },
+      });
+      ring.push(p);
+    }
+    border.set(index, ring);
+  }
+  for (let i = 0; i < hull.length; i++) {
+    const a = border.get(sites[hull[i]].index),
+      b = border.get(sites[hull[(i + 1) % hull.length]].index);
+    if (!a || !b) continue;
+    for (let j = 1; j < a.length; j++) {
+      face.indices.push(b[j - 1], a[j - 1], a[j], b[j - 1], a[j], b[j]);
+    }
+  }
 }

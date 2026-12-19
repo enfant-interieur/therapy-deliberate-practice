@@ -12,6 +12,7 @@ import {
 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+import type { Sunlight } from "./sunlight";
 import { portraitMaterial } from "./surface-lighting";
 import posture from "./posture.json";
 import { expression } from "./expression";
@@ -50,7 +51,7 @@ function release(root: Group) {
   skeletons.forEach((s) => s.dispose());
 }
 
-function prepare(root: Group) {
+function prepare(root: Group, sun: Sunlight) {
   const head = root.getObjectByName("Head");
   if (!head) throw new Error("avatar_rig_missing");
   const identity = root.getObjectByName("PatientPortrait");
@@ -91,6 +92,7 @@ function prepare(root: Group) {
           m,
           portraitMaterial(
             m,
+            sun,
             chin,
             node.geometry.hasAttribute("_surface"),
             node.geometry.hasAttribute("_neck") ? complexion : undefined,
@@ -180,13 +182,17 @@ function prepare(root: Group) {
   };
 }
 
-export async function loadSpeaker(bytes: ArrayBuffer, signal: AbortSignal) {
+export async function loadSpeaker(
+  bytes: ArrayBuffer,
+  signal: AbortSignal,
+  sun: Sunlight,
+) {
   const { scene } = await new GLTFLoader()
     .setMeshoptDecoder(MeshoptDecoder)
     .parseAsync(bytes, "");
   try {
     signal.throwIfAborted();
-    return prepare(scene);
+    return prepare(scene, sun);
   } catch (error) {
     release(scene);
     throw error;

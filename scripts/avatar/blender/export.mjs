@@ -1,5 +1,6 @@
 import { build } from "vite";
 import { readFile, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 const [output, raw] = process.argv.slice(2);
@@ -21,7 +22,7 @@ const [bundle] = await build({
 const code = bundle.output.find(
   (file) => file.type === "chunk" && file.isEntry,
 ).code;
-const { authoringData } = await import(
+const { authoringData, worldMap } = await import(
   "data:text/javascript;base64," + Buffer.from(code).toString("base64")
 );
 const data = raw ? await readFile(raw) : undefined;
@@ -34,6 +35,8 @@ const source = await authoringData(
     ? new Float32Array(data.buffer, data.byteOffset, data.length / 4)
     : undefined,
 );
+for (const { id } of source.sets)
+  await writeFile(join(dirname(output), id + "-light.hdr"), worldMap(id));
 await writeFile(output, JSON.stringify(source));
 console.log(
   source.cast.length,

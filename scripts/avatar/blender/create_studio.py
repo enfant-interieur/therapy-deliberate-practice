@@ -335,13 +335,19 @@ def set_piece(scene, info, part, images, observer=None, optics=None):
     return obj
 
 
-def set_light(scene, light):
+def set_light(scene, light, radiance):
     scene.world = bpy.data.worlds.new(scene.name + ' | Sky')
     if bpy.app.version < (5, 0, 0):
         scene.world.use_nodes = True
     background = scene.world.node_tree.nodes.get('Background')
-    background.inputs['Color'].default_value = (*light['sky'], 1)
-    background.inputs['Strength'].default_value = light['brightness'] / math.pi
+    tree = scene.world.node_tree
+    environment = tree.nodes.new('ShaderNodeTexEnvironment')
+    environment.location = (-425, 260)
+    environment.label = 'Diffuse environment'
+    environment.image = bpy.data.images.load(str(radiance), check_existing=True)
+    assert tuple(environment.image.size) == (128, 64) and environment.image.is_float
+    tree.links.new(environment.outputs['Color'], background.inputs['Color'])
+    background.inputs['Strength'].default_value = 1
     for name, position, color, power, softness in [
         ('Window', (-3.8, 4.87, 1.65), light['key'], light['strength'], 0.24),
         ('Rim', (-3.2, 1.62, -3.51), light['rim'], light['edge'], 0.29)
@@ -491,7 +497,7 @@ def main():
                 scene.collection.objects.link(obj)
         else:
             pieces = [set_piece(scene, setting, part, images, optics=optics) for part in setting['meshes']]
-            set_light(scene, setting['light'])
+            set_light(scene, setting['light'], source / (setting['id'] + '-light.hdr'))
             pieces.extend(o for o in scene.objects if o.type == 'LIGHT')
             sets[i] = (scene.world, pieces)
         cameras(scene, setting, data['lens'], dialogue)

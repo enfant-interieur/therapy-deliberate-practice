@@ -10,6 +10,7 @@ import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import assert from "node:assert/strict";
 
 const [tools, sources, output, editable, id = "violet"] = process.argv.slice(2);
@@ -169,7 +170,10 @@ buildPortrait({
   reference,
   wardrobe: fitWardrobe(id, body),
 });
-bakeContacts(meshes, require("three-mesh-bvh").MeshBVH);
+const { MeshBVH } = await import(
+  pathToFileURL(require.resolve("three-mesh-bvh/src/index.js"))
+);
+bakeContacts(meshes, MeshBVH);
 meshes.forEach(add);
 if (editable) await writeFile(editable, await io.writeBinary(doc));
 await doc.transform(

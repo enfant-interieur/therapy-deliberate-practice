@@ -1,3 +1,4 @@
+import type { Sunlight } from "./sunlight";
 import {
   BufferGeometry,
   CatmullRomCurve3,
@@ -660,6 +661,7 @@ export function buildSeating(
   location: Environment,
   image: HTMLImageElement,
   actor: Group,
+  sun: Sunlight,
 ) {
   const id = physicalSet(location);
   const group = new Group();
@@ -683,6 +685,7 @@ export function buildSeating(
   });
   // The baked contribution and direct diffuse must share contact occlusion.
   fabric.onBeforeCompile = (shader) => {
+    sun.attach(shader);
     shader.fragmentShader = shader.fragmentShader.replace(
       "#include <emissivemap_fragment>",
       "#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vColor.rgb;",

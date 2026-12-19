@@ -413,39 +413,6 @@ function skull({ add, width, relief, speechKeys, mouthMotion, fit }) {
     },
     true,
   );
-  // Carry the visible mandibular rim back under the chin to meet the throat.
-  // The first row uses the exact arc samples of the deforming face. Pull the
-  // last row into the neck, where the swallowing muscles move much less.
-  shell.grid(
-    59,
-    5,
-    (s, t, i) => {
-      const sign = i <= 29 ? -1 : 1;
-      const index = i <= 29 ? 81 + i : 140 - i;
-      const y = 64 + 671 * (0.5 - 0.5 * Math.cos((pi * index) / 110));
-      const x = center + sign * width(y);
-      const z = relief(x, y);
-      const tuck = ramp(590, 718, y);
-      const curve = 1 - Math.cos(t * pi * 0.5);
-      const arc = Math.sin(t * pi * 0.5);
-      const shade = mix(0.84, 0.41, arc);
-      const throat =
-        tuck * (7 * arc - 24 * curve + Math.max(0, 730 - y) * curve * 0.18);
-      return {
-        x: mix(x, center + (x - center) * 0.8, curve),
-        y: y + throat,
-        z: mix(z, Math.min(-12, z - 24), t * 0.66 + curve * 0.34),
-        u: x - sign * (7 + 21 * t),
-        v: y - 4 - 14 * t,
-        color: tint(shade),
-        move: (key) => {
-          const delta = mouthMotion(x, y, false, key);
-          if (delta) return delta.map((d) => d * (1 - 0.78 * curve));
-        },
-      };
-    },
-    true,
-  );
   if (fit) buildEars(shell, fit);
   else
     for (const sign of [-1, 1]) {

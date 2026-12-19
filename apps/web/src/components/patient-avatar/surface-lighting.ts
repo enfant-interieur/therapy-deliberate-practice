@@ -7,6 +7,7 @@ import {
   type Vector3,
   type Texture,
 } from "three";
+import type { Sunlight } from "./sunlight";
 import { cosines, curvatures, integrateDiffusion } from "./diffusion";
 
 let pixels: ReturnType<typeof integrateDiffusion> | undefined;
@@ -51,8 +52,9 @@ float radiusChange=length(fwidth(viewNormal))/max(0.0008,length(fwidth(vViewPosi
 curvatureIndex=sqrt(saturate((radiusChange+vTissue.b*70.)/320.));
 float lip=vTissue.r;
 float oil=vTissue.g;
-roughnessFactor=clamp(.66-.143*oil-.206*lip+.12*length(slope),.35,.73);
-normal=normalize(normal-vec3(slope,0.)*facing*.165);
+float groove=clamp(.26*length(slope),0.,.11);
+roughnessFactor=clamp(.652-.16*oil-.219*lip+groove,.35,.73);
+normal=normalize(normal-vec3(slope,0.)*facing*(.22+.10*lip));
 diffuseColor.rgb*=1.-min(.52,vTissue.a)*.24;
 `;
 
@@ -62,19 +64,21 @@ const irisSurface = `
 vec2 xy=vTissue.rg*2.-1.;
 float radial=length(xy);
 float iris=1.-smoothstep(.326,.395,radial);
-float pupil=1.-smoothstep(.125,.176,radial);
+float pupil=1.-smoothstep(.122,.176,radial);
 float limbus=exp(-pow(abs(radial-.34)*26.,2.));
 float lid=smoothstep(.12,.42,-xy.y);
-roughnessFactor=.38-.086*iris;
-diffuseColor.rgb*=(1.+.155*iris-.20*limbus-.26*pupil)*(1.-.23*lid);
+roughnessFactor=.358-.096*iris;
+diffuseColor.rgb*=(1.+.215*iris-.236*limbus-.37*pupil)*(1.-.21*lid);
 `;
 
 const lashLine = `
 outgoingLight*=1.-.58*smoothstep(.56,.95,vTissue.a);
 `;
 const reflections = `
-vec3 r=reflect(-geometryViewDir,normal);
 float cornea=1.-smoothstep(.32,.51,radial);
+vec3 globe=normalize(vec3(xy.x,-xy.y,.71));
+vec3 wetNormal=normalize(mix(normal,globe,.27*cornea));
+vec3 r=reflect(-geometryViewDir,wetNormal);
 float glint=0.;
 vec3 source=vec3(1.);
 #if NUM_DIR_LIGHTS > 0
@@ -82,10 +86,17 @@ vec3 source=vec3(1.);
   source=directionalLights[0].color;
   source/=max(.001,max(source.r,max(source.g,source.b)));
   vec3 d=r-normalize(mix(vec3(0.,0.,1.),lightDirection,.55));
-  glint=exp(-dot(d.xy*vec2(16.,10.),d.xy*vec2(16.,10.)));
+  // Integrate the soft borders of the key across tiny corneas. The
+  // catchlight must stay coherent as the iris moves under the upper lid.
+  vec2 extent=vec2(.083,.115);
+  vec2 footprint=min(fwidth(r.xy)*.46,vec2(.3));
+  vec2 span=sqrt(extent*extent+footprint*footprint);
+  vec2 q=d.xy/span;
+  glint=exp(-dot(q,q))*(extent.x*extent.y)/(span.x*span.y);
+  glint+=.26*exp(-dot(q*.54,q*.54))*smoothstep(.02,.058,abs(d.x+.018));
 #endif
 float skyReflection=exp(-pow(abs(r.y-.37)*7.,2.))*(.1+.9*smoothstep(-.62,-.1,r.x));
-outgoingLight+=cornea*(1.-lid)*(.23*glint*source+vec3(.018,.023,.032)*skyReflection);
+outgoingLight+=cornea*(1.-lid)*(.52*glint*source+vec3(.023,.029,.042)*skyReflection);
 `;
 
 // Approximate a comb direction from the vertical lines of the hair atlas.
@@ -121,11 +132,28 @@ vec3 throat=texture2D(complexion,vNeck.xy).rgb;
 diffuseColor.rgb=mix(diffuseColor.rgb,throat*.89,skinMix);
 `;
 const textile = `
-float knot=0.5+0.5*cos(vMapUv.x*1648.)*cos(vMapUv.y*1789.);
-float resolved=1.-smoothstep(.002,.004,length(fwidth(vMapUv)));
-diffuseColor.rgb*=1.+.031*resolved*(knot-.5);
-normal=normalize(normal-vec3(slope,0.)*.24*facing);
-roughnessFactor=clamp(roughnessFactor+.085*resolved*(knot-.5),.74,.97);
+vec2 atlas=vMapUv*vec2(684.,796.);
+float pixelSize=max(length(dFdx(atlas)),length(dFdy(atlas)));
+float weave=1.-smoothstep(.23,.56,pixelSize);
+// The hands, neck and cloth share a wardrobe atlas. Keep thread glints
+// off the exposed portion of the wrists and collar.
+vec2 neckSite=abs(atlas-vec2(460.,49.))/vec2(68.,89.);
+vec2 handSite=abs(atlas-vec2(430.,372.))/vec2(119.,74.);
+weave*=smoothstep(.82,1.06,max(neckSite.x,neckSite.y))*smoothstep(.86,1.08,max(handSite.x,handSite.y));
+if(weave>0.){
+// Fade the thread relief before it can shimmer. Both yarns are fixed in
+// garment space. The coarser atlas supplies the folds and the ribbing.
+vec2 p=atlas*vec2(5.5,4.8);
+p.y+=.83*sin(p.x*.21);
+float knot=cos(p.x)*sin(p.y);
+vec3 local=sampledDiffuseColor.rgb;
+vec3 base=textureLod(map,vMapUv,1.48).rgb;
+float gain=clamp(dot((local-base)/(.084+base),vec3(.27,.61,.12)),-.28,.28);
+float fabric=weave*facing;
+diffuseColor.rgb*=1.+fabric*(.063*knot+.39*gain);
+roughnessFactor=clamp(roughnessFactor+.056*fabric*knot,.74,.97);
+}
+normal=normalize(normal-vec3(slope,0.)*.265*facing);
 `;
 const contact = `
 vec3 shadowAxis=vWorldSite-chin;
@@ -150,6 +178,7 @@ outgoingLight+=fuzz*sqrt(max(diffuseColor.rgb,vec3(0.)));
 
 export function portraitMaterial(
   original: MeshBasicMaterial,
+  sun: Sunlight,
   chin: Vector3,
   masks: boolean,
   complexion?: Texture | null,
@@ -181,11 +210,9 @@ export function portraitMaterial(
     if (lut) shader.uniforms.tissueLight = { value: lut };
     if (cloth) shader.uniforms.chin = { value: chin };
     if (complexion) shader.uniforms.complexion = { value: complexion };
-    const vary = mapped
-      ? "varying vec4 vTissue;"
-      : cloth
-        ? "varying vec3 vWorldSite;" + (complexion ? "varying vec3 vNeck;" : "")
-        : "";
+    const vary =
+      (mapped ? "varying vec4 vTissue;" : "") +
+      (complexion ? "varying vec3 vNeck;" : "");
     shader.vertexShader =
       vary +
       (mapped
@@ -198,7 +225,7 @@ export function portraitMaterial(
         "#include <project_vertex>",
         `#include <project_vertex>
       ${complexion ? "vNeck=_neck;" : ""}
-      ${mapped ? "vTissue=_surface;" : cloth ? "vWorldSite=(modelMatrix*vec4(transformed,1.)).xyz;" : ""}`,
+      ${mapped ? "vTissue=_surface;" : ""}`,
       );
     shader.fragmentShader =
       vary +
@@ -221,7 +248,7 @@ export function portraitMaterial(
           `#include <normal_fragment_maps>
         ${detail}
         ${skin ? skinSurface : eye ? irisSurface : cloth ? textile : ""}
-        ${complexion ? "roughnessFactor=mix(roughnessFactor,.68,skinMix);" : ""}`,
+        ${complexion ? "roughnessFactor=mix(roughnessFactor,.67,skinMix);" : ""}`,
         )
         .replace(
           "#include <opaque_fragment>",
@@ -229,6 +256,7 @@ export function portraitMaterial(
         ${skin ? lashLine : eye ? reflections : hair ? fibres : cloth ? contact : ""}
         #include <opaque_fragment>`,
         );
+    sun.attach(shader);
   };
   return material;
 }

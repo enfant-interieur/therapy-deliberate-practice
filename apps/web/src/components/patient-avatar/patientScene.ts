@@ -1,3 +1,4 @@
+import { Sunlight } from "./sunlight";
 import {
   Group,
   PCFShadowMap,
@@ -30,13 +31,14 @@ export async function mountPatientScene(
   onFirstFrame: () => void,
 ): Promise<PatientScene> {
   signal.throwIfAborted();
-  let speaker = await loadSpeaker(data, signal);
+  const sun = new Sunlight();
+  let speaker = await loadSpeaker(data, signal, sun);
   const actor = new Group();
   actor.add(speaker.root);
   let revision = 0;
   const scene = new Scene();
   const camera = new PerspectiveCamera(22, 1, 0.04, 28);
-  const set = createSet(scene, actor);
+  const set = createSet(scene, actor, sun);
   let hasEnvironment = false;
   let aspect = 16 / 9;
   let renderScale = 1;
@@ -160,6 +162,7 @@ export async function mountPatientScene(
     signal.removeEventListener("abort", dispose);
     speaker.dispose();
     set.dispose();
+    sun.dispose();
     renderer?.dispose();
   }
   try {
@@ -201,7 +204,7 @@ export async function mountPatientScene(
         // place while the compressed model and its textures decode.
         change.throwIfAborted();
         const request = ++revision;
-        const next = await loadSpeaker(bytes, change);
+        const next = await loadSpeaker(bytes, change, sun);
         if (
           disposed ||
           request !== revision ||
@@ -223,6 +226,7 @@ export async function mountPatientScene(
         if (disposed) return;
         try {
           set.change(next);
+          sun.select(next.id);
           hasEnvironment = true;
           renderer.shadowMap.needsUpdate = true;
           invalidate();

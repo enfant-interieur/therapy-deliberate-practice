@@ -135,38 +135,18 @@ function loft(
   );
 }
 function jacket(add, fit) {
-  const coat = new Part("CardiganAndTorso", fit, "neck");
-  // Neck bends forward from the collar. The photograph joins the separate
-  // articulated jaw under its natural occlusion shadow.
-  if (!fit)
-    loft(
-      coat,
-      [
-        [162, 1098, 1156, -0.017, 0.036],
-        [193, 1098, 1172, -0.027, 0.052],
-        [213, 1097, 1183, -0.039, 0.057],
-        [233, 1088, 1199, -0.05, 0.063],
-        [261, 1097, 1206, -0.071, 0.079],
-        [291, 1108, 1195, -0.067, 0.075],
-      ],
-      28,
-      16,
-      ({ u, y, shade }) => ({
-        u: Math.max(1109, Math.min(1180, u)),
-        v: y < 220 ? 220 + (220 - y) * 0.35 : y,
-        shade:
-          shade *
-          (0.66 + 0.34 * ramp(188, 225, y)) *
-          (1 + 0.17 * ramp(285, 228, y)),
-      }),
-    );
-  coat.section = "torso";
+  // Continue from the nape out over both shoulders in one sweep so
+  // the tangent and occlusion under the jaw survive a head turn.
+  const coat = new Part("CardiganAndTorso", fit, "torso");
   loft(
     coat,
     fit?.neckProfile ?? [
-      [202, 1146, 1201, -0.105, 0.035],
-      [211, 1105, 1227, -0.11, 0.073],
-      [228, 1078, 1273, -0.11, 0.096],
+      [152, 1102, 1157, -0.014, 0.033],
+      [179, 1097, 1174, -0.018, 0.05],
+      [194, 1096, 1188, -0.033, 0.06],
+      [201, 1095, 1208, -0.045, 0.068],
+      [211, 1092, 1230, -0.058, 0.075],
+      [228, 1075, 1273, -0.079, 0.091],
       [248, 1052, 1293, -0.1, 0.113],
       [265, 1036, 1298, -0.101, 0.127],
       [296, 1037, 1300, -0.092, 0.136],
@@ -181,7 +161,7 @@ function jacket(add, fit) {
       [600, 1144, 1222, -0.138, 0.052],
     ],
     48,
-    fit ? 68 : 52,
+    fit ? 68 : 61,
     ({ x, y, z, u, v, b, a, shade }) => {
       const edge =
         bell(x - 1094, y - 351, 9, 99) + bell(x - 1198, y - 344, 10, 124);
@@ -196,14 +176,20 @@ function jacket(add, fit) {
       return {
         z:
           z +
-          0.046 * a * (fit ? ramp(184, 283, y) : 1) +
+          0.046 * a * ramp(184, 283, y) +
           Math.max(0, b) *
             (fabric +
               0.016 * edge * (fit?.trim ?? 1) +
               0.022 * form * (fit?.form ?? 1) +
               0.004 * seam),
         u: y > 486 ? Math.max(1104, u) : u,
-        v: !fit && y < 219 && x < 1171 ? 223 + Math.max(0, 219 - y) * 0.34 : v,
+        v: !fit
+          ? mix(
+              v,
+              220 + 10 * ramp(160, 235, y),
+              ramp(239, 216, y) * ramp(1206, 1175, x),
+            )
+          : v,
         shade: shade * (1 - 0.39 * ramp(476, 595, y)),
       };
     },
@@ -243,8 +229,8 @@ function arms(add, fit) {
   loft(
     sleeves,
     [
-      [245, 1053, 1080, -0.181, 0.013],
-      [266, 1026, 1082, -0.151, 0.044],
+      [245, 1061, 1080, -0.181, 0.013],
+      [266, 1029, 1082, -0.151, 0.044],
       [303, 1021, 1082, -0.152, 0.056],
       [354, 1019, 1086, -0.129, 0.063],
       [389, 1015, 1093, -0.091, 0.076],
@@ -264,7 +250,7 @@ function arms(add, fit) {
     sleeves,
     [
       [216, 1220, 1230, -0.056, 0.006],
-      [228, 1214, 1268, -0.051, 0.045],
+      [228, 1214, 1262, -0.051, 0.045],
       [248, 1212, 1290, -0.031, 0.07],
       [290, 1213, 1311, -0.029, 0.087],
       [333, 1211, 1323, -0.027, 0.088],

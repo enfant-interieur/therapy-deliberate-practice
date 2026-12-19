@@ -2,6 +2,7 @@ import {
   BufferGeometry,
   Float32BufferAttribute,
   HemisphereLight,
+  LightProbe,
   DirectionalLight,
   Mesh,
   Scene,
@@ -17,6 +18,9 @@ import type { Framing } from "./camera";
 import { createListener } from "./listenerFocus";
 import { buildSeating } from "./seating";
 import optics from "./optics.json";
+import type { Sunlight } from "./sunlight";
+import probes from "./probes.json";
+import { physicalSet } from "./locations";
 export { default as lens } from "./optics.json";
 
 const smooth = (a: number, b: number, x: number) => {
@@ -229,8 +233,30 @@ export function placeSpeaker(actor: Group, id: Environment) {
   );
 }
 
-export function createSet(scene: Scene, actor: Group) {
+// Replace some broad hemispherical fill with the direction-dependent
+// irradiance of the set. Share the calibrated exposure with Cycles.
+export function setFill(
+  id: Environment,
+  sky: HemisphereLight,
+  probe: LightProbe,
+) {
+  const profile = lighting[id];
+  sky.color.setHex(profile.sky);
+  sky.groundColor.setHex(profile.bounce);
+  const amount = 0.39;
+  sky.intensity = profile.brightness * (1 - amount);
+  const { color, groundColor } = sky;
+  const energy =
+    0.1063 * (color.r + groundColor.r) +
+    0.3576 * (color.g + groundColor.g) +
+    0.0361 * (color.b + groundColor.b);
+  probe.sh.fromArray(probes[physicalSet(id)]);
+  probe.intensity = (amount * profile.brightness * energy) / Math.PI;
+}
+
+export function createSet(scene: Scene, actor: Group, sun: Sunlight) {
   const sky = new HemisphereLight(),
+    probe = new LightProbe(),
     key = new DirectionalLight(),
     rim = new DirectionalLight();
   key.position.set(-3.8, 4.87, 1.65);
@@ -249,7 +275,7 @@ export function createSet(scene: Scene, actor: Group) {
   key.shadow.normalBias = 0.003;
   key.shadow.radius = 10;
   rim.position.set(-3.2, 1.62, -3.51);
-  scene.add(sky, key, rim);
+  scene.add(sky, probe, key, rim);
   const material = new ShaderMaterial({
     uniforms: { map: { value: null }, focus: { value: 0 } },
     vertexShader: `
@@ -324,16 +350,14 @@ export function createSet(scene: Scene, actor: Group) {
       if (texture?.image === image) return;
       const profile = lighting[id];
       placeSpeaker(actor, id);
-      const next = buildSeating(id, seat, actor);
+      const next = buildSeating(id, seat, actor, sun);
       if (furniture) {
         scene.remove(furniture.group);
         furniture.dispose();
       }
       furniture = next;
       scene.add(furniture.group);
-      sky.color.setHex(profile.sky);
-      sky.groundColor.setHex(profile.bounce);
-      sky.intensity = profile.brightness;
+      setFill(id, sky, probe);
       key.color.setHex(profile.key);
       key.intensity = profile.strength;
       rim.color.setHex(profile.rim);

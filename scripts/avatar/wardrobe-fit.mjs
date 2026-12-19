@@ -287,38 +287,78 @@ export function fitWardrobe(id, body) {
     const [a, b] = handWeight ? palm(x, y) : [u, v];
     return [mix(u, a, handWeight), mix(v, b, handWeight)];
   }
+  // Stations around the posterior triangle and the slope of the trapezius.
+  // The high shoulder begins before the neck meets the opposite clavicle.
+  const clavicles = {
+    malik: [
+      [176, 1085, 1180],
+      [184, 1083, 1189],
+      [194, 1084, 1210],
+      [205, 1086, 1239],
+      [212, 1081, 1257],
+      [219, 1065, 1274],
+      [233, 1037, 1297],
+    ],
+    elise: [
+      [191, 1107, 1181],
+      [207, 1109, 1189],
+      [213, 1109, 1201],
+      [223, 1109, 1232],
+      [232, 1105, 1258],
+      [239, 1089, 1271],
+      [258, 1053, 1284],
+    ],
+    kenji: [
+      [189, 1087, 1174],
+      [205, 1090, 1177],
+      [211, 1092, 1185],
+      [218, 1093, 1208],
+      [225, 1092, 1229],
+      [233, 1085, 1249],
+      [250, 1059, 1279],
+    ],
+    nadia: [
+      [192, 1099, 1182],
+      [206, 1104, 1187],
+      [215, 1108, 1196],
+      [221, 1110, 1215],
+      [229, 1109, 1238],
+      [237, 1102, 1257],
+      [261, 1056, 1294],
+    ],
+    rafael: [
+      [194, 1086, 1182],
+      [206, 1089, 1185],
+      [213, 1091, 1198],
+      [220, 1092, 1219],
+      [227, 1091, 1237],
+      [235, 1086, 1258],
+      [257, 1045, 1295],
+    ],
+  };
   const neckProfile = [
     [152, topL + 3, topR - 13, -0.012, 0.034],
-    [171, topL + 1, topR - 4, -0.017, 0.047],
-    [
-      shape[0][0] - 4,
-      mix(topL, bottomL, 0.36),
-      mix(topR, bottomR, 0.23),
-      -0.035,
-      0.057,
-    ],
+    [166, topL - 2, topR - 6, -0.017, 0.046],
+    ...clavicles[id].map(([y, l, r], i) => [
+      y,
+      l,
+      r,
+      -0.026 - 0.0095 * i,
+      0.055 + 0.0066 * i,
+    ]),
   ];
   const sections = [
-    [-0.046, 0.062, 0],
-    [-0.054, 0.07, 0],
-    [-0.071, 0.084, 1],
-    [-0.083, 0.1, 5],
-    [-0.091, 0.122, 15],
-    [-0.092, 0.136, 19],
+    [-0.091, 0.122, 1.5, 14],
+    [-0.092, 0.136, 11, 19],
     [-0.091, 0.159, 28],
     [-0.09, 0.17, 31],
     [-0.096, 0.15, 37],
     [-0.108, 0.145, 48],
     [-0.115, 0.147, 52],
   ];
-  for (const [i, [axis, radius, inset]] of sections.entries()) {
-    const [y, left, right] = shape[i];
-    const low = Math.min(
-      left,
-      mix(topL, bottomL, ramp(165, shape[2][0] + 7, y)),
-    );
-    const high = Math.max(right, topR);
-    neckProfile.push([y, low + inset, high - inset * 0.84, axis, radius]);
+  for (const [i, [axis, radius, inset, far = inset]] of sections.entries()) {
+    const [y, left, right] = shape[i + 4];
+    neckProfile.push([y, left + inset, right - far * 0.84, axis, radius]);
   }
   neckProfile.push(
     [483, 1070, 1273, -0.128, 0.147],
