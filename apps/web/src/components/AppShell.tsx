@@ -1,3 +1,4 @@
+import { useEnvironment } from "./patient-avatar/environments";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { preload } from "react-dom";
@@ -38,6 +39,7 @@ const linkClass = ({ isActive }: { isActive: boolean }) =>
   }`;
 
 export const AppShell = () => {
+  const scene = useEnvironment();
   const { t, i18n } = useTranslation();
   const dispatch = useAppDispatch();
   const { isAdmin, isAuthenticated, authChecked, email, sessionId } =
@@ -240,7 +242,7 @@ export const AppShell = () => {
   ];
 
   return (
-    <div className="studio-shell min-h-screen">
+    <div className="studio-shell min-h-screen" data-scene={scene?.match ? scene.id : undefined}>
       <a className="studio-skip" href="#studio-main">
         {t("studio.skip")}
       </a>

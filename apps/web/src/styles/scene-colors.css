@@ -1,0 +1,153 @@
+/* Palette follows the chosen light and materials across the Studio.
+   Status, warning, destructive and recording colours remain independent. */
+.studio-shell[data-scene="office"] {
+  --studio-canvas: #201714;
+  --studio-surface: #32251f;
+  --studio-raised: #473329;
+  --studio-accent: #ffd3af;
+  --studio-action: #ffc18a;
+  --studio-sand: #e9cb91;
+}
+.studio-shell[data-scene="grove"] {
+  --studio-canvas: #0a1c1c;
+  --studio-surface: #122e2c;
+  --studio-raised: #1c403b;
+  --studio-accent: #a5e8dc;
+  --studio-action: #bce89c;
+  --studio-sand: #d6df9a;
+}
+.studio-shell[data-scene="bench"] {
+  --studio-canvas: #111e2c;
+  --studio-surface: #1d3043;
+  --studio-raised: #2a4256;
+  --studio-accent: #abd8fa;
+  --studio-action: #ffd18b;
+  --studio-sand: #ffc580;
+}
+.studio-shell[data-scene="oak"] {
+  --studio-canvas: #1a1e0e;
+  --studio-surface: #2a311c;
+  --studio-raised: #39432b;
+  --studio-accent: #d2e7a7;
+  --studio-action: #ffe297;
+  --studio-sand: #f6cf73;
+}
+.studio-shell[data-scene="meadow"] {
+  --studio-canvas: #181832;
+  --studio-surface: #282946;
+  --studio-raised: #3b3b60;
+  --studio-accent: #c0d7ff;
+  --studio-action: #efc5fb;
+  --studio-sand: #ffc9b6;
+}
+.studio-shell[data-scene] {
+  --studio-accent-hover: color-mix(in srgb, var(--studio-accent), white 25%);
+  --studio-action-hover: color-mix(in srgb, var(--studio-action), white 22%);
+  --studio-line: color-mix(in srgb, var(--studio-accent) 21%, transparent);
+  --studio-control-edge: color-mix(
+    in srgb,
+    var(--studio-accent) 58%,
+    var(--studio-canvas)
+  );
+  --studio-secondary-text: color-mix(
+    in srgb,
+    var(--studio-paper),
+    var(--studio-accent) 35%
+  );
+  --studio-muted: color-mix(
+    in srgb,
+    var(--studio-accent) 78%,
+    var(--studio-canvas)
+  );
+  --studio-clay: var(--studio-action);
+  --scene-tint: color-mix(in srgb, var(--studio-accent) 11%, transparent);
+  color: var(--studio-paper);
+  accent-color: var(--studio-action);
+  background:
+    radial-gradient(ellipse at 95% 3%, var(--studio-raised), transparent 48rem),
+    radial-gradient(ellipse at 10% 30%, var(--scene-tint), transparent 42rem),
+    var(--studio-canvas);
+}
+.studio-shell[data-scene] .studio-header {
+  background: color-mix(in srgb, var(--studio-canvas) 94%, transparent);
+}
+.studio-shell[data-scene] :is(.studio-hero, .patient-avatar-card) {
+  background: linear-gradient(
+    122deg,
+    var(--studio-raised),
+    var(--studio-surface) 70%,
+    color-mix(in srgb, var(--studio-surface), var(--studio-action) 8%)
+  );
+}
+.studio-shell[data-scene] .studio-hero::after {
+  border-color: var(--studio-line);
+  box-shadow: 0 0 0 3rem var(--scene-tint);
+}
+.studio-shell[data-scene]
+  :is(
+    .studio-toolbar a[aria-current],
+    .studio-header nav a[aria-current],
+    .practice-target
+  ) {
+  background: var(--scene-tint);
+  color: var(--studio-paper);
+  border-color: var(--studio-line);
+}
+.studio-shell[data-scene]
+  .practice-page
+  :is(
+    .practice-columns > div > .rounded-3xl,
+    #current-prompt,
+    #practice-scoring-matrix
+  ) {
+  background: var(--studio-surface);
+  border-color: var(--studio-line);
+  box-shadow: none;
+}
+.studio-shell[data-scene]
+  :is(.practice-page, .studio-header)
+  :is(.text-teal-200, .text-teal-300, .text-teal-400) {
+  color: var(--studio-accent);
+}
+.studio-shell[data-scene] .practice-page :is(.text-slate-300, .text-slate-400) {
+  color: var(--studio-secondary-text);
+}
+.studio-shell[data-scene]
+  :is(.practice-page, .studio-header)
+  :is(textarea, select, .bg-slate-950\/60, .bg-slate-900\/50) {
+  background-color: var(--studio-canvas);
+}
+.studio-shell[data-scene] .practice-page textarea::placeholder {
+  color: var(--studio-muted);
+}
+.studio-shell[data-scene] :is(.practice-page, .studio-header) .bg-teal-400 {
+  background-color: var(--studio-action);
+  color: var(--studio-canvas);
+}
+.studio-shell[data-scene]
+  :is(.practice-page, .studio-header)
+  .bg-teal-400:enabled:hover {
+  background-color: var(--studio-action-hover);
+}
+.studio-shell[data-scene]
+  .practice-page
+  :is(.bg-teal-400\/10, .bg-teal-500\/10, .bg-teal-400\/20) {
+  background-color: var(--scene-tint);
+  border-color: var(--studio-accent);
+  color: var(--studio-accent);
+}
+.patient-match {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 0.85rem;
+  min-height: 44px;
+  cursor: pointer;
+  color: var(--studio-secondary-text);
+}
+.patient-match input {
+  width: 1.05rem;
+  height: 1.05rem;
+  accent-color: var(--studio-action);
+  flex: none;
+}

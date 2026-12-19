@@ -1,4 +1,28 @@
 {
+  "scene": {
+    "location": "Setting",
+    "framing": "Camera",
+    "wide": "Full body",
+    "medium": "Seated",
+    "close": "Close-up",
+    "chooseAnother": "Choose a setting below or try again.",
+    "places": {
+      "office": "Office",
+      "grove": "Forest",
+      "bench": "Bench",
+      "oak": "Oak",
+      "meadow": "Meadow"
+    },
+    "match": "Match site colors to the setting",
+    "loading": "Loading scenery…",
+    "failed": "Couldn’t open “{{place}}”.",
+    "retry": "Try again",
+    "expand": "Enter full screen",
+    "collapse": "Exit full screen",
+    "expandError": "Full screen is unavailable in this browser.",
+    "retry3d": "Retry 3D",
+    "noSync": "Audio only · lip sync unavailable"
+  },
   "route": {
     "loading": "Loading…"
   },

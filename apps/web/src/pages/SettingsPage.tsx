@@ -1,3 +1,4 @@
+import { MatchSiteColors } from "../components/patient-avatar/ScenePicker";
 import { CloudModelGuide } from "../components/CloudModelGuide";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -688,6 +689,7 @@ export const SettingsPage = () => {
         )}
       </section>
 
+      <MatchSiteColors />
       <CloudModelGuide />
       <section className="studio-card p-5 sm:p-8">
         {isLoading && (

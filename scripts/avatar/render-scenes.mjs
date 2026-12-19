@@ -1,0 +1,100 @@
+// Render with the same camera, material pipeline and shadow math used by practice.
+// Start the local web dev server first. No account, API or audio is involved.
+import { chromium } from "playwright";
+import { mkdir } from "node:fs/promises";
+import { resolve } from "node:path";
+const [output, port = "5173", ...places] = process.argv.slice(2);
+if (!output || !/^\d{2,5}$/.test(port))
+  throw Error(
+    "Usage: node scripts/avatar/render-scenes.mjs OUTPUT_DIR PORT [SETTING ...]",
+  );
+const local = "http://127.0.0.1:" + port;
+await mkdir(output, { recursive: true });
+const browser = await chromium.launch({
+  args: ["--enable-unsafe-swiftshader"],
+});
+try {
+  const page = await browser.newPage({
+    viewport: { width: 1440, height: 810 },
+    deviceScaleFactor: 1,
+    serviceWorkers: "block",
+  });
+  page.on("console", (msg) => {
+    if (["warning", "error"].includes(msg.type()))
+      console.log(msg.text().slice(0, 1000));
+  });
+  page.on("pageerror", (err) => console.error(err));
+  page.on("requestfailed", (req) =>
+    console.error("failed", req.url(), req.failure()),
+  );
+  await page.route("**/*", (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin !== local) return route.abort();
+    if (url.pathname === "/patient-preview")
+      return route.fulfill({
+        contentType: "text/html",
+        body: '<!doctype html><html><head><title>Patient</title></head><body style="margin:0"><canvas style="display:block;width:100vw;height:100vh;"></canvas></body></html>',
+      });
+    return route.continue();
+  });
+  await page.goto(local + "/patient-preview");
+  const list = await page.evaluate(async () => {
+    const base = "/src/components/patient-avatar/";
+    const [{ mountPatientScene }, { environments }, asset] = await Promise.all([
+      import(base + "patientScene.ts"),
+      import(base + "environments.ts"),
+      fetch("/avatars/patient-violet.glb"),
+    ]);
+    const canvas = document.querySelector("canvas");
+    const controller = new AbortController();
+    window.scene = await mountPatientScene(
+      canvas,
+      controller.signal,
+      await asset.arrayBuffer(),
+      () => {
+        window.failed = true;
+        console.error("Render error");
+      },
+      () => (window.drawn = true),
+    );
+    window.display = async (id, view) => {
+      const image = new Image();
+      image.src = "/avatars/scenes/" + id + ".webp";
+      const seat = new Image();
+      seat.src = "/avatars/scenes/" + id + "-seat.webp";
+      await Promise.all([image.decode(), seat.decode()]);
+      window.scene.setEnvironment({ id, image, seat });
+      window.scene.setFraming(view);
+    };
+    return environments;
+  });
+  for (const id of places.length ? places : list) {
+    const [location, view = "wide"] = id.split("-");
+    if (!list.includes(location) || !["wide", "medium", "close"].includes(view))
+      throw Error("Unknown setting " + id);
+    await page.evaluate(
+      ([key, view]) => window.display(key, view),
+      [location, view],
+    );
+    await page.waitForFunction(() => window.failed || window.drawn, undefined, {
+      timeout: 30000,
+    });
+    await page.waitForLoadState("networkidle");
+    await page.evaluate(
+      () =>
+        new Promise((ok) =>
+          requestAnimationFrame(() =>
+            requestAnimationFrame(() => requestAnimationFrame(() => ok())),
+          ),
+        ),
+    );
+    if (await page.evaluate(() => window.failed))
+      throw Error("Unable to present the scene");
+    const path = resolve(output, id + ".png");
+    await page.screenshot({ path, timeout: 30000 });
+    console.log(path);
+  }
+  await page.evaluate(() => window.scene.dispose());
+} finally {
+  await browser.close();
+}

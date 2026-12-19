@@ -1,0 +1,18 @@
+{
+  "width": 1672,
+  "height": 941,
+  "focal": 2460,
+  "horizon": 118,
+  "distance": 3.84,
+  "eye": 0.128,
+  "left": -0.467,
+  "floor": -1.027,
+  "seat": -0.634,
+  "seating": {
+    "office": { "left": 808, "top": 254, "width": 710, "height": 655 },
+    "grove": { "left": 568, "top": 410, "width": 1060, "height": 485 },
+    "bench": { "left": 546, "top": 290, "width": 1095, "height": 635 },
+    "oak": { "left": 360, "top": 480, "width": 1190, "height": 436 },
+    "meadow": { "left": 765, "top": 240, "width": 744, "height": 670 }
+  }
+}

@@ -18,7 +18,7 @@ The **library and task detail views** help learners find published tasks by skil
 
 The **standard practice view** presents one patient context, supports spoken or typed responses, separates transcription from evaluation, preserves recoverable work after failure, and explains whether feedback is trusted cloud evaluation or unverified local evaluation.
 
-In standard practice, learners can optionally show a single fictional female patient in 3D alongside the existing text or audio. The visual scene does not generate dialogue or collect audio. It follows the existing prompt playback state and offers a still portrait when motion is reduced or graphics are unavailable.
+In standard practice, learners can optionally show a single fictional female patient in 3D alongside the existing text or audio. The initial wide view shows a full body, including supported hands, grounded shoes and a seat specific to the location. A closer view helps the learner follow facial movements. The same speaker can appear in a consultation room, a cedar grove, on a lakeside bench, under an oak or in an alpine meadow. Changing the surroundings relights the speaker and can match the Studio’s colours to the setting. Scene choices are local to the browser. The visual scene does not generate dialogue or collect audio. It follows the existing prompt playback state and offers a still scene when motion is reduced or graphics are unavailable.
 
 The **minigame hub and live game views** provide faster free-for-all and team practice while retaining the same input, evaluation, trust, ownership, and recovery semantics. Desktop and mobile layouts are equally supported. A result must bind to the correct round and player exactly once.
 

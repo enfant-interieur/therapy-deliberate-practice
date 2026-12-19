@@ -1,3 +1,4 @@
+import { buildSeatedBody } from "./seated-body.mjs";
 import { Surface, curve, mix, ramp } from "./portrait-surface.mjs";
 const pi = Math.PI;
 const center = 652;
@@ -129,7 +130,18 @@ function locks(sign) {
     const elevation = Math.max(0, Math.sin(pi * s)) ** 0.8;
     const clump = 4.2 * Math.sin(wave * 28 + sign) + 2.2 * Math.cos(wave * 51);
     const z = mix(curve(rootDepth, y), -43, s * s) + elevation * (lift + clump);
-    return { x, y, z, u };
+    // Round the crown across the part. The upper scalp has a softer
+    // curvature than the central sagittal profile of the fringe.
+    const d = x - 652;
+    const crown = 19 + 0.00238 * d * d + 2.6 * Math.cos(d / 25);
+    const top = y < 199 ? Math.max(y, crown * ramp(199, 119, y)) : y;
+    return {
+      x,
+      y: top,
+      z,
+      u,
+      v: y < 107 ? Math.max(47 + 0.002 * d * d, y) : y,
+    };
   };
   return { shape };
 }
@@ -138,6 +150,18 @@ function hair(add) {
   const mass = new Surface("Waves", "hair");
   const back = new Surface("BackLayers", "hair");
   const locksFront = new Surface("FaceFramingLayers", "hair");
+  const wisps = new Surface("Flyaways", "hair");
+  mass.grid(32, 12, (s, t) => {
+    const d = (s - 0.5) * 329;
+    const y = 20 + 0.00264 * d * d + 3.2 * Math.cos(d / 25) + 96 * t;
+    return {
+      x: 652 + d,
+      y,
+      z: 6 + 73 * t - 26 * (d / 165) ** 2,
+      u: 652 + d * 0.88,
+      v: Math.max(y, 44 + 0.002 * d * d),
+    };
+  });
   for (const sign of [-1, 1]) {
     const { shape } = locks(sign);
     // Denser stations around the centre part and the split at the temple.
@@ -162,7 +186,8 @@ function hair(add) {
         const y = yAt(t);
         const p = shape(s, y);
         // Fill the part without a crack at the hair roots.
-        p.x -= sign * 1.4 * ramp(0.15, 0, s) * ramp(215, 187, y);
+        p.x -= sign * 2.25 * ramp(0.17, 0, s) * ramp(215, 187, y);
+        p.v += 3 * ramp(105, 57, y);
         return p;
       },
       sign < 0,
@@ -170,10 +195,10 @@ function hair(add) {
     // Wrap the side and rear around the occiput. The shadow underneath
     // extends down behind the ear, jaw and neck on both sides.
     back.grid(
-      18,
-      34,
+      14,
+      27,
       (s, t) => {
-        const y = mix(25, 887, t),
+        const y = mix(55, 887, t),
           p = shape(0.96, y);
         const radius = Math.abs(p.x - center);
         const arc = s * pi * 0.72;
@@ -229,6 +254,31 @@ function hair(add) {
       },
       sign < 0,
     );
+    // Wisps grow out from a surface, arc past the silhouette, then taper.
+    // The small displacement in depth lets them catch the rear light.
+    for (let j = 0; j < 48; j++) {
+      const outer = j < 38;
+      const seed = j * 5.759 + sign;
+      const begin = (outer ? 57 : 224) + ((j * 131) % (outer ? 712 : 246));
+      const end = Math.min(904, begin + 100 + 73 * (1 + Math.cos(seed)));
+      wisps.grid(
+        1,
+        17,
+        (s, t) => {
+          const y = mix(begin, end, t);
+          const arch = Math.sin(t * pi);
+          const a = outer ? 0.973 : 0.035;
+          const p = shape(a, y);
+          const spread = (outer ? 20 : -8) + 12 * Math.sin(seed + t * 5);
+          p.x +=
+            sign * (spread * arch + (s - 0.5) * (0.9 + 1.3 * arch) * (1 - t));
+          p.z += (outer ? 33 : 15) * arch + 5 * Math.sin(seed + 2 * t);
+          p.u = shape(outer ? 0.78 + 0.11 * Math.sin(seed) : 0.067, y).u;
+          return p;
+        },
+        sign < 0,
+      );
+    }
     // Separate tapered locks overlie the larger flowing masses. Offset
     // their surfaces in depth so their silhouettes move relative to one another.
     for (const [middle, spread, begin, end, sweep] of [
@@ -272,13 +322,14 @@ function hair(add) {
   mass.finish(add);
   back.finish(add);
   locksFront.finish(add);
+  wisps.finish(add);
 }
 
 function skull({ add, width, relief, speechKeys, mouthMotion }) {
   const shell = new Surface("CraniumAndEars", "skin", speechKeys);
   shell.grid(
-    22,
-    44,
+    17,
+    36,
     (s, t) => {
       const y = 67 + 666 * (0.5 - 0.5 * Math.cos(pi * t)),
         a = pi * s;
@@ -329,67 +380,9 @@ function skull({ add, width, relief, speechKeys, mouthMotion }) {
   shell.finish(add);
 }
 
-function shoulders(add) {
-  const body = new Surface("NeckAndPullover", "body", [], true);
-  // A tubular neck continues behind the jaw. Beneath the chin, use the
-  // nearby shaded neck sample so the head can turn without a second outline.
-  const radius = [
-    [492, 115],
-    [609, 137],
-    [714, 131],
-    [778, 139],
-    [814, 150],
-    [843, 189],
-    [866, 301],
-    [900, 449],
-    [954, 560],
-    [1028, 602],
-    [1198, 653],
-    [1260, 655],
-  ];
-  const projection = [
-    [494, 3],
-    [645, 64],
-    [754, 106],
-    [806, 99],
-    [865, 127],
-    [927, 150],
-    [1057, 162],
-    [1260, 180],
-  ];
-  body.grid(48, 36, (s, t) => {
-    const y = curve(
-      [
-        [0, 496],
-        [0.19, 721],
-        [0.38, 825],
-        [0.56, 888],
-        [0.74, 960],
-        [1, 1250],
-      ],
-      t,
-    );
-    const a = mix(-pi * 0.5, pi * 0.5, s);
-    const x = center + Math.sin(a) * curve(radius, y);
-    const depth = curve(projection, y);
-    const neck = ramp(911, 820, y);
-    const collar = Math.sin(a) * 425;
-    const z =
-      -61 +
-      (depth + 61) * Math.cos(a) -
-      21 * ramp(265, 394, Math.abs(collar)) +
-      16 * ramp(848, 910, y) * Math.sin(a * 4) ** 2 +
-      8 * Math.exp(-(((y - 922) / 30) ** 2));
-    const u = mix(x, center + (x - center) * 0.82, neck * ramp(793, 730, y));
-    const v = Math.min(1195, y < 747 ? 747 + (747 - y) * 0.44 : y);
-    return { x, y, z, u, v, color: tint(1 - 0.53 * ramp(804, 628, y)) };
-  });
-  body.finish(add);
-}
-
 export function buildBust(context) {
   const { add } = context;
   skull(context);
   hair(add);
-  shoulders(add);
+  buildSeatedBody(add);
 }

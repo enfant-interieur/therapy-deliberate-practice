@@ -510,74 +510,11 @@ textarea::placeholder {
   border-color: var(--studio-accent);
   color: var(--studio-canvas);
 }
-.patient-avatar-frame {
-  isolation: isolate;
-  position: relative;
-  height: clamp(16rem, 40vw, 27rem);
-  overflow: hidden;
-  margin-top: 1rem;
-  border-radius: 1.1rem;
-  border: 1px solid var(--studio-line);
-  background:
-    radial-gradient(ellipse at 50% 36%, #a17a9a8c, transparent 58%),
-    radial-gradient(ellipse at 12% 80%, #a45b5d80, transparent 55%),
-    linear-gradient(145deg, #2a2140, #374d68 94%);
-}
-.patient-avatar-frame::before {
-  content: "";
-  position: absolute;
-  inset: 8% 18% -50%;
-  border: 1px solid #f2d4ff30;
-  border-radius: 50% 50% 0 0;
-  box-shadow:
-    0 0 0 1.1rem #e8c5ff09,
-    0 0 0 2.2rem #e8c5ff05;
-}
-.patient-avatar-frame > img,
-.patient-avatar-frame > canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-.patient-avatar-frame > img {
-  object-fit: contain;
-  object-position: 50% 42%;
-}
-.patient-avatar-frame > canvas,
-.patient-avatar-frame[data-avatar-view="ready"] > img {
-  opacity: 0;
-}
-.patient-avatar-frame > canvas.is-ready {
-  opacity: 1;
-  animation: patient-reveal 160ms ease-out;
-}
-@keyframes patient-reveal {
-  from {
-    opacity: 0.8;
-  }
-}
-.patient-avatar-caption {
-  position: absolute;
-  inset: auto 0 0;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.3rem 1rem;
-  padding: 2rem 1rem 0.75rem;
-  color: var(--studio-paper);
-  background: linear-gradient(transparent, #171322f5 58%);
-  font-size: 0.82rem;
-}
-.patient-avatar-name {
-  font-weight: 650;
-}
 .patient-playback {
-  --voice-highlight: #ffcfb6;
-  --voice-muted: #a595c6;
+  --voice-highlight: var(--studio-action);
+  --voice-muted: var(--studio-muted);
   margin-top: 0.75rem;
-  color: #e4dff0;
+  color: var(--studio-secondary-text);
   font-size: 0.875rem;
   line-height: 1.45;
 }
@@ -612,7 +549,7 @@ textarea::placeholder {
 .patient-text-mode {
   text-decoration: underline;
   text-underline-offset: 0.2em;
-  color: #e6d6ff;
+  color: var(--studio-accent);
 }
 .patient-replay {
   border: 1px solid #ddceff59;
@@ -633,7 +570,7 @@ textarea::placeholder {
   margin: 0.9rem 0 0.25rem;
 }
 .patient-time {
-  color: #f3eaff;
+  color: var(--studio-paper);
   font-size: 0.8rem;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;

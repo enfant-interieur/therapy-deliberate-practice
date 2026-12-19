@@ -10,6 +10,9 @@ import type { PatientAudioEntry } from "../../patientAudio/PatientAudioBank";
 export type Narration = {
   audio: RefObject<HTMLAudioElement | null>;
   source: string | null;
+  bankSource?: string;
+  cue?: string;
+  language: string;
   audioMode: boolean;
   autoPlay: boolean;
   locked: boolean;

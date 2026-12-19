@@ -1,147 +1,139 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useFullscreen } from "../minigames/hooks/useFullscreen";
 import { PatientPlayback } from "./PatientPlayback";
-import { useNarration } from "./narration";
-import type { PatientScene } from "./patientScene";
+import { usePatientStage } from "./usePatientStage";
+import { framings, type Framing } from "./camera";
+import { ScenePicker } from "./ScenePicker";
+import "./PatientStage.css";
 
-async function loadPatientModel(signal: AbortSignal) {
-  const response = await fetch("/avatars/patient-violet.glb", {
-    signal,
-    redirect: "error",
-    mode: "same-origin",
-  });
-  const limit = 2 * 1024 * 1024;
-  if (!response.ok || Number(response.headers.get("Content-Length")) > limit)
-    throw new Error("avatar_asset_unavailable");
-  const data = await response.arrayBuffer();
-  if (!data.byteLength || data.byteLength > limit)
-    throw new Error("avatar_asset_invalid");
-  return data;
+function PatientStill({ image }: { image: HTMLImageElement }) {
+  const host = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const target = host.current;
+    target?.replaceChildren(image);
+    return () => {
+      image.remove();
+    };
+  }, [image]);
+  return <div ref={host} className="patient-still" aria-hidden="true" />;
 }
-
-type View = "loading" | "ready" | "portrait" | "unavailable";
 
 function AvatarStage({ speaking }: { speaking: boolean }) {
   const { t } = useTranslation();
-  const narration = useNarration();
-  const player = narration?.audio;
-  const source = narration?.source ?? null;
-  const [wave, setWave] = useState<{ source: string; bars: number[] } | null>(
-    null,
-  );
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const scene = useRef<PatientScene | null>(null);
-  const [view, setView] = useState<View>("loading");
-
-  useEffect(() => {
-    const element = canvas.current;
-    if (!element) return;
-    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    let pending: AbortController | null = null;
-    const clear = () => {
-      pending?.abort();
-      pending = null;
-      scene.current?.dispose();
-      scene.current = null;
-    };
-    const load = () => {
-      clear();
-      if (motion.matches) {
-        setView("portrait");
-        return;
-      }
-      const controller = new AbortController();
-      pending = controller;
-      setView("loading");
-      // Start both transfers on explicit opt-in. Skip a cancelled mount before
-      // starting network work, including React's development-only effect replay.
-      void Promise.resolve()
-        .then(() => {
-          controller.signal.throwIfAborted();
-          return Promise.all([
-            import("./patientScene"),
-            loadPatientModel(controller.signal),
-          ]);
-        })
-        .then(([{ mountPatientScene }, model]) => {
-          if (controller.signal.aborted) return null;
-          return mountPatientScene(
-            element,
-            controller.signal,
-            model,
-            () => {
-              if (!controller.signal.aborted) {
-                clear();
-                setView("unavailable");
-              }
-            },
-            () => {
-              if (!controller.signal.aborted) setView("ready");
-            },
-          );
-        })
-        .then((renderer) => {
-          if (!renderer) return;
-          if (controller.signal.aborted) {
-            renderer.dispose();
-            return;
-          }
-          scene.current = renderer;
-        })
-        .catch(() => {
-          if (!controller.signal.aborted) {
-            controller.abort();
-            setView("unavailable");
-          }
-        });
-    };
-    load();
-    motion.addEventListener("change", load);
-    return () => {
-      motion.removeEventListener("change", load);
-      clear();
-    };
-  }, []);
-
-  useEffect(() => {
-    if (view !== "ready") return;
-    scene.current?.setNarration(player?.current ?? null, source, (bars) => {
-      if (source) setWave({ source, bars });
-    });
-  }, [player, source, view]);
-
+  const [framing, setFraming] = useState<Framing>("wide");
+  const toggleGroup = useId();
+  const { picker, view, canvas, attempt, retry, narration, analysis, bars } =
+    usePatientStage(framing);
+  const { backdrop } = picker;
+  const [stage, setStage] = useState<HTMLDivElement | null>(null);
+  const { isFullscreen, isSupported, toggle } = useFullscreen(stage);
+  const [failed, setFailed] = useState(false);
+  const status =
+    picker.failed && !backdrop
+      ? t("scene.chooseAnother")
+      : view === "ready" && speaking
+        ? analysis === "unavailable"
+          ? t("scene.noSync")
+          : t("practice.avatar.speaking")
+        : t("practice.avatar." + view);
   return (
-    <>
-      <div className="patient-avatar-frame" data-avatar-view={view}>
-        <img
-          src="/avatars/patient-violet.webp"
-          alt=""
-          width="600"
-          height="800"
-        />
-        <canvas
-          ref={canvas}
-          aria-hidden="true"
-          className={view === "ready" ? "is-ready" : ""}
-        />
-        <div className="patient-avatar-caption">
-          <span className="patient-avatar-name">
-            {t("practice.avatar.character")}
-          </span>
-          <span role="status">
-            {t(
-              `practice.avatar.${view === "ready" && speaking ? "speaking" : view}`,
-            )}
-          </span>
+    <div ref={setStage} className="patient-stage" data-expanded={isFullscreen}>
+      <div
+        className="patient-avatar-frame"
+        data-avatar-view={view}
+        data-environment={backdrop?.id}
+        data-framing={framing}
+        data-analysis={
+          view === "ready" && narration?.source ? analysis : undefined
+        }
+      >
+        <div
+          className="patient-image"
+          role="img"
+          aria-label={t("practice.avatar.character")}
+        >
+          {backdrop && !backdrop.seat && (
+            <PatientStill image={backdrop.image} />
+          )}
+          {view === "loading" && !backdrop?.image && (
+            <span className="patient-stage-loading">{status}</span>
+          )}
+          {view !== "portrait" && (
+            <canvas
+              key={attempt}
+              ref={canvas}
+              aria-hidden="true"
+              className={view === "ready" ? "is-ready" : ""}
+            />
+          )}
         </div>
+        {stage && isSupported && (
+          <button
+            type="button"
+            className="patient-expand"
+            aria-label={t(isFullscreen ? "scene.collapse" : "scene.expand")}
+            title={t(isFullscreen ? "scene.collapse" : "scene.expand")}
+            onClick={() => {
+              setFailed(false);
+              void toggle().catch(() => setFailed(true));
+            }}
+          >
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth="2"
+              aria-hidden="true"
+            >
+              <path
+                d={
+                  isFullscreen
+                    ? "M3 9h6V3m6 0v6h6M3 15h6v6m6 0v-6h6"
+                    : "M9 3H3v6m18 0V3h-6M3 15v6h6m6 0h6v-6"
+                }
+              />
+            </svg>
+          </button>
+        )}
       </div>
-      {narration && (
-        <PatientPlayback
-          narration={narration}
-          bars={view === "ready" && wave?.source === source ? wave.bars : null}
-        />
-      )}
-    </>
+      <div className="patient-camera">
+        <div className="patient-avatar-caption">
+          <span role="status">{status}</span>
+          {view === "unavailable" && (
+            <button type="button" onClick={retry}>
+              {t("scene.retry3d")}
+            </button>
+          )}
+        </div>
+        {view === "ready" && (
+          <fieldset className="patient-framings">
+            <legend className="sr-only">{t("scene.framing")}</legend>
+            {framings.map((key) => (
+              <label key={key}>
+                <input
+                  type="radio"
+                  name={toggleGroup}
+                  value={key}
+                  checked={framing === key}
+                  onChange={() => setFraming(key)}
+                />
+                <span>{t("scene." + key)}</span>
+              </label>
+            ))}
+          </fieldset>
+        )}
+      </div>
+      {failed && <p role="status">{t("scene.expandError")}</p>}
+      <div className="patient-stage-tools">
+        {narration && <PatientPlayback narration={narration} bars={bars} />}
+        <ScenePicker {...picker} />
+      </div>
+    </div>
   );
 }
 
@@ -156,9 +148,11 @@ export function PatientAvatar({ speaking }: { speaking: boolean }) {
       <div className="patient-avatar-controls">
         <div>
           <p className="studio-eyebrow">{t("practice.avatar.label")}</p>
-          <p className="text-sm text-slate-300">
-            {t("practice.avatar.description")}
-          </p>
+          {!enabled && (
+            <p className="text-sm text-slate-300">
+              {t("practice.avatar.description")}
+            </p>
+          )}
         </div>
         <button
           type="button"

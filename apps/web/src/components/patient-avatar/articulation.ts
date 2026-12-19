@@ -1,11 +1,13 @@
-// The decoder supplies 16 kHz patient audio. Use the same clock as the
-// waveform. No transcription, word timing service or second player.
-const stride = 320;
-const step = 0.02;
-const size = 256;
+import { speechHints, type Cue, type Hint } from "./speechHints";
+
+export const rate = 16000;
+export const step = 0.01;
+const hop = rate * step;
+const size = 512;
+const windowLength = 400;
 const hann = Float32Array.from(
-  { length: size },
-  (_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (size - 1)),
+  { length: windowLength },
+  (_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (windowLength - 1)),
 );
 const cos = Float32Array.from({ length: size / 2 }, (_, i) =>
   Math.cos((2 * Math.PI * i) / size),
@@ -14,13 +16,13 @@ const sin = Float32Array.from(
   { length: size / 2 },
   (_, i) => -Math.sin((2 * Math.PI * i) / size),
 );
-const reverse = Uint8Array.from({ length: size }, (_, i) => {
+const reverse = Uint16Array.from({ length: size }, (_, i) => {
   let n = 0;
-  for (let j = 0; j < 8; j++) n = (n << 1) | ((i >> j) & 1);
+  for (let j = 0; j < 9; j++) n = (n << 1) | ((i >> j) & 1);
   return n;
 });
 
-const shapes = [
+export const shapes = [
   "PP",
   "O",
   "U",
@@ -32,169 +34,324 @@ const shapes = [
   "CH",
   "DD",
   "RR",
+  "TH",
+  "L",
+  "kk",
 ] as const;
 export type Shape = (typeof shapes)[number];
 type Lips = Record<Shape, number>;
-const clamp = (x: number) => Math.max(0, Math.min(1, x));
-
-function spectrumReader() {
-  // Reuse scratch memory for a Hann-windowed, radix-2 Fourier transform.
-  const re = new Float32Array(size);
-  const im = new Float32Array(size);
-  const power = (lo: number, hi: number) => {
-    let value = 0;
-    for (let i = lo; i < hi; i++) value += re[i] * re[i] + im[i] * im[i];
-    return value;
-  };
-  return (samples: Float32Array, start: number, level: number): Lips => {
-    im.fill(0);
-    for (let i = 0; i < size; i++)
-      re[reverse[i]] = (samples[start + i + 32] ?? 0) * hann[i];
-    for (let half = 1; half < size; half *= 2) {
-      const skip = size / (2 * half);
-      for (let b = 0; b < size; b += half * 2) {
-        for (let j = 0; j < half; j++) {
-          const l = b + j,
-            r = l + half,
-            w = j * skip;
-          const x = re[r] * cos[w] - im[r] * sin[w];
-          const y = re[r] * sin[w] + im[r] * cos[w];
-          re[r] = re[l] - x;
-          im[r] = im[l] - y;
-          re[l] += x;
-          im[l] += y;
-        }
-      }
-    }
-    // Bins are 62.5 Hz apart. Use relative band energy to blend shapes.
-    // Strong low fundamentals alone should not swing the jaw open.
-    const low = power(1, 6),
-      back = power(6, 10),
-      open = power(10, 16);
-    const middle = power(16, 26),
-      front = power(26, 51),
-      air = power(51, 100),
-      hiss = power(100, 128);
-    const sum = low + back + open + middle + front + air + hiss + 1e-10;
-    const noise = clamp(2.2 * ((air + hiss) / sum - 0.09));
-    // Compensate for the spectral tilt of voiced speech. A speaker's
-    // fundamental can otherwise drown out both higher vowel resonances.
-    // Keep the original spectrum for closure and fricative detection.
-    const tilted =
-      0.04 * low + 0.25 * back + open + 2.4 * middle + 7 * front + 1e-10;
-    const closed =
-      clamp((low / sum - 0.9) / 0.093) *
-      (1 - clamp(((front + air + hiss) / sum) * 74));
-    const spread = clamp((1.72 * 7 * front) / tilted);
-    const wide = clamp((2.2 * 2.4 * middle + 0.32 * open) / tilted);
-    const round = clamp(((0.25 * back + open) / tilted) * 1.35);
-    const voice = (1 - noise) * (1 - closed);
-    const vowel = voice * (1 - spread);
-    const forward = clamp(((open + middle * 2.4) / tilted) * 1.8);
-    const sharp = clamp((hiss / (air + hiss + 1e-10)) * 2.5);
-    const soft = clamp((0.48 - level) * 3);
-    return {
-      PP: closed,
-      O: vowel * round * (1 - wide * 0.5),
-      U: vowel * (1 - wide) * (1 - round * 0.6),
-      aa: vowel * wide * level,
-      E: voice * spread * (0.36 + 0.64 * forward),
-      I: voice * spread * (1 - forward) * 0.64,
-      FF: noise * soft * 0.7,
-      SS: noise * sharp * (1 - soft * 0.7),
-      CH: noise * (1 - sharp) * (1 - soft * 0.7),
-      DD: voice * forward * (1 - level) * 0.48,
-      RR: vowel * wide * (1 - level) * 0.52,
-    };
-  };
-}
-
 export type Articulation = { lips: Lips; emphasis: number; lift: number };
 export type Timeline = (time: number) => Articulation | undefined;
+export type Samples = Pick<
+  AudioBuffer,
+  "getChannelData" | "length" | "numberOfChannels"
+>;
+const clamp = (v: number) => Math.max(0, Math.min(1, v));
+const empty = (): Lips => ({
+  PP: 0,
+  O: 0,
+  U: 0,
+  aa: 0,
+  E: 0,
+  I: 0,
+  FF: 0,
+  SS: 0,
+  CH: 0,
+  DD: 0,
+  RR: 0,
+  TH: 0,
+  L: 0,
+  kk: 0,
+});
 
-export function measureFrames(
-  buffer: Pick<AudioBuffer, "getChannelData" | "length" | "numberOfChannels">,
-) {
+// Keep the louder channel instead of cancelling stereo signals in antiphase.
+export function measureFrames(buffer: Samples) {
   const channels = Array.from({ length: buffer.numberOfChannels }, (_, i) =>
     buffer.getChannelData(i),
   );
-  const volume = new Float32Array(Math.ceil(buffer.length / stride));
+  const volume = new Float32Array(Math.ceil(buffer.length / hop));
   const strongest = new Uint8Array(volume.length);
-
   for (let i = 0; i < volume.length; i++) {
-    const start = i * stride;
-    const end = Math.min(buffer.length, start + stride);
+    const start = i * hop,
+      end = Math.min(start + hop, buffer.length);
     for (let c = 0; c < channels.length; c++) {
       let sum = 0;
-      const samples = channels[c];
-      for (let j = start; j < end; j++) sum += samples[j] * samples[j];
+      for (let j = start; j < end; j++) sum += channels[c][j] ** 2;
       const rms = Math.sqrt(sum / (end - start));
-      if (rms > volume[i]) {
+      if (Number.isFinite(rms) && rms > volume[i]) {
         volume[i] = rms;
         strongest[i] = c;
       }
     }
   }
-  const ceiling = Math.max(
-    0.035,
-    volume.slice().sort()[Math.floor(volume.length * 0.96)],
+  const levels = volume.slice().sort();
+  const ceiling = Math.max(0.012, levels[Math.floor(levels.length * 0.96)]);
+  const floor = Math.max(
+    0.0015,
+    ceiling * 0.021,
+    Math.min(ceiling * 0.14, levels[Math.floor(levels.length * 0.08)] * 1.75),
   );
-  const floor = Math.max(0.004, ceiling * 0.045);
   return { volume, strongest, ceiling, floor };
 }
 
-export async function articulation(
-  buffer: Pick<AudioBuffer, "getChannelData" | "length" | "numberOfChannels">,
+function spectrumReader() {
+  const re = new Float32Array(size),
+    im = new Float32Array(size);
+  function band(lo: number, hi: number) {
+    let power = 0;
+    for (let j = lo; j < hi; j++) power += re[j] ** 2 + im[j] ** 2;
+    return power;
+  }
+  return (pcm: Float32Array, frame: number, level: number) => {
+    re.fill(0);
+    im.fill(0);
+    const offset = frame * hop + (hop - windowLength) / 2;
+    for (let i = 0; i < windowLength; i++)
+      re[reverse[i]] = (pcm[offset + i] ?? 0) * hann[i];
+    for (let width = 1; width < size; width *= 2) {
+      const skip = size / (width * 2);
+      for (let b = 0; b < size; b += width * 2) {
+        for (let j = 0; j < width; j++) {
+          const a = b + j,
+            r = a + width,
+            k = j * skip;
+          const x = re[r] * cos[k] - im[r] * sin[k],
+            y = re[r] * sin[k] + im[r] * cos[k];
+          re[r] = re[a] - x;
+          im[r] = im[a] - y;
+          re[a] += x;
+          im[a] += y;
+        }
+      }
+    }
+    // 31.25 Hz bins. Separate the low murmur of a closure from the
+    // resonances of an open vowel and the high noise of consonants.
+    const bass = band(2, 12),
+      low = band(12, 20),
+      mid = band(20, 32);
+    const back = band(32, 52),
+      high = band(52, 101),
+      air = band(101, 183),
+      hiss = band(183, 256);
+    const total = bass + low + mid + back + high + air + hiss + 1e-9;
+    const tilted =
+      bass * 0.038 + low * 0.28 + mid + back * 2.6 + high * 6 + 1e-9;
+    const friction = clamp(((air + hiss) / total - 0.065) * 3.8);
+    const closure =
+      clamp((bass / total - 0.89) * 10) *
+      (1 - clamp(((high + air + hiss) / total) * 90));
+    const voice = (1 - closure) * (1 - friction);
+    const spread = clamp((8.2 * high) / tilted);
+    const open = clamp((5.5 * back + 0.18 * mid) / tilted);
+    const round = clamp((low * 0.5 + mid * 1.28) / tilted);
+    const sharp = clamp((2.4 * hiss) / (air + hiss + 1e-9));
+    const front = clamp((2.25 * (mid + back * 2.6)) / tilted);
+    const soft = clamp((0.54 - level) * 2.5);
+    const vowel = voice * (1 - spread);
+    const lips = empty();
+    lips.PP = closure;
+    lips.aa = vowel * open * (0.57 + 0.43 * level);
+    lips.O = vowel * round * (1 - 0.76 * open);
+    lips.U = vowel * (1 - open) * (1 - 0.68 * round);
+    lips.I = voice * spread * (1 - 0.77 * front);
+    lips.E = voice * spread * front;
+    lips.SS = friction * sharp * (1 - 0.8 * soft);
+    lips.CH = friction * (1 - sharp) * (1 - 0.8 * soft);
+    lips.FF = friction * soft * 0.8;
+    lips.DD = voice * front * (1 - level) * 0.5;
+    lips.RR = vowel * open * (1 - level) * 0.41;
+    return lips;
+  };
+}
+
+const vowel = (shape: Hint) => ["aa", "E", "I", "O", "U"].includes(shape);
+const duration = (shape: Hint) =>
+  shape === "pause"
+    ? 5
+    : vowel(shape)
+      ? 11
+      : shape === "DD" || shape === "kk"
+        ? 5
+        : 7;
+
+// A bounded monotonic alignment. Pauses do not consume vowel time. For
+// each cue, choose boundaries jointly from spectral fit and duration cost,
+// retaining only a narrow band of candidate end times around the prior.
+function align(hints: Hint[], levels: Float32Array, keys: Lips[]) {
+  const assignment: (Hint | undefined)[] = [];
+  if (!hints.length) return assignment;
+  const frames: number[] = [];
+  let gap = 0;
+  for (let i = 0; i < levels.length; i++) {
+    if (levels[i] > 0) {
+      if (frames.length)
+        for (let j = Math.min(6, gap); j > 0; j--) frames.push(i - j);
+      frames.push(i);
+      gap = 0;
+    } else gap++;
+  }
+  const expected = hints.reduce((sum, h) => sum + duration(h), 0);
+  const pace = frames.length / expected;
+  if (pace < 0.34 || pace > 2.9) return assignment;
+  const radius = 52;
+  const count = frames.length;
+  const paths: { first: number; spans: Uint8Array }[] = [];
+  let prev = new Float32Array([0]),
+    from = 0,
+    aim = 0;
+  for (const h of hints) {
+    const length = duration(h) * pace;
+    aim += length;
+    const first = Math.max(1, Math.round(aim) - radius);
+    const last = Math.min(count, Math.round(aim) + radius);
+    const costs = new Float32Array(last - first + 1).fill(Infinity);
+    const spans = new Uint8Array(costs.length);
+    const evidence = new Float32Array(last - from + 1);
+    for (let k = from; k < last; k++) {
+      const i = frames[k],
+        l = keys[i],
+        level = levels[i];
+      const noise = l.FF + l.SS + l.CH;
+      let fit: number;
+      if (h === "pause") fit = 1 - clamp(level * 3.4);
+      else if (h === "PP") fit = Math.max(l.PP, 1 - clamp(level * 2.3));
+      else if (!level) fit = 0;
+      else if (vowel(h))
+        fit = 0.55 * l[h] + 0.45 * level * (1 - l.PP) * (1 - noise);
+      else if (h === "FF" || h === "SS" || h === "CH" || h === "TH")
+        fit = 0.56 * noise + 0.33 * l[h] + 0.11 * (1 - level);
+      else fit = 0.49 * (1 - level) + 0.26 * l[h] + 0.25 * (1 - noise);
+      evidence[k + 1 - from] = evidence[k - from] + 1 - clamp(fit);
+    }
+    for (let end = first; end <= last; end++) {
+      const minStart = Math.max(from, end - Math.ceil(length * 2.5));
+      const maxStart = Math.min(from + prev.length - 1, end - 1);
+      for (let start = minStart; start <= maxStart; start++) {
+        const span = end - start;
+        const cost =
+          prev[start - from] +
+          evidence[end - from] -
+          evidence[start - from] +
+          1.55 * ((span - length) / length) ** 2;
+        if (cost < costs[end - first]) {
+          costs[end - first] = cost;
+          spans[end - first] = span;
+        }
+      }
+    }
+    paths.push({ first, spans });
+    prev = costs;
+    from = first;
+  }
+  let k = count;
+  for (let j = hints.length - 1; j >= 0; j--) {
+    const row = paths[j];
+    const span = row.spans[k - row.first];
+    if (!span) return [];
+    for (let s = 0; s < span; s++) assignment[frames[--k]] = hints[j];
+  }
+  return assignment;
+}
+
+export type Track = { levels: Float32Array; poses: Float32Array };
+export async function buildTrack(
+  buffer: Samples,
   frames: ReturnType<typeof measureFrames>,
   valid: () => boolean,
-): Promise<Timeline | undefined> {
-  const read = spectrumReader();
-  const { volume, strongest, ceiling, floor } = frames;
+  cue?: Cue,
+): Promise<Track | undefined> {
+  const { volume, ceiling, floor, strongest } = frames;
+  const levels = new Float32Array(volume.length);
+  const poses = new Float32Array(volume.length * shapes.length);
   const channels = Array.from({ length: buffer.numberOfChannels }, (_, i) =>
     buffer.getChannelData(i),
   );
   const keys: Lips[] = [];
+  const read = spectrumReader();
   let since = performance.now();
   for (let i = 0; i < volume.length; i++) {
-    if ((i & 15) === 0 && performance.now() - since > 5) {
+    if ((i & 31) === 0 && performance.now() - since > 6) {
       await new Promise<void>((resolve) => setTimeout(resolve, 0));
       since = performance.now();
     }
     if (!valid()) return;
-    const level = Math.sqrt(clamp((volume[i] - floor) / (ceiling - floor)));
-    volume[i] = level;
-    const lips = read(channels[strongest[i]], i * stride, level);
-    for (const key of shapes) lips[key] *= level;
-    keys.push(lips);
+    levels[i] = Math.sqrt(clamp((volume[i] - floor) / (ceiling - floor)));
+    keys.push(levels[i] ? read(channels[strongest[i]], i, levels[i]) : empty());
   }
-  return sampleTimeline(keys, volume);
+  const hints = align(speechHints(cue), levels, keys);
+  for (let i = 0; i < keys.length; i++) {
+    const key = keys[i],
+      level = levels[i],
+      hint = hints[i];
+    if (!level) continue;
+    if (hint && hint !== "pause") {
+      // Bias ambiguous sounds, never override a strong closure or hiss.
+      const noise = key.FF + key.CH + key.SS;
+      const confidence =
+        hint === "PP"
+          ? Math.max(key.PP, 1 - level)
+          : (1 - key.PP) * (vowel(hint) ? 1 - noise : 0.7 + 0.3 * (1 - level));
+      const amount = clamp(confidence * (vowel(hint) ? 0.48 : 0.79));
+      for (const k of shapes) key[k] *= 1 - amount;
+      key[hint] += amount;
+    }
+    let sum = 0;
+    for (const k of shapes) sum += key[k];
+    const strength = Math.min(1, 1.21 * level + 0.12) * clamp(level * 9);
+    for (let j = 0; j < shapes.length; j++)
+      poses[i * shapes.length + j] =
+        (key[shapes[j]] * strength) / Math.max(1, sum);
+  }
+  return valid() ? { levels, poses } : undefined;
 }
 
-// A short anticipatory transition between neighbouring articulations. Sample
-// by absolute media time, including after a dropped video frame or a seek.
-function sampleTimeline(keys: Lips[], volume: Float32Array): Timeline {
+export function sampleTrack({ levels, poses }: Track): Timeline {
   return (time) => {
-    if (!(time >= 0 && time < keys.length * step)) return;
-    const at = time / step + 0.35;
-    const center = Math.round(at);
-    const lips = {} as Lips;
-    for (const key of shapes) lips[key] = 0;
-    let total = 0,
-      emphasis = 0,
-      preceding = 0;
-    for (let i = center - 3; i <= center + 3; i++) {
-      const weight = Math.max(0, 1 - Math.abs(at - i) / 2.35);
-      total += weight;
-      if (keys[i]) for (const key of shapes) lips[key] += weight * keys[i][key];
+    if (!(time >= 0 && time < levels.length * step)) return;
+    const at = time / step - 0.5,
+      center = Math.round(at);
+    const lips = empty();
+    let emphasis = 0,
+      prior = 0;
+    // Coarticulation: rounding starts before release, plosives close
+    // rapidly and fricatives change faster than the jaw.
+    for (let j = 0; j < shapes.length; j++) {
+      const k = shapes[j];
+      const round = k === "U" || k === "O" || k === "RR";
+      const lead = round ? 3.1 : k === "PP" ? 1.7 : 1.25;
+      const width = round ? 5.7 : k === "PP" ? 2.5 : 3.7;
+      let sum = 0,
+        value = 0;
+      for (let i = Math.floor(at + lead - width); i <= at + lead + width; i++) {
+        const w = clamp(1 - Math.abs(i - at - lead) / width);
+        sum += w;
+        if (i >= 0 && i < levels.length)
+          value += poses[i * shapes.length + j] * w;
+      }
+      lips[k] = value / sum;
     }
-    for (const key of shapes) lips[key] /= total;
-    // Face and head respond more slowly than the mouth. Contrast each
-    // syllable group with the preceding phrase to place the eyebrow lift.
-    for (let i = -10; i <= 10; i++) {
-      const weight = (11 - Math.abs(i)) / 121;
-      emphasis += (volume[center + i] ?? 0) * weight;
-      preceding += (volume[center + i - 15] ?? 0) * weight;
+    const seal = clamp(lips.PP * 2.6);
+    let total = 0;
+    for (const k of shapes) {
+      if (k !== "PP") lips[k] *= 1 - seal;
+      total += lips[k];
     }
-    return { lips, emphasis, lift: Math.max(0, emphasis - preceding) };
+    if (total > 1) for (const k of shapes) lips[k] /= total;
+    for (let j = -18; j <= 18; j++) {
+      const w = (19 - Math.abs(j)) / 361;
+      emphasis += (levels[center + j] ?? 0) * w;
+      prior += (levels[center + j - 27] ?? 0) * w;
+    }
+    return { lips, emphasis, lift: Math.max(0, emphasis - prior) };
   };
+}
+
+export async function articulation(
+  buffer: Samples,
+  frames: ReturnType<typeof measureFrames>,
+  valid: () => boolean,
+  cue?: Cue,
+) {
+  const track = await buildTrack(buffer, frames, valid, cue);
+  return track && sampleTrack(track);
 }

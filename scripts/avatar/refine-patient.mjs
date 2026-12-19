@@ -34,6 +34,9 @@ export const controls = [
   "browOuterUpRight",
   "viseme_CH",
   "cheekSquintRight",
+  "viseme_TH",
+  "viseme_L",
+  "viseme_kk",
 ];
 const cx = 652;
 const contour = [
@@ -216,17 +219,20 @@ function relief(x, y) {
 // Total vertical parting, upper lip lift, corner spread, lip protrusion,
 // lower incisor travel, jaw travel and tongue lift in reference units.
 const phones = {
-  aa: [62, 11, 5, 0, 48, 38, 0],
+  aa: [64, 10, 4, 0, 55, 42, 0],
   E: [35, 12, 13, -2, 21, 17, 6],
   I: [23, 11, 16, -2, 13, 10, 7],
-  O: [41, 8, -27, 22, 31, 25, 1],
-  U: [22, 5, -32, 27, 18, 12, 2],
+  O: [48, 9, -28, 24, 37, 29, 1],
+  U: [24, 5, -34, 30, 23, 15, 2],
   PP: [0, 0, -6, 6, 0, 0, 0],
-  FF: [14, 12, 4, -4, 9, 5, 1],
+  FF: [13, 13, 4, -3, 10, 5, 1],
   SS: [14, 9, 7, 0, 5, 6, 9],
   CH: [21, 9, -13, 15, 12, 9, 8],
   DD: [29, 12, 1, 0, 12, 10, 19],
   RR: [32, 8, -14, 13, 19, 14, 13],
+  TH: [25, 10, 3, 1, 20, 14, 9],
+  L: [33, 10, 6, 0, 25, 17, 21],
+  kk: [36, 7, -2, 1, 27, 23, 6],
   jawOpen: [43, 0, 0, 0, 40, 39, 0],
 };
 const phoneOf = (key) => phones[key.replace("viseme_", "")];
@@ -238,22 +244,29 @@ function mouthMotion(x, y, upper, key) {
   const a = x - cx,
     d = Math.abs(a),
     v = y - seam(x);
-  const fold = ramp(50, 111, v);
-  const jaw = chin * fold * ramp(184, 66, d);
-  const local = ramp(147, 67, d) * ramp(upper ? 54 : 87, 13, Math.abs(v));
+  // Rotate around the mandibular joint, carrying the skin under the
+  // lower lip with the chin. The corners remain anchored in the cheeks.
+  const fold = upper ? 0 : ramp(20, 81, v);
+  const jaw = chin * fold * ramp(192, 57, d);
+  const local = ramp(143, 53, d) * ramp(upper ? 52 : 73, 14, Math.abs(v));
   const mid = clamp(1 - (d / 75) ** 2);
-  const open = mid ** (spread < 0 ? 2.25 : 0.9);
+  const open = mid ** (spread < 0 ? 1.77 : 0.82);
   const pucker = purse * local * ramp(92, 40, d);
-  const close = key === "viseme_PP" ? -v * 0.31 * ramp(32, 5, Math.abs(v)) : 0;
+  const roll = bell(d, v, 58, 14);
+  const seal = key === "viseme_PP";
+  const bite = key === "viseme_FF" && !upper;
+  const cheek = bell(d - 92, v + 21, 41, 42);
+  const close = seal ? -v * 0.45 * ramp(32, 5, Math.abs(v)) : 0;
   const smile = spread > 0 ? -0.24 * spread * ramp(14, 70, d) : 0;
-  const corners = part * 0.25 * (1 - mid) * ramp(0, 12, part);
+  const corners = part * 0.14 * (1 - mid) * ramp(0, 12, part);
   const shift = (upper ? -lift : part - lift) * open + corners + smile + close;
   return [
-    spread * local * (a / 75),
-    shift * local + jaw,
-    pucker -
-      jaw * 0.27 -
-      (key === "viseme_FF" && !upper ? 12 * mid * local : 0),
+    spread * local * (a / 75) + Math.sign(a) * cheek * spread * 0.16,
+    shift * local + jaw - Math.max(0, spread) * cheek * 0.32,
+    pucker +
+      roll * (seal ? -7 : bite ? -16 : 0.09 * part) -
+      jaw * (0.25 + 0.12 * fold) +
+      cheek * (0.13 * spread - 0.05 * part),
   ];
 }
 function expression(x, y, upper, eye) {
@@ -440,10 +453,7 @@ function buildEyes(add) {
     const surface = new Surface("Eye" + eye.side, "eye", keys);
     // A curved sclera and cornea share a rotation. Extend the iris under
     // the lashes by reflection, never sampling the lash line as sclera.
-    const radii = [
-      0.08, 5, 10, 14, 17.5, 18.8, 19.8, 21.3, 24, 28, 33, 38, 42, 45, 48, 50,
-      52, 54,
-    ];
+    const radii = [0.08, 7, 13, 17.5, 18.8, 19.8, 21.3, 25, 31, 38, 44, 49, 54];
     surface.grid(
       40,
       radii.length - 1,
@@ -473,7 +483,9 @@ function buildEyes(add) {
         const v = iris
           ? Math.min(bottom - 1, inside)
           : Math.max(margins.top + 3, Math.min(margins.bottom - 2, y));
-        const shade = iris ? 1 : 1 - 0.38 * ramp(24, 51, r);
+        const shade =
+          (iris ? 1 : 1 - 0.38 * ramp(24, 51, r)) *
+          (1 - 0.15 * ramp(8, 0, y - top));
         return {
           x,
           y,
@@ -537,18 +549,35 @@ function buildMouth(add) {
       },
     };
   });
-  inside.grid(18, 9, (s, t) => {
+  // A domed tongue with an independent tip, central furrow and darker
+  // lateral margins. Dental and alveolar contact have different depths.
+  inside.grid(24, 12, (s, t) => {
     const dx = mix(-48, 48, s),
       v = (dx / 48) ** 2;
-    const light = (1 - v) * (0.38 + 0.62 * Math.sin(t * Math.PI));
+    const tip = ramp(0.68, 0, t) * (1 - v);
+    const furrow = Math.exp(-((dx / 6) ** 2)) * (1 - t);
+    const light =
+      (1 - v) * (0.47 + 0.53 * Math.sin(t * Math.PI)) * (1 - 0.18 * furrow);
     return {
       x: cx + dx,
-      y: 621 + 8 * v + t * 34,
-      z: 171 - 22 * v + 6 * Math.sin(t * Math.PI),
-      color: [0.14 * light, 0.026 * light, 0.03 * light],
+      y: 620 + 10 * v + t * 37 + 1.8 * furrow,
+      z: 169 - 26 * v + 7 * Math.sin(t * Math.PI) - 4 * furrow,
+      color: [0.23 * light, 0.053 * light, 0.056 * light],
       move: (key) => {
         const [, , , , drop, , lift] = phoneOf(key);
-        return [0, drop * 0.3 - lift, -drop * 0.16];
+        const reach =
+          key === "viseme_TH"
+            ? 41
+            : key === "viseme_L"
+              ? 19
+              : key === "viseme_kk"
+                ? -9
+                : 3;
+        return [
+          0,
+          drop * 0.31 - lift * (0.29 + tip),
+          reach * tip - drop * 0.16,
+        ];
       },
     };
   });
@@ -564,18 +593,25 @@ function buildMouth(add) {
               end = side ** 4;
             const a = from + 0.08 + (size - 0.16) * s;
             const depth = (a / 70) ** 2;
+            const edge =
+              (lower ? 623 : 618) + 0.39 * Math.sin(a * 0.56 + sign * 0.8);
             const y =
-              (lower ? 622 : 617) +
-              (lower ? 1 : -1) * (t * 19 + 1.65 * end + 2 * depth);
+              edge + (lower ? 1 : -1) * (t * 19 + 1.65 * end + 2 * depth);
             const shade =
               (1 - depth * 0.89) *
               (1 - end * 0.24) *
-              mix(0.74, 0.12, ramp(0.01, 0.83, t)) *
+              mix(0.8, 0.08, ramp(0.03, 0.96, t)) *
               (lower ? 0.46 : 0.75);
             return {
               x: cx + sign * a,
               y,
-              z: 184 - 32 * depth - 1.9 * end - 4 * t - (lower ? 6 : 0),
+              z:
+                188 -
+                34 * depth -
+                2.1 * end -
+                5 * t +
+                2.4 * Math.sin(t * Math.PI) -
+                (lower ? 8 : 0),
               color: [0.84 * shade, 0.72 * shade, 0.61 * shade],
               move: lower ? (key) => jaw(key, 1) : undefined,
             };

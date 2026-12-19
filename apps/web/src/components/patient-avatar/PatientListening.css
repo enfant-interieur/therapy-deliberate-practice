@@ -11,11 +11,11 @@
   align-items: center;
   justify-content: center;
   gap: 0.38rem;
-  border: 1px solid #ddceff52;
+  border: 1px solid var(--studio-control-edge);
   padding-inline: 0.8rem;
-  background: #342b48;
+  background: var(--studio-raised);
   font-size: 0.875rem;
-  color: #f4edff;
+  color: var(--studio-paper);
   line-height: 1.3;
   border-radius: 999px;
 }
@@ -33,8 +33,8 @@
   font-variant-numeric: tabular-nums;
 }
 .listening-speed option {
-  color: #f4edff;
-  background: #342b48;
+  color: var(--studio-paper);
+  background: var(--studio-raised);
 }
 @media (max-width: 580px) {
   .patient-listening :is(.listening-back, .listening-speed) {

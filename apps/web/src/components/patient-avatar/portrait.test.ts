@@ -5,10 +5,13 @@ import { expression } from "./expression";
 type Mesh = {
   name: string;
   extras?: { targetNames: string[] };
-  primitives: { indices: number; targets?: unknown[] }[];
+  primitives: {
+    indices: number;
+    targets?: { POSITION: number; NORMAL?: number }[];
+  }[];
 };
 
-it("ships a self-contained, bounded bust with matching controls on the face, mouth and eyes", () => {
+it("ships a self-contained, bounded seated patient with matching controls on the face, mouth and eyes", () => {
   const bytes = readFileSync(
     new URL("../../../public/avatars/patient-violet.glb", import.meta.url),
   );
@@ -25,18 +28,42 @@ it("ships a self-contained, bounded bust with matching controls on the face, mou
     true,
   );
   const names = asset.nodes.map((n) => n.name);
-  expect(names).toEqual(expect.arrayContaining(["Head", "VioletPortrait"]));
+  expect(names).toEqual(
+    expect.arrayContaining([
+      "Head",
+      "VioletPortrait",
+      "CardiganAndTorso",
+      "SeatedDenim",
+      "LacedShoes",
+      "BentSleeves",
+      "HandsAndFingers",
+    ]),
+  );
   const prims = asset.meshes.flatMap((m) => m.primitives);
-  expect(prims.length).toBeLessThanOrEqual(12);
+  expect(prims.length).toBeLessThanOrEqual(16);
   const count = prims.reduce((n, p) => n + asset.accessors[p.indices].count, 0);
-  expect(count / 3).toBeLessThanOrEqual(35000);
+  expect(count / 3).toBeLessThanOrEqual(68000);
   const controls = (name: string) =>
     asset.meshes.find((m) => m.name === name)?.extras?.targetNames;
   const face = controls("Face");
   expect(face?.slice().sort()).toEqual(
     Object.keys(expression(0, undefined, true).weights).sort(),
   );
-  expect(face?.filter((key) => key.startsWith("viseme_"))).toHaveLength(11);
+  expect(face?.filter((key) => key.startsWith("viseme_"))).toHaveLength(14);
+  expect(face).toEqual(
+    expect.arrayContaining(["viseme_TH", "viseme_L", "viseme_kk"]),
+  );
+  expect(names).toContain("Flyaways");
+  for (const mesh of asset.meshes.filter((m) =>
+    /^(Face|EyeLeft|EyeRight)$/.test(m.name),
+  )) {
+    for (const target of mesh.primitives[0].targets ?? []) {
+      expect(target.NORMAL).toBeDefined();
+      expect(asset.accessors[target.NORMAL!].count).toBe(
+        asset.accessors[target.POSITION].count,
+      );
+    }
+  }
   for (const mesh of asset.meshes) {
     const channels = mesh.extras?.targetNames ?? [];
     expect(channels.every((name) => face?.includes(name))).toBe(true);

@@ -1,125 +1,176 @@
 import { getPatientBlob } from "../../patientAudio/cache";
+import {
+  buildTrack,
+  measureFrames,
+  rate,
+  step,
+  sampleTrack,
+  type Track,
+  type Timeline,
+  type Samples,
+} from "./articulation";
+import type { Cue } from "./speechHints";
+import type { Work } from "./speechWorker";
 
-import { articulation, measureFrames, type Timeline } from "./articulation";
-
-const RATE = 16000;
 const MAX_SECONDS = 120;
 const MAX_BYTES = 6 * 1024 * 1024;
-const STEP = 0.02;
-
+type Pcm = Samples & { sampleRate: number };
 export type SpeechEnvelope = (time: number) => number;
+export type SpeechState = "analyzing" | "synced" | "unavailable";
+function supported(buffer: Pcm) {
+  return (
+    buffer.sampleRate === rate &&
+    buffer.length > 0 &&
+    buffer.length <= rate * MAX_SECONDS &&
+    buffer.numberOfChannels >= 1 &&
+    buffer.numberOfChannels <= 2
+  );
+}
 
-// One short energy window per 20 ms. Keep only the envelope, never decoded
-// samples. The same time yields the same pose after a seek or a replay.
-function analyze(
-  buffer: Pick<
-    AudioBuffer,
-    "sampleRate" | "length" | "numberOfChannels" | "getChannelData"
-  >,
-) {
-  if (
-    buffer.sampleRate !== RATE ||
-    buffer.length <= 0 ||
-    buffer.length > RATE * MAX_SECONDS ||
-    buffer.numberOfChannels < 1 ||
-    buffer.numberOfChannels > 2
-  )
-    return null;
-  const frames = measureFrames(buffer);
-  const { floor, ceiling } = frames;
-  const levels = frames.volume.slice();
+function envelope(levels: Float32Array): SpeechEnvelope {
+  const values = levels.slice();
   let open = 0;
-  for (let i = 0; i < levels.length; i++) {
-    const target = Math.sqrt(
-      Math.max(0, Math.min(1, (levels[i] - floor) / (ceiling - floor))),
-    );
-    open += (target - open) * (target > open ? 0.57 : 0.4);
-    levels[i] = open < 0.015 ? 0 : open;
+  for (let i = 0; i < values.length; i++) {
+    open += (values[i] - open) * (values[i] > open ? 0.44 : 0.27);
+    values[i] = open < 0.015 ? 0 : open;
   }
-  const duration = buffer.length / RATE;
-  const curve: SpeechEnvelope = (seconds) => {
-    if (!(seconds >= 0 && seconds < duration)) return 0;
-    const position = seconds / STEP;
-    const i = Math.floor(position);
-    return levels[i] + ((levels[i + 1] ?? 0) - levels[i]) * (position - i);
+  return (time) => {
+    if (!(time >= 0 && time < values.length * step)) return 0;
+    const at = time / step;
+    const i = Math.floor(at);
+    return values[i] + ((values[i + 1] ?? 0) - values[i]) * (at - i);
   };
-  return { curve, frames };
 }
 
-export function speechEnvelope(
-  buffer: Parameters<typeof analyze>[0],
-): SpeechEnvelope | null {
-  return analyze(buffer)?.curve ?? null;
+export function speechEnvelope(buffer: Pcm) {
+  if (!supported(buffer)) return null;
+  const { volume, floor, ceiling } = measureFrames(buffer);
+  return envelope(
+    volume.map((x) =>
+      Math.sqrt(Math.max(0, Math.min(1, (x - floor) / (ceiling - floor)))),
+    ),
+  );
 }
 
+async function offlineTrack(buffer: Pcm, signal: AbortSignal, cue?: Cue) {
+  if (typeof Worker !== "undefined") {
+    let worker: Worker | undefined;
+    try {
+      worker = new Worker(new URL("./speechWorker.ts", import.meta.url), {
+        type: "module",
+      });
+      const channels = Array.from({ length: buffer.numberOfChannels }, (_, i) =>
+        buffer.getChannelData(i).slice(),
+      );
+      const pending = worker;
+      return await new Promise<Track>((resolve, reject) => {
+        const stop = () => reject(new Error("speech_analysis_cancelled"));
+        signal.addEventListener("abort", stop, { once: true });
+        pending.onmessage = (event: MessageEvent<Track>) => {
+          signal.removeEventListener("abort", stop);
+          resolve(event.data);
+        };
+        pending.onerror = pending.onmessageerror = stop;
+        pending.postMessage(
+          { channels, cue } satisfies Work,
+          channels.map((c) => c.buffer),
+        );
+      });
+    } catch {
+      if (signal.aborted) return;
+      // Restricted browsers can still run the same bounded, yielding pass.
+    } finally {
+      worker?.terminate();
+    }
+  }
+  return buildTrack(buffer, measureFrames(buffer), () => !signal.aborted, cue);
+}
+
+export type NarrationTrack = ReturnType<typeof followNarration>;
 export function followNarration(
   audio: HTMLAudioElement,
   source: string,
   onChange: () => void,
   onWave: (levels: number[]) => void,
+  options?: {
+    cue?: Cue;
+    bankSource?: string;
+    onState?: (state: SpeechState) => void;
+  },
 ) {
-  const blob = getPatientBlob(source);
+  const blob = getPatientBlob(options?.bankSource ?? source);
   const matches = () =>
     audio.getAttribute("src") === source &&
     (!audio.currentSrc || audio.currentSrc === audio.src);
-  let envelope: SpeechEnvelope | null = null;
-  let timeline: Timeline | undefined;
-  let disposed = false;
-  let started = false;
-  let expired = false;
-  let timeout: ReturnType<typeof setTimeout> | undefined;
-  let waiting = false;
-  const current = () => !disposed && !expired && matches();
-  const prepare = async () => {
+  const job = new AbortController();
+  const current = () => !job.signal.aborted && matches();
+  let energy: SpeechEnvelope | undefined;
+  let motion: Timeline | undefined;
+  let started = false,
+    waiting = false,
+    disposed = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const fail = () => {
+    if (!current()) return;
+    job.abort();
+    energy = motion = undefined;
+    options?.onState?.("unavailable");
+    onChange();
+  };
+  async function prepare() {
+    if (started || !current()) return;
     if (
-      started ||
       !blob ||
-      !current() ||
-      blob.size > MAX_BYTES ||
       !blob.size ||
-      !(audio.duration > 0 && audio.duration <= MAX_SECONDS) ||
+      blob.size > MAX_BYTES ||
       typeof OfflineAudioContext === "undefined"
-    )
+    ) {
+      fail();
       return;
+    }
+    if (!(audio.duration > 0)) return;
+    if (audio.duration > MAX_SECONDS) {
+      fail();
+      return;
+    }
     started = true;
+    options?.onState?.("analyzing");
     const deadline = performance.now() + 5000;
-    timeout = setTimeout(() => {
-      expired = true;
-    }, 5000);
+    timer = setTimeout(fail, 5000);
     try {
-      const data = await blob.arrayBuffer();
-      if (!current() || performance.now() >= deadline) return;
-      // No live AudioContext, media element source, microphone or audio output.
-      const decoded = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(
-        data,
+      const bytes = await blob.arrayBuffer();
+      if (!current()) return;
+      // No live audio graph, media capture, extra network read or second player.
+      const decoded = await new OfflineAudioContext(1, 1, rate).decodeAudioData(
+        bytes,
       );
-      if (!current() || performance.now() >= deadline) return;
-      const measured = analyze(decoded);
-      const valid = () => current() && performance.now() < deadline;
-      if (!measured || !valid()) return;
-      const { curve, frames } = measured;
-      const motion = await articulation(decoded, frames, valid);
-      if (!valid() || !motion) return;
-      timeline = motion;
-      envelope = curve;
-      const bars = new Array<number>(52).fill(0);
-      const duration = decoded.length / RATE;
-      for (let time = 0; time < duration; time += STEP) {
-        const index = Math.min(
-          bars.length - 1,
-          Math.floor((time * bars.length) / duration),
-        );
-        bars[index] = Math.max(bars[index], curve(time));
+      if (!current()) return;
+      if (!supported(decoded) || performance.now() >= deadline) {
+        fail();
+        return;
       }
-      if (!valid()) return;
+      const track = await offlineTrack(decoded, job.signal, options?.cue);
+      if (!current()) return;
+      if (!track || performance.now() >= deadline) {
+        fail();
+        return;
+      }
+      energy = envelope(track.levels);
+      motion = sampleTrack(track);
+      const bars = new Array<number>(52).fill(0);
+      for (let i = 0; i < track.levels.length; i++) {
+        const j = Math.floor((i * bars.length) / track.levels.length);
+        bars[j] = Math.max(bars[j], track.levels[i]);
+      }
       onWave(bars);
+      options?.onState?.("synced");
       onChange();
     } catch {
-      // Native playback remains usable if this codec cannot be decoded offline.
+      fail();
     } finally {
-      clearTimeout(timeout);
+      clearTimeout(timer);
     }
-  };
+  }
   const active = () =>
     !disposed &&
     matches() &&
@@ -129,34 +180,25 @@ export function followNarration(
     !audio.ended &&
     !audio.error &&
     audio.readyState >= 3;
-  const update = (event: Event) => {
+  function update(event: Event) {
     if (disposed) return;
-    if (
-      event.type === "waiting" ||
-      (event.type === "stalled" && audio.readyState < 3) ||
-      event.type === "seeking" ||
-      event.type === "emptied"
-    )
-      waiting = true;
-    if (
-      event.type === "playing" ||
-      event.type === "seeked" ||
-      event.type === "canplay"
-    )
-      waiting = false;
-    if (event.type === "error" || audio.getAttribute("src") !== source) {
-      expired = true;
-      envelope = null;
-      timeline = undefined;
+    if (!matches() || event.type === "error") {
+      if (matches()) fail();
+      job.abort();
+      energy = motion = undefined;
+    } else {
+      if (
+        ["waiting", "seeking", "emptied"].includes(event.type) ||
+        (event.type === "stalled" && audio.readyState < 3)
+      )
+        waiting = true;
+      if (["playing", "seeked", "canplay"].includes(event.type))
+        waiting = false;
+      if (["loadedmetadata", "durationchange", "playing"].includes(event.type))
+        void prepare();
     }
-    if (
-      event.type === "loadedmetadata" ||
-      event.type === "durationchange" ||
-      event.type === "playing"
-    )
-      void prepare();
     onChange();
-  };
+  }
   const events = [
     "playing",
     "pause",
@@ -170,21 +212,22 @@ export function followNarration(
     "error",
     "loadedmetadata",
     "durationchange",
+    "ratechange",
   ];
-  events.forEach((name) => audio.addEventListener(name, update));
+  events.forEach((e) => audio.addEventListener(e, update));
   void prepare();
   return {
     active,
-    pose: () => {
+    pose() {
       const time = audio.currentTime;
-      return { time, energy: envelope?.(time) ?? 0, motion: timeline?.(time) };
+      return { time, energy: energy?.(time) ?? 0, motion: motion?.(time) };
     },
-    dispose: () => {
+    dispose() {
       disposed = true;
-      clearTimeout(timeout);
-      events.forEach((name) => audio.removeEventListener(name, update));
-      envelope = null;
-      timeline = undefined;
+      job.abort();
+      clearTimeout(timer);
+      events.forEach((e) => audio.removeEventListener(e, update));
+      energy = motion = undefined;
     },
   };
 }

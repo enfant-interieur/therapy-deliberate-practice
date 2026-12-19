@@ -1,6 +1,6 @@
 // Model in portrait coordinates, with positive depth towards the learner.
-// The neutral lens is the one used by both generations of the studio viewer.
-// Undo perspective once at build time. All runtime animation is in 3D.
+// Use the portrait reference lens to fit the head. Place it in the wider
+// calibrated scene at its anatomical joint. All runtime animation is in 3D.
 export const clamp = (t) => Math.max(0, Math.min(1, t));
 export const mix = (a, b, t) => a + (b - a) * t;
 export function ramp(a, b, x) {
@@ -78,9 +78,9 @@ export class Surface {
         }
       }
   }
-  finish(add) {
-    const p = this.positions,
-      n = new Float64Array(p.length);
+  computeNormals(p) {
+    const normals = [];
+    const n = new Float64Array(p.length);
     for (let k = 0; k < this.indices.length; k += 3) {
       const a = this.indices[k] * 3,
         b = this.indices[k + 1] * 3,
@@ -100,8 +100,22 @@ export class Surface {
     for (let i = 0; i < n.length; i += 3) {
       const length = Math.hypot(n[i], n[i + 1], n[i + 2]);
       if (length > 1e-14)
-        this.normals.push(n[i] / length, n[i + 1] / length, n[i + 2] / length);
-      else this.normals.push(0, 0, 1);
+        normals.push(n[i] / length, n[i + 1] / length, n[i + 2] / length);
+      else normals.push(0, 0, 1);
+    }
+    return normals;
+  }
+  finish(add) {
+    this.normals = this.computeNormals(this.positions);
+    this.normalDeltas = {};
+    // A pursed lip rolls its highlight forward and a lid rolls down over its
+    // cornea. Rest-pose normals alone would leave the light stuck to the face.
+    if ((this.mat === "skin" && this.name === "Face") || this.mat === "eye") {
+      for (const key of this.keys) {
+        const moved = this.positions.map((x, i) => x + this.deltas[key][i]);
+        const n = this.computeNormals(moved);
+        this.normalDeltas[key] = n.map((x, i) => x - this.normals[i]);
+      }
     }
     add(this);
   }

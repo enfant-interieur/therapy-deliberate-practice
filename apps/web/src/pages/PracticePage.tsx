@@ -2265,6 +2265,9 @@ export const PracticePage = () => {
           key="patient"
           narration={{
             audio: patientAudioRef,
+            bankSource: currentAudioEntry?.blobUrl,
+            cue: currentItem?.patient_text,
+            language: task?.language ?? "",
             source: patientAudioUrl,
             audioMode: practiceMode === "real_time",
             autoPlay: autoPlayPatientAudio,

@@ -1,4 +1,6 @@
 // The asset build is offline. The conversion dependencies do not ship to the web.
+import { Quaternion, Euler } from "three";
+import { atlas } from "./seated-body.mjs";
 import { buildPortrait, controls } from "./refine-patient.mjs";
 import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
@@ -22,10 +24,10 @@ const { MeshoptEncoder, MeshoptDecoder } = require("meshoptimizer");
 const sharp = require("sharp");
 const { default: Delaunator } = require("delaunator");
 const sha = (bytes) => createHash("sha256").update(bytes).digest("hex");
-const portrait = await readFile(join(sources, "young-violet.png"));
+const portrait = await readFile(join(sources, "violet.png"));
 assert.equal(
   sha(portrait),
-  "c30bb2e88c24b3a634ec8795aa2b512cca9cb4ab85f0b1c88938390e9aa54245",
+  "f43edbb8cc8aa36c98d25ddf4f6988376a5bd6501f1d8308a548f1180ba120a2",
 );
 await Promise.all([MeshoptEncoder.ready, MeshoptDecoder.ready]);
 const io = new NodeIO()
@@ -42,6 +44,19 @@ const bust = doc.createNode("VioletPortrait");
 const head = doc.createNode("Head");
 scene.addChild(bust);
 bust.addChild(head);
+head.setRotation(
+  new Quaternion().setFromEuler(new Euler(-0.014, -0.16, 0.156)).toArray(),
+);
+const pose = await readFile(join(sources, "seated-violet.png"));
+assert.equal(
+  sha(pose),
+  "8762a9b9049f90fef07b59600c88ab2ec9aadaa7430dc4c3e54198e25194d8b0",
+);
+const fabric = await sharp(pose).extract(atlas).png().toBuffer();
+const wardrobe = doc
+  .createTexture("Seated")
+  .setImage(fabric)
+  .setMimeType("image/png");
 const unlit = doc.createExtension(KHRMaterialsUnlit);
 const photo = doc
   .createTexture("Violet")
@@ -59,7 +74,7 @@ function material(name, textured, cutout = false) {
 const materials = {
   skin: material("Complexion", true),
   hair: material("VioletLocks", true, true),
-  body: material("Knit", true, true),
+  wardrobe: material("Knit", false).setBaseColorTexture(wardrobe),
   eye: material("Iris", true),
   enamel: material("Enamel", false),
   mouth: material("Oral", false),
@@ -75,6 +90,7 @@ function add({
   rgb,
   normals,
   deltas,
+  normalDeltas,
   fixed,
 }) {
   for (const data of [positions, normals, uv, rgb])
@@ -96,11 +112,15 @@ function add({
     for (const key of keys) {
       const data = new Float32Array(deltas[key]);
       assert(data.every(Number.isFinite) && data.some((v) => v !== 0), key);
-      prim.addTarget(
-        doc
-          .createPrimitiveTarget(key)
-          .setAttribute("POSITION", attribute("VEC3", data)),
-      );
+      const target = doc
+        .createPrimitiveTarget(key)
+        .setAttribute("POSITION", attribute("VEC3", data));
+      if (normalDeltas[key]) {
+        const normals = new Float32Array(normalDeltas[key]);
+        assert(normals.every(Number.isFinite));
+        target.setAttribute("NORMAL", attribute("VEC3", normals));
+      }
+      prim.addTarget(target);
     }
   }
   (fixed ? bust : head).addChild(doc.createNode(name).setMesh(mesh));
@@ -108,7 +128,7 @@ function add({
 buildPortrait({ add, Delaunator });
 if (editable) await writeFile(editable, await io.writeBinary(doc));
 await doc.transform(
-  textureCompress({ encoder: sharp, targetFormat: "webp", quality: 96 }),
+  textureCompress({ encoder: sharp, targetFormat: "webp", quality: 94 }),
   meshopt({
     encoder: MeshoptEncoder,
     level: "medium",
@@ -125,27 +145,19 @@ const triangles = primitives.reduce(
 );
 const face = decoded.listMeshes().find((m) => m.getName() === "Face");
 assert.deepEqual(face.getExtras().targetNames, controls);
-assert.equal(face.listPrimitives()[0].listTargets().length, 31);
-const fallback = await sharp(portrait)
-  .resize({ width: 600, withoutEnlargement: true })
-  .webp({ quality: 86 })
-  .toBuffer();
+assert.equal(face.listPrimitives()[0].listTargets().length, controls.length);
 console.log(
   JSON.stringify({
     bytes: bytes.length,
     triangles,
     primitives: primitives.length,
     sha256: sha(bytes),
-    fallbackBytes: fallback.length,
-    fallbackSHA256: sha(fallback),
   }),
 );
 assert(
   bytes.length <= 2 * 1024 * 1024 &&
-    triangles <= 35000 &&
-    primitives.length <= 12 &&
-    fallback.length <= 80000,
+    triangles <= 68000 &&
+    primitives.length <= 16,
 );
 await mkdir(output, { recursive: true });
 await writeFile(join(output, "patient-violet.glb"), bytes);
-await writeFile(join(output, "patient-violet.webp"), fallback);
