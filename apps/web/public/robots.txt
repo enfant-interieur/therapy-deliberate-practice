@@ -18,4 +18,4 @@ Disallow: /minigames
 Disallow: /minigames/
 Disallow: /tasks
 Disallow: /tasks/
-Sitemap: https://deliberatepractice.studio/sitemap.xml
+Sitemap: https://therapy-deliberate-practice.com/sitemap.xml
