@@ -12,7 +12,7 @@ export const atlas = { left: 680, top: 142, width: 684, height: 796 };
 const { left, eye, distance, focal, floor, horizon, width } = optics;
 const floorDepth = (y) => distance - (focal * (eye - floor)) / (y - horizon);
 class Part extends Surface {
-  constructor(name) {
+  constructor(name, fit, section) {
     const moving = name === "CardiganAndTorso" || name === "BentSleeves";
     super(
       name,
@@ -24,6 +24,8 @@ class Part extends Surface {
           : [],
       true,
     );
+    this.fit = fit;
+    this.section = section;
   }
   sweep(columns, rows, sample, reverse) {
     for (let j = 0; j <= rows; j++)
@@ -43,6 +45,16 @@ class Part extends Surface {
     );
   }
   vertex({ x, y, z, u = x, v = y, shade = 1 }) {
+    if (this.fit)
+      ({ x, y, z, u, v, shade } = this.fit.place(this.section, {
+        x,
+        y,
+        z,
+        u,
+        v,
+        shade,
+        near: this.near,
+      }));
     const index = this.positions.length / 3;
     const metres = (distance - z) / focal;
     this.positions.push(
@@ -121,34 +133,36 @@ function loft(
     horizontal,
   );
 }
-function jacket(add) {
-  const coat = new Part("CardiganAndTorso");
+function jacket(add, fit) {
+  const coat = new Part("CardiganAndTorso", fit, "neck");
   // Neck bends forward from the collar. The photograph joins the separate
   // articulated jaw under its natural occlusion shadow.
+  if (!fit)
+    loft(
+      coat,
+      [
+        [162, 1098, 1156, -0.017, 0.036],
+        [193, 1098, 1172, -0.027, 0.052],
+        [213, 1097, 1183, -0.039, 0.057],
+        [233, 1088, 1199, -0.05, 0.063],
+        [261, 1097, 1206, -0.071, 0.079],
+        [291, 1108, 1195, -0.067, 0.075],
+      ],
+      28,
+      16,
+      ({ u, y, shade }) => ({
+        u: Math.max(1109, Math.min(1180, u)),
+        v: y < 220 ? 220 + (220 - y) * 0.35 : y,
+        shade:
+          shade *
+          (0.66 + 0.34 * ramp(188, 225, y)) *
+          (1 + 0.17 * ramp(285, 228, y)),
+      }),
+    );
+  coat.section = "torso";
   loft(
     coat,
-    [
-      [162, 1098, 1156, -0.017, 0.036],
-      [193, 1098, 1172, -0.027, 0.052],
-      [213, 1097, 1183, -0.039, 0.057],
-      [233, 1088, 1199, -0.05, 0.063],
-      [261, 1097, 1206, -0.071, 0.079],
-      [291, 1108, 1195, -0.067, 0.075],
-    ],
-    28,
-    16,
-    ({ u, y, shade }) => ({
-      u: Math.max(1109, Math.min(1180, u)),
-      v: y < 220 ? 220 + (220 - y) * 0.35 : y,
-      shade:
-        shade *
-        (0.66 + 0.34 * ramp(188, 225, y)) *
-        (1 + 0.17 * ramp(285, 228, y)),
-    }),
-  );
-  loft(
-    coat,
-    [
+    fit?.neckProfile ?? [
       [202, 1146, 1201, -0.105, 0.035],
       [211, 1105, 1227, -0.11, 0.073],
       [228, 1078, 1273, -0.11, 0.096],
@@ -166,7 +180,7 @@ function jacket(add) {
       [600, 1144, 1222, -0.138, 0.052],
     ],
     48,
-    52,
+    fit ? 68 : 52,
     ({ x, y, z, u, v, b, a, shade }) => {
       const edge =
         bell(x - 1094, y - 351, 9, 99) + bell(x - 1198, y - 344, 10, 124);
@@ -181,44 +195,49 @@ function jacket(add) {
       return {
         z:
           z +
-          0.046 * a +
+          0.046 * a * (fit ? ramp(184, 283, y) : 1) +
           Math.max(0, b) *
-            (fabric + 0.016 * edge + 0.022 * form + 0.004 * seam),
+            (fabric +
+              0.016 * edge * (fit?.trim ?? 1) +
+              0.022 * form * (fit?.form ?? 1) +
+              0.004 * seam),
         u: y > 486 ? Math.max(1104, u) : u,
-        v: y < 219 && x < 1171 ? 223 + Math.max(0, 219 - y) * 0.34 : v,
+        v: !fit && y < 219 && x < 1171 ? 223 + Math.max(0, 219 - y) * 0.34 : v,
         shade: shade * (1 - 0.39 * ramp(476, 595, y)),
       };
     },
   );
   // Trailing right cardigan flap hanging over the seat.
-  loft(
-    coat,
-    [
-      [462, 1243, 1271, -0.051, 0.024],
-      [492, 1228, 1285, -0.044, 0.046],
-      [525, 1234, 1274, -0.027, 0.059],
-      [559, 1229, 1268, -0.011, 0.061],
-      [598, 1227, 1260, -0.008, 0.053],
-      [616, 1242, 1255, -0.005, 0.034],
-      [623, 1250, 1253, -0.003, 0.013],
-    ],
-    22,
-    20,
-    ({ x, y, b, z }) => ({
-      z: z + Math.max(0, b) * 0.008 * Math.sin(0.25 * x + 0.075 * y),
-    }),
-  );
+  if (!fit)
+    loft(
+      coat,
+      [
+        [462, 1243, 1271, -0.051, 0.024],
+        [492, 1228, 1285, -0.044, 0.046],
+        [525, 1234, 1274, -0.027, 0.059],
+        [559, 1229, 1268, -0.011, 0.061],
+        [598, 1227, 1260, -0.008, 0.053],
+        [616, 1242, 1255, -0.005, 0.034],
+        [623, 1250, 1253, -0.003, 0.013],
+      ],
+      22,
+      20,
+      ({ x, y, b, z }) => ({
+        z: z + Math.max(0, b) * 0.008 * Math.sin(0.25 * x + 0.075 * y),
+      }),
+    );
   coat.finish(add);
 }
-function arms(add) {
-  const sleeves = new Part("BentSleeves");
+function arms(add, fit) {
+  const sleeves = new Part("BentSleeves", fit, "sleeves");
   const wrinkle = ({ x, y, z, b }) => ({
     z:
       z +
       Math.max(0, b) *
         (0.007 * Math.sin(0.19 * y + 0.052 * x) +
           0.004 * Math.cos(0.115 * y - 0.078 * x)) *
-        ramp(340, 421, y),
+        ramp(340, 421, y) *
+        (fit?.fold ?? 1),
   });
   loft(
     sleeves,
@@ -282,8 +301,8 @@ function arms(add) {
   );
   sleeves.finish(add);
 }
-function hands(add) {
-  const mesh = new Part("HandsAndFingers");
+function hands(add, fit) {
+  const mesh = new Part("HandsAndFingers", fit, "hands");
   // The hands overlap but are independent volumes. The distal hand is
   // cupped beneath the other and the nearer fingers curl over its palm.
   loft(
@@ -409,9 +428,10 @@ function hands(add) {
   );
   mesh.finish(add);
 }
-function legs(add) {
-  const denim = new Part("SeatedDenim");
+function legs(add, fit) {
+  const denim = new Part("SeatedDenim", fit, "thigh");
   function thigh(stations, near) {
+    denim.section = near ? "nearThigh" : "thigh";
     loft(
       denim,
       stations,
@@ -464,6 +484,7 @@ function legs(add) {
     true,
   );
   function shin(stations, near) {
+    denim.section = near ? "nearShin" : "shin";
     loft(denim, stations, 28, 37, ({ x, y, z, b, u, v, shade }) => {
       const fold = ramp(near ? 737 : 701, near ? 840 : 801, y);
       return {
@@ -512,7 +533,7 @@ function legs(add) {
     true,
   );
   denim.finish(add);
-  const shoes = new Part("LacedShoes");
+  const shoes = new Part("LacedShoes", fit, "ankles");
   for (const [x, y, z] of [
     [838, 789, 0.008],
     [939, 820, 0.169],
@@ -536,6 +557,8 @@ function legs(add) {
   // A planar sole contacts the ground. Each closed upper rolls across its
   // instep and laces, then around to the far side and underside.
   function shoe(stations) {
+    shoes.section = "shoes";
+    shoes.near = stations[0][0] > 800;
     const paths = stations[0].map((_, i) =>
       stations.map((row, j) => [j, row[i]]),
     );
@@ -596,9 +619,9 @@ function legs(add) {
   ]);
   shoes.finish(add);
 }
-export function buildSeatedBody(add) {
-  jacket(add);
-  arms(add);
-  hands(add);
-  legs(add);
+export function buildSeatedBody(add, fit) {
+  jacket(add, fit);
+  arms(add, fit);
+  hands(add, fit);
+  legs(add, fit);
 }

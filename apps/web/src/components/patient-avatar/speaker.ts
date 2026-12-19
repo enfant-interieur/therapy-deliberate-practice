@@ -1,5 +1,5 @@
 import {
-  DoubleSide,
+  Vector3,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
@@ -12,6 +12,7 @@ import {
 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+import { portraitMaterial } from "./surface-lighting";
 import posture from "./posture.json";
 import { expression } from "./expression";
 import type { Articulation } from "./articulation";
@@ -48,39 +49,15 @@ function release(root: Group) {
   skeletons.forEach((s) => s.dispose());
 }
 
-// Preserve the authored complexion and the occlusion inside the mouth.
-// Use broader diffuse highlights on skin, narrower ones on corneas and hair.
-function shade(original: MeshBasicMaterial) {
-  const eye = original.name === "Iris",
-    hair = original.name === "VioletLocks";
-  const material = new MeshStandardMaterial({
-    name: original.name,
-    map: original.map,
-    color: original.color,
-    vertexColors: original.vertexColors,
-    roughness: eye
-      ? 0.28
-      : hair
-        ? 0.64
-        : original.name === "Knit"
-          ? 0.93
-          : 0.73,
-    metalness: 0,
-    side: DoubleSide,
-    alphaTest: original.alphaTest,
-    alphaToCoverage: original.alphaTest > 0,
-  });
-  if (material.map) material.map.anisotropy = 4;
-  if (original.name === "Complexion" || eye)
-    material.color.multiplyScalar(0.85);
-  return material;
-}
-
 function prepare(root: Group) {
   const head = root.getObjectByName("Head");
   if (!head) throw new Error("avatar_rig_missing");
-  const portrait = Boolean(root.getObjectByName("VioletPortrait"));
+  const portrait = Boolean(
+    root.getObjectByName("PatientPortrait") ||
+    root.getObjectByName("VioletPortrait"),
+  );
   const rest = head.rotation.clone();
+  const chin = new Vector3();
   const torso = root.getObjectByName("CardiganAndTorso");
   const restPosition = head.position.clone();
   const channels: {
@@ -97,7 +74,11 @@ function prepare(root: Group) {
     node.castShadow = true;
     node.receiveShadow = m.name === "Knit";
     if (portrait && m instanceof MeshBasicMaterial && m.map) {
-      if (!replacements.has(m)) replacements.set(m, shade(m));
+      if (!replacements.has(m))
+        replacements.set(
+          m,
+          portraitMaterial(m, chin, node.geometry.hasAttribute("_surface")),
+        );
       node.material = replacements.get(m)!;
     }
     if (!portrait && m instanceof MeshStandardMaterial) {
@@ -170,6 +151,9 @@ function prepare(root: Group) {
         rest.x + face.pitch,
         rest.y + face.yaw,
         rest.z + face.roll,
+      );
+      head.localToWorld(
+        chin.set(-0.002, -0.018 - face.weights.jawOpen * 0.016, 0.069),
       );
     },
     dispose: () => release(root),

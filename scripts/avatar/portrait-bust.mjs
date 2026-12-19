@@ -1,3 +1,5 @@
+import { HeadPart } from "./head-fit.mjs";
+import { buildGroom, buildEars } from "./grooms.mjs";
 import { buildSeatedBody } from "./seated-body.mjs";
 import { Surface, curve, mix, ramp } from "./portrait-surface.mjs";
 const pi = Math.PI;
@@ -375,8 +377,8 @@ function hair(add) {
   wisps.finish(add);
 }
 
-function skull({ add, width, relief, speechKeys, mouthMotion }) {
-  const shell = new Surface("CraniumAndEars", "skin", speechKeys);
+function skull({ add, width, relief, speechKeys, mouthMotion, fit }) {
+  const shell = new HeadPart(fit, "CraniumAndEars", "skin", speechKeys);
   shell.grid(
     17,
     36,
@@ -411,28 +413,31 @@ function skull({ add, width, relief, speechKeys, mouthMotion }) {
     },
     true,
   );
-  for (const sign of [-1, 1]) {
-    shell.grid(
-      22,
-      8,
-      (s, t) => {
-        const a = s * 2 * pi,
-          r = 0.012 + 0.988 * t;
-        const x =
-          center + sign * (192 + r * 23 * Math.cos(a) - 5 * Math.sin(a));
-        const y = 485 + r * 54 * Math.sin(a);
-        const z = -10 + 6 * Math.sin(r * 8) + 4 * Math.sin(a);
-        return { x, y, z, u: x, v: y };
-      },
-      sign > 0,
-    );
-  }
+  if (fit) buildEars(shell, fit);
+  else
+    for (const sign of [-1, 1]) {
+      shell.grid(
+        22,
+        8,
+        (s, t) => {
+          const a = s * 2 * pi,
+            r = 0.012 + 0.988 * t;
+          const x =
+            center + sign * (192 + r * 23 * Math.cos(a) - 5 * Math.sin(a));
+          const y = 485 + r * 54 * Math.sin(a);
+          const z = -10 + 6 * Math.sin(r * 8) + 4 * Math.sin(a);
+          return { x, y, z, u: x, v: y };
+        },
+        sign > 0,
+      );
+    }
   shell.finish(add);
 }
 
 export function buildBust(context) {
   const { add } = context;
   skull(context);
-  hair(add);
-  buildSeatedBody(add);
+  if (context.fit) buildGroom(context);
+  else hair(add);
+  buildSeatedBody(add, context.wardrobe);
 }

@@ -14,7 +14,10 @@ if (!output || !/^\d{2,5}$/.test(port))
 const local = "http://127.0.0.1:" + port;
 await mkdir(output, { recursive: true });
 const browser = await chromium.launch({
-  args: ["--enable-unsafe-swiftshader"],
+  args:
+    process.env.AVATAR_METAL === "1"
+      ? ["--use-gl=angle", "--use-angle=metal"]
+      : ["--enable-unsafe-swiftshader"],
 });
 try {
   if (places[0] === "--preview") {
@@ -52,11 +55,17 @@ try {
       deviceScaleFactor: 1,
       serviceWorkers: "block",
     });
+    const issues = [];
     page.on("console", (msg) => {
+      if (
+        msg.type() === "error" ||
+        /INVALID_OPERATION|Shader Error/.test(msg.text())
+      )
+        issues.push(msg.text());
       if (["warning", "error"].includes(msg.type()))
         console.log(msg.text().slice(0, 1000));
     });
-    page.on("pageerror", (err) => console.error(err));
+    page.on("pageerror", (err) => issues.push(err.message));
     page.on("requestfailed", (req) =>
       console.error("failed", req.url(), req.failure()),
     );
@@ -76,7 +85,7 @@ try {
       if (url.pathname === "/capture.js")
         return route.fulfill({ contentType: "text/javascript", body: code });
       if (
-        /^\/avatars\/(?:patient-violet\.glb|scenes\/[a-z-]+\.webp)$/.test(
+        /^\/avatars\/(?:patient-[a-z]+\.glb|scenes\/[a-z-]+\.webp)$/.test(
           url.pathname,
         )
       ) {
@@ -89,12 +98,14 @@ try {
       return route.abort();
     });
     await page.goto(local + "/patient-preview");
-    const list = await page.evaluate(async () => {
-      const [{ mountPatientScene, environments, asSceneUrl }, asset] =
-        await Promise.all([
-          import("/capture.js"),
-          fetch("/avatars/patient-violet.glb"),
-        ]);
+    const { list, characters } = await page.evaluate(async () => {
+      const [
+        { mountPatientScene, environments, asSceneUrl, characters },
+        asset,
+      ] = await Promise.all([
+        import("/capture.js"),
+        fetch("/avatars/patient-violet.glb"),
+      ]);
       const canvas = document.querySelector("canvas");
       const controller = new AbortController();
       window.scene = await mountPatientScene(
@@ -107,6 +118,17 @@ try {
         },
         () => (window.drawn = true),
       );
+      let selected = "violet";
+      window.selectPerson = async (id) => {
+        if (id === selected) return;
+        if (!characters.includes(id)) throw Error("Unknown character " + id);
+        const response = await fetch("/avatars/patient-" + id + ".glb");
+        await window.scene.replaceSpeaker(
+          await response.arrayBuffer(),
+          controller.signal,
+        );
+        selected = id;
+      };
       window.display = async (id, view) => {
         async function load(kind) {
           const img = new Image();
@@ -122,22 +144,30 @@ try {
         window.scene.setEnvironment({ id, image, seat, guide });
         window.scene.setFraming(view);
       };
-      return environments;
+      return { list: environments, characters };
     });
     if (["--poses", "--take", "--tour"].includes(places[0])) {
+      if(places[1])await page.evaluate(person=>window.selectPerson(person),places[1]);
       const { captureMotion } = await import("./capture-motion.mjs");
       await captureMotion(page, output, places[0]);
     } else
-      for (const id of places.length ? places : list) {
+      for (const item of places.length ? places : list) {
+        const [person, id] = item.includes(":")
+          ? item.split(":")
+          : ["violet", item];
         const [location, view = "wide"] = id.split("-");
         if (
+          !characters.includes(person) ||
           !list.includes(location) ||
           !["wide", "medium", "close", "dialogue"].includes(view)
         )
           throw Error("Unknown setting " + id);
         await page.evaluate(
-          ([key, view]) => window.display(key, view),
-          [location, view],
+          async ([person, key, view]) => {
+            await window.selectPerson(person);
+            await window.display(key, view);
+          },
+          [person, location, view],
         );
         await page.waitForFunction(
           () => window.failed || window.drawn,
@@ -146,7 +176,7 @@ try {
             timeout: 30000,
           },
         );
-        await page.waitForLoadState("networkidle");
+        // All three image decodes and model replacement have already completed.
         await page.evaluate(
           () =>
             new Promise((ok) =>
@@ -157,11 +187,13 @@ try {
         );
         if (await page.evaluate(() => window.failed))
           throw Error("Unable to present the scene");
-        const path = resolve(output, id + ".png");
+        if (issues.length) throw Error(issues[0].slice(0, 2500));
+        const path = resolve(output, item.replace(":", "-") + ".png");
         await page.screenshot({ path, timeout: 30000 });
         console.log(path);
       }
     await page.evaluate(() => window.scene.dispose());
+    if (issues.length) throw Error(issues[0].slice(0, 2500));
   }
 } finally {
   await browser.close();

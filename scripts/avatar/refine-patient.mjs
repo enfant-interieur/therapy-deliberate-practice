@@ -1,4 +1,5 @@
-import { Surface, bell, clamp, curve, mix, ramp } from "./portrait-surface.mjs";
+import { HeadPart, fitHead } from "./head-fit.mjs";
+import { bell, clamp, curve, mix, ramp } from "./portrait-surface.mjs";
 import { buildBust } from "./portrait-bust.mjs";
 
 // Keep the channel order stable for cached players and for authored poses.
@@ -317,8 +318,8 @@ function expression(x, y, upper, eye) {
 // Triangulate the skin around paired lid loops and *two* vermilion rims.
 // Only in this construction domain do the closed lips have a gap. The
 // neutral mesh joins their surfaces. No triangle may bridge the opening.
-function buildFace(add, Delaunator) {
-  const mesh = new Surface("Face", "skin", controls);
+function buildFace(add, Delaunator, fit) {
+  const mesh = new HeadPart(fit, "Face", "skin", controls);
   const sites = [];
   const put = (x, y, attributes = {}) =>
     sites.push({ x, y, ty: y, ...attributes });
@@ -444,14 +445,14 @@ function buildFace(add, Delaunator) {
   mesh.finish(add);
 }
 
-function buildEyes(add) {
+function buildEyes(add, fit) {
   for (const eye of eyes) {
     const keys = controls.filter(
       (k) =>
         (k.startsWith("eyeLook") || k.startsWith("eyeBlink")) &&
         k.endsWith(eye.side),
     );
-    const surface = new Surface("Eye" + eye.side, "eye", keys);
+    const surface = new HeadPart(fit, "Eye" + eye.side, "eye", keys);
     // A curved sclera and cornea share a rotation. Extend the iris under
     // the lashes by reflection, never sampling the lash line as sclera.
     const radii = [0.08, 7, 13, 17.5, 18.8, 19.8, 21.3, 25, 31, 38, 44, 49, 54];
@@ -523,9 +524,9 @@ function buildEyes(add) {
 
 // The dark palate stays behind both rows of incisors. A rounded crown has
 // a brighter cutting edge and falls into shadow towards each commissure.
-function buildMouth(add) {
-  const inside = new Surface("Palate", "mouth", speechKeys);
-  const enamel = new Surface("Incisors", "enamel", speechKeys);
+function buildMouth(add, fit) {
+  const inside = new HeadPart(fit, "Palate", "mouth", speechKeys);
+  const enamel = new HeadPart(fit, "Incisors", "enamel", speechKeys);
   const jaw = (key, k) => {
     const value = phoneOf(key)[4] * k;
     return [0, value, -value * 0.28];
@@ -629,9 +630,16 @@ function buildMouth(add) {
   enamel.finish(add);
 }
 
-export function buildPortrait({ add, Delaunator }) {
-  buildFace(add, Delaunator);
-  buildEyes(add);
-  buildMouth(add);
-  buildBust({ add, width, relief, speechKeys, mouthMotion });
+export function buildPortrait({
+  add,
+  Delaunator,
+  identity,
+  reference,
+  wardrobe,
+}) {
+  const fit = fitHead(identity, reference, { eyes, contour, seam });
+  buildFace(add, Delaunator, fit);
+  buildEyes(add, fit);
+  buildMouth(add, fit);
+  buildBust({ add, width, relief, speechKeys, mouthMotion, fit, wardrobe });
 }

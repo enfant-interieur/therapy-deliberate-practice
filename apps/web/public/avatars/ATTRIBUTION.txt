@@ -1,17 +1,20 @@
-Therapy Studio • Violet and the practice settings
+Therapy Studio • The patients and practice settings
 
-Violet is an original fictional adult. The portrait created for Albert
-Buchard's schema therapy Avatar studio and the matching seated reference
-provide surface colour and landmarks. The therapist and the shaman are
-also fictional adults. No learner recordings or patient photographs were
-used. The people, room, landscapes and seating references were generated
-with OpenAI image generation.
+Violet, Malik, Élise, Kenji, Nadia and Rafael are original fictional
+adults. Violet's portrait was created for Albert Buchard's schema
+therapy Avatar studio. The five other pairs of portraits and seated
+references were created for this project. All six people, the silent
+therapist and shaman, the room, landscapes and seating references use
+OpenAI image generation. No learner recordings or real patient photos
+were used to create these models.
 
-The project creates the character meshes, hair, eye surfaces, mouth,
+The project creates the full-body meshes, grooms, eye surfaces, mouth,
 teeth, tongue, expression controls, furniture, foreground listeners and
-depth-mapped surroundings. See scripts/avatar and the patient-avatar
-components for source. The six stills are renders of the web scenes.
-The shaman and solo forest views share the same landscape and seat.
+depth-mapped surroundings. Offline MediaPipe landmarks and manually
+traced contours register the original artwork to the mesh. Authoring
+sources, prompts and build notes are in scripts/avatar.
 
-The web character uses glTF 2.0 with Meshopt compression, embedded WebP
-textures, 34 facial controls and three seated posture controls.
+Each web character uses glTF 2.0 with Meshopt compression, embedded WebP
+textures, 34 facial controls and three posture controls. Still scenes are
+renders of the same web models and settings. The two forest views share
+the same landscape and seat.

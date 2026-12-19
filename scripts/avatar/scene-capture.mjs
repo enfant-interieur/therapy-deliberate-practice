@@ -11,3 +11,4 @@ export {
   articulation,
   measureFrames,
 } from "../../apps/web/src/components/patient-avatar/articulation.ts";
+export { characters } from "../../apps/web/src/components/patient-avatar/cast.ts";

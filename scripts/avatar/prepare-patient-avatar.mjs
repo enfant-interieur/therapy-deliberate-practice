@@ -1,5 +1,7 @@
 // The asset build is offline. The conversion dependencies do not ship to the web.
 import { Quaternion, Euler } from "three";
+import { identities } from "./identities.mjs";
+import { fitWardrobe } from "./wardrobe-fit.mjs";
 import { atlas } from "./seated-body.mjs";
 import { buildPortrait, controls } from "./refine-patient.mjs";
 import { createHash } from "node:crypto";
@@ -8,10 +10,10 @@ import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
 import assert from "node:assert/strict";
 
-const [tools, sources, output, editable] = process.argv.slice(2);
+const [tools, sources, output, editable, id = "violet"] = process.argv.slice(2);
 assert(
   tools && sources && output,
-  "Expected tools, portrait directory, output directory and optionally an editable GLB path.",
+  "Expected tools, portrait directory, output directory and optionally an editable GLB path and patient ID.",
 );
 const require = createRequire(join(resolve(tools), "package.json"));
 const { Document, NodeIO } = require("@gltf-transform/core");
@@ -24,11 +26,19 @@ const { MeshoptEncoder, MeshoptDecoder } = require("meshoptimizer");
 const sharp = require("sharp");
 const { default: Delaunator } = require("delaunator");
 const sha = (bytes) => createHash("sha256").update(bytes).digest("hex");
-const portrait = await readFile(join(sources, "violet.png"));
-assert.equal(
-  sha(portrait),
-  "f43edbb8cc8aa36c98d25ddf4f6988376a5bd6501f1d8308a548f1180ba120a2",
-);
+assert(Object.hasOwn(identities, id), "Unknown patient");
+const identity = identities[id];
+async function referenceFile(key, w, h) {
+  const data = JSON.parse(
+    await readFile(new URL("./fits/" + key + ".json", import.meta.url), "utf8"),
+  );
+  const bytes = await readFile(join(sources, key + ".png"));
+  assert.equal(data.sha256, sha(bytes), "Landmarks do not match " + key);
+  assert(data.w === w && data.h === h);
+  return [bytes, data];
+}
+const [portrait, reference] = await referenceFile(id, 1312, 1199);
+const [pose, body] = await referenceFile("seated-" + id, 1672, 941);
 await Promise.all([MeshoptEncoder.ready, MeshoptDecoder.ready]);
 const io = new NodeIO()
   .registerExtensions(ALL_EXTENSIONS)
@@ -38,20 +48,27 @@ const io = new NodeIO()
   });
 const doc = new Document();
 const buffer = doc.createBuffer();
-const scene = doc.createScene("Violet");
+const scene = doc.createScene(identity.name);
 doc.getRoot().setDefaultScene(scene);
-const bust = doc.createNode("VioletPortrait");
+const bust = doc.createNode("PatientPortrait").setExtras({ patient: id });
 const head = doc.createNode("Head");
 scene.addChild(bust);
 bust.addChild(head);
 head.setRotation(
-  new Quaternion().setFromEuler(new Euler(-0.014, -0.16, 0.156)).toArray(),
+  new Quaternion()
+    .setFromEuler(new Euler(-0.014, -0.16, identity.roll))
+    .toArray(),
 );
-const pose = await readFile(join(sources, "seated-violet.png"));
-assert.equal(
-  sha(pose),
-  "8762a9b9049f90fef07b59600c88ab2ec9aadaa7430dc4c3e54198e25194d8b0",
-);
+// Align the cervical joint to the eye line of the seated pose. The frontal
+// lens is wider than the full-figure lens, so never scale by image height.
+if (id !== "violet") {
+  const midpoint = (axis) =>
+    (body.landmarks[2][axis] + body.landmarks[5][axis]) / 2;
+  const dx = Math.max(-12, Math.min(8, midpoint(0) - 1122));
+  const dy = Math.max(3, Math.min(17, midpoint(1) - 134));
+  head.setTranslation([dx / 654, -dy / 654, 0]).setScale([1.026, 1.026, 1.026]);
+}
+head.setExtras({ restEuler: [-0.014, -0.16, identity.roll] });
 const fabric = await sharp(pose).extract(atlas).png().toBuffer();
 const wardrobe = doc
   .createTexture("Seated")
@@ -59,7 +76,7 @@ const wardrobe = doc
   .setMimeType("image/png");
 const unlit = doc.createExtension(KHRMaterialsUnlit);
 const photo = doc
-  .createTexture("Violet")
+  .createTexture(identity.name)
   .setImage(portrait)
   .setMimeType("image/png");
 function material(name, textured, cutout = false) {
@@ -68,12 +85,13 @@ function material(name, textured, cutout = false) {
     .setDoubleSided(true)
     .setExtension("KHR_materials_unlit", unlit.createUnlit());
   if (textured) m.setBaseColorTexture(photo);
-  if (cutout) m.setAlphaMode("MASK").setAlphaCutoff(0.43);
+  if (cutout)
+    m.setAlphaMode("MASK").setAlphaCutoff(id === "violet" ? 0.43 : 0.245);
   return m;
 }
 const materials = {
   skin: material("Complexion", true),
-  hair: material("VioletLocks", true, true),
+  hair: material("Hair", true, true),
   wardrobe: material("Knit", false).setBaseColorTexture(wardrobe),
   eye: material("Iris", true),
   enamel: material("Enamel", false),
@@ -89,6 +107,7 @@ function add({
   uv,
   rgb,
   normals,
+  surface,
   deltas,
   normalDeltas,
   fixed,
@@ -101,6 +120,13 @@ function add({
     .setAttribute("POSITION", attribute("VEC3", new Float32Array(positions)))
     .setAttribute("NORMAL", attribute("VEC3", new Float32Array(normals)))
     .setIndices(attribute("SCALAR", new Uint16Array(indices)));
+  if (surface) {
+    assert.equal(surface.length, (positions.length / 3) * 4);
+    prim.setAttribute(
+      "_SURFACE",
+      attribute("VEC4", new Uint8Array(surface)).setNormalized(true),
+    );
+  }
   if (materials[mat].getBaseColorTexture())
     prim.setAttribute("TEXCOORD_0", attribute("VEC2", new Float32Array(uv)));
   if (rgb.some((value) => value !== 1))
@@ -125,10 +151,20 @@ function add({
   }
   (fixed ? bust : head).addChild(doc.createNode(name).setMesh(mesh));
 }
-buildPortrait({ add, Delaunator });
+buildPortrait({
+  add,
+  Delaunator,
+  identity,
+  reference,
+  wardrobe: fitWardrobe(id, body),
+});
 if (editable) await writeFile(editable, await io.writeBinary(doc));
 await doc.transform(
-  textureCompress({ encoder: sharp, targetFormat: "webp", quality: 94 }),
+  textureCompress({
+    encoder: sharp,
+    targetFormat: "webp",
+    quality: identity.quality ?? 94,
+  }),
   meshopt({
     encoder: MeshoptEncoder,
     level: "medium",
@@ -148,6 +184,7 @@ assert.deepEqual(face.getExtras().targetNames, controls);
 assert.equal(face.listPrimitives()[0].listTargets().length, controls.length);
 console.log(
   JSON.stringify({
+    id,
     bytes: bytes.length,
     triangles,
     primitives: primitives.length,
@@ -160,4 +197,4 @@ assert(
     primitives.length <= 16,
 );
 await mkdir(output, { recursive: true });
-await writeFile(join(output, "patient-violet.glb"), bytes);
+await writeFile(join(output, "patient-" + id + ".glb"), bytes);

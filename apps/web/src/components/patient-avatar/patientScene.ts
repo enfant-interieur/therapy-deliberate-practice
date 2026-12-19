@@ -1,4 +1,5 @@
 import {
+  Group,
   PCFShadowMap,
   PerspectiveCamera,
   Scene,
@@ -13,6 +14,7 @@ import { framePatient, type Framing } from "./camera";
 import { loadSpeaker } from "./speaker";
 
 export type PatientScene = {
+  replaceSpeaker: (data: ArrayBuffer, signal: AbortSignal) => Promise<void>;
   setFraming: (view: Framing) => void;
   setEnvironment: (next: Backdrop) => void;
   setNarration: (next?: NarrationTrack) => void;
@@ -28,15 +30,18 @@ export async function mountPatientScene(
   onFirstFrame: () => void,
 ): Promise<PatientScene> {
   signal.throwIfAborted();
-  const speaker = await loadSpeaker(data, signal);
+  let speaker = await loadSpeaker(data, signal);
+  const actor = new Group();
+  actor.add(speaker.root);
+  let revision = 0;
   const scene = new Scene();
   const camera = new PerspectiveCamera(22, 1, 0.04, 28);
-  const set = createSet(scene, speaker.root);
+  const set = createSet(scene, actor);
   let hasEnvironment = false;
   let aspect = 16 / 9;
   let renderScale = 1;
   let view: Framing = speaker.seated ? "wide" : "close";
-  scene.add(speaker.root);
+  scene.add(actor);
   const quality = adaptiveResolution();
   let renderer: WebGLRenderer;
   let bounds: ResizeObserver | undefined;
@@ -100,7 +105,7 @@ export async function mountPatientScene(
       tilt = approach(tilt, targetY);
       framePatient(
         camera,
-        speaker.root,
+        actor,
         view,
         aspect,
         pan,
@@ -165,6 +170,11 @@ export async function mountPatientScene(
       alpha: true,
       powerPreference: "low-power",
     });
+    // A shader link failure can otherwise leave just a few body parts
+    // visible and still fire the first-frame callback on some drivers.
+    renderer.debug.onShaderError = () => {
+      throw new Error("avatar_shader_unavailable");
+    };
     renderer.setClearColor(0, 0);
     renderer.outputColorSpace = SRGBColorSpace;
     renderer.shadowMap.enabled = true;
@@ -186,6 +196,29 @@ export async function mountPatientScene(
     });
     intersection.observe(canvas);
     return {
+      async replaceSpeaker(bytes, change) {
+        // Keep furniture, camera, playback and the last complete character in
+        // place while the compressed model and its textures decode.
+        change.throwIfAborted();
+        const request = ++revision;
+        const next = await loadSpeaker(bytes, change);
+        if (
+          disposed ||
+          request !== revision ||
+          change.aborted ||
+          signal.aborted
+        ) {
+          next.dispose();
+          throw new DOMException("Character selection cancelled", "AbortError");
+        }
+        const previous = speaker;
+        actor.remove(previous.root);
+        actor.add(next.root);
+        speaker = next;
+        previous.dispose();
+        renderer.shadowMap.needsUpdate = true;
+        invalidate();
+      },
       setEnvironment(next) {
         if (disposed) return;
         try {
