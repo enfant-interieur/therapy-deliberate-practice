@@ -24,7 +24,7 @@ export async function mountPatientScene(
   canvas: HTMLCanvasElement,
   signal: AbortSignal,
   data: ArrayBuffer,
-  onFailure: () => void,
+  onFailure: (error?: unknown) => void,
   onFirstFrame: () => void,
 ): Promise<PatientScene> {
   signal.throwIfAborted();
@@ -34,6 +34,7 @@ export async function mountPatientScene(
   const set = createSet(scene, speaker.root);
   let hasEnvironment = false;
   let aspect = 16 / 9;
+  let renderScale = 1;
   let view: Framing = speaker.seated ? "wide" : "close";
   scene.add(speaker.root);
   const quality = adaptiveResolution();
@@ -60,14 +61,18 @@ export async function mountPatientScene(
       height = canvas.clientHeight;
     if (!width || !height) return false;
     const scale = Math.min(
-      window.devicePixelRatio || 1,
+      Math.max(window.devicePixelRatio || 1, 1050 / width),
       2,
       1920 / width,
       1080 / height,
       Math.sqrt(1550000 / (width * height)),
     );
     aspect = width / height;
-    renderer.setDrawingBufferSize(width, height, quality.scale * scale);
+    renderer.setDrawingBufferSize(
+      width,
+      height,
+      Math.max(renderScale * scale, Math.min(1, scale, 800 / width)),
+    );
     dirty = false;
     return true;
   }
@@ -79,9 +84,17 @@ export async function mountPatientScene(
     try {
       const playing = speech?.active();
       if (!playing) quality.reset();
-      else if (quality.observe(now)) dirty = true;
+      else quality.observe(now);
+      // Never leave the last paused image at playback resolution.
+      const scale = playing ? quality.scale : 1;
+      if (renderScale !== scale) {
+        renderScale = scale;
+        dirty = true;
+      }
       if (dirty && !resize()) return;
-      const state = playing ? speech?.pose() : undefined;
+      // Keep the exact sampled pose through pause and scrubbing without
+      // running a second clock. An ended or detached clip goes neutral.
+      const state = speech?.pose();
       speaker.pose(state?.time ?? 0, state?.motion);
       pan = approach(pan, targetX);
       tilt = approach(tilt, targetY);
@@ -91,9 +104,9 @@ export async function mountPatientScene(
         presented = true;
         onFirstFrame();
       }
-    } catch {
+    } catch (error) {
       dispose();
-      onFailure();
+      onFailure(error);
     }
   }
   function pointer(event: PointerEvent) {
@@ -170,9 +183,9 @@ export async function mountPatientScene(
           hasEnvironment = true;
           renderer.shadowMap.needsUpdate = true;
           invalidate();
-        } catch {
+        } catch (error) {
           dispose();
-          onFailure();
+          onFailure(error);
         }
       },
       setFraming(next) {

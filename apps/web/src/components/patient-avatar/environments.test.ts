@@ -1,7 +1,10 @@
 import { readFileSync } from "node:fs";
 import { afterEach, expect, it, vi } from "vitest";
 import { environments, asSceneUrl, readPreference } from "./environments";
-import { buildScenery, lens } from "./scenery";
+import { Group, PerspectiveCamera, Vector3 } from "three";
+import { buildScenery, lens, placeSpeaker } from "./scenery";
+import { framePatient, framings } from "./camera";
+import { seatGeometry } from "./seating";
 import { articulation, measureFrames, shapes, step } from "./articulation";
 import { speechHints } from "./speechHints";
 
@@ -109,3 +112,81 @@ it("holds silence on the media clock and does not stretch a phoneme across a lon
   expect(track!(0.28)).toEqual(track!(0.28));
   expect(track!(3)).toBeUndefined();
 });
+
+it.each(environments)(
+  "keeps %s furniture grounded with finite UVs and independent parts",
+  (id) => {
+    const { geometry, feet } = seatGeometry(id);
+    try {
+      geometry.computeBoundingBox();
+      const box = geometry.boundingBox!;
+      expect(box.min.y).toBeCloseTo(lens.floor, 5);
+      expect(box.max.y - box.min.y).toBeGreaterThan(0.38);
+      expect(box.max.z - box.min.z).toBeGreaterThan(0.65);
+      expect(box.max.x - box.min.x).toBeGreaterThan(0.85);
+      expect(geometry.userData.parts.length).toBeGreaterThanOrEqual(2);
+      expect(feet.length).toBeGreaterThanOrEqual(3);
+      expect(geometry.index!.count / 3).toBeLessThan(10500);
+      const vertices = geometry.getAttribute("position");
+      expect(
+        geometry.index!.array.every((n) => n >= 0 && n < vertices.count),
+      ).toBe(true);
+      expect(geometry.getAttribute("normal").array.every(Number.isFinite)).toBe(
+        true,
+      );
+      expect(
+        geometry.getAttribute("uv").array.every((v) => v >= 0 && v <= 1),
+      ).toBe(true);
+    } finally {
+      geometry.dispose();
+    }
+  },
+);
+
+it.each(environments)(
+  "holds both feet and the crown inside %s at either camera limit",
+  (id) => {
+    const actor = new Group();
+    placeSpeaker(actor, id);
+    actor.updateMatrixWorld();
+    const camera = new PerspectiveCamera(22, 1, 0.04, 28);
+    const { left, eye, focal, distance, width, height, horizon, floor } = lens;
+    const project = (x: number, y: number, depth: number) =>
+      new Vector3(
+        left + ((x - width / 2) * depth) / focal,
+        eye + ((horizon - y) * depth) / focal,
+        distance - depth,
+      );
+    const shoes = [
+      [705, 879],
+      [749, 886],
+      [872, 929],
+      [949, 888],
+    ].map(([x, y]) =>
+      project(x, y, ((eye - floor) * focal) / (y - horizon)).applyMatrix4(
+        actor.matrixWorld,
+      ),
+    );
+    const crown = new Vector3(-0.024, 0.265, 0).applyMatrix4(actor.matrixWorld);
+    for (const point of shoes) expect(point.y).toBeCloseTo(floor, 6);
+    for (const aspect of [1.05, 1.22, 16 / 9, 1.79])
+      for (const view of framings) {
+        for (const side of [-1, 1]) {
+          framePatient(camera, actor, view, aspect, side * 0.038, side * 0.015);
+          camera.updateMatrixWorld();
+          for (const p of view === "wide" ? [...shoes, crown] : [crown]) {
+            const q = p.clone().project(camera);
+            expect(Math.max(Math.abs(q.x), Math.abs(q.y))).toBeLessThan(0.998);
+          }
+          for (const d of [2.15, 22]) {
+            const tl = project(0, 0, d).project(camera),
+              br = project(width, height, d).project(camera);
+            expect(tl.x).toBeLessThan(-1);
+            expect(tl.y).toBeGreaterThan(1);
+            expect(br.x).toBeGreaterThan(1);
+            expect(br.y).toBeLessThan(-1);
+          }
+        }
+      }
+  },
+);

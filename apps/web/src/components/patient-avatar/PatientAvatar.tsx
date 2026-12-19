@@ -19,7 +19,7 @@ function PatientStill({ image }: { image: HTMLImageElement }) {
   return <div ref={host} className="patient-still" aria-hidden="true" />;
 }
 
-function AvatarStage({ speaking }: { speaking: boolean }) {
+export function AvatarStage({ speaking }: { speaking: boolean }) {
   const { t } = useTranslation();
   const [framing, setFraming] = useState<Framing>("wide");
   const toggleGroup = useId();
@@ -56,7 +56,7 @@ function AvatarStage({ speaking }: { speaking: boolean }) {
           {backdrop && !backdrop.seat && (
             <PatientStill image={backdrop.image} />
           )}
-          {view === "loading" && !backdrop?.image && (
+          {view === "loading" && (!backdrop || backdrop.seat) && (
             <span className="patient-stage-loading">{status}</span>
           )}
           {view !== "portrait" && (

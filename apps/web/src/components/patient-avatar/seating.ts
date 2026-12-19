@@ -18,6 +18,7 @@ import {
   type Material,
 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { grassGeometry } from "./groundCover";
 import type { Environment } from "./environments";
 import optics from "./optics.json";
 
@@ -699,8 +700,35 @@ export function buildSeating(
     const p = unproject(x, y, footDepth(y))
       .multiply(actor.scale)
       .add(actor.position);
-    shadow(p.x, p.z, 0.45, 0.23, 0.57);
-    shadow(p.x, p.z, 0.32, 0.16, 0.57);
+    shadow(p.x + 0.011, p.z - 0.015, 0.405, 0.207, 0.57);
+    shadow(p.x + 0.006, p.z - 0.022, 0.285, 0.143, 0.57);
+  }
+  let blades: Mesh<BufferGeometry, MeshBasicMaterial> | undefined;
+  if (id === "oak" || id === "meadow") {
+    const shoePoints = [
+      [705, 879],
+      [721, 884],
+      [748, 886],
+      [780, 883],
+      [806, 875],
+      [829, 866],
+      [815, 916],
+      [830, 923],
+      [850, 927],
+      [872, 929],
+      [898, 926],
+      [915, 913],
+      [932, 901],
+    ].map(([x, y]) =>
+      unproject(x, y, footDepth(y)).multiply(actor.scale).add(actor.position),
+    );
+    const supports = feet.map(([x, y]) => unproject(x, y, footDepth(y)));
+    blades = new Mesh(
+      grassGeometry(id, shoePoints, supports),
+      new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }),
+    );
+    blades.name = "Grass";
+    group.add(blades);
   }
   const contacts = mergeGeometries(shapes);
   shapes.forEach((g) => g.dispose());
@@ -710,6 +738,8 @@ export function buildSeating(
   return {
     group,
     dispose() {
+      blades?.geometry.dispose();
+      blades?.material.dispose();
       for (const g of [geometry, ground, contacts]) g.dispose();
       for (const m of [fabric, shade, ao] as Material[]) m.dispose();
       map.dispose();

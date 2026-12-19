@@ -36,12 +36,24 @@ export function expression(
   motion?: Articulation,
   portrait = false,
 ) {
-  const { lips, emphasis = 0, lift = 0 } = motion ?? {};
+  const { lips, emphasis = 0, lift = 0, phrase = 0 } = motion ?? {};
   const { blink, left, right } = gaze(time);
   const follow = gaze(Math.max(0, time - 0.165));
   const ease = smooth(time / 0.35);
   const sway = Math.sin(time * 1.13) * ease;
   const breath = Math.sin(time * 1.52) * ease;
+  // A breath takes several seconds. Hand pressure and the lean relax
+  // between phrases independently of the mouth and the blink cycle.
+  const inhale =
+    (0.5 - 0.5 * Math.cos(time * 1.45 + 0.5 * Math.sin(time * 0.65))) * ease;
+  const posture: Record<string, number> = {
+    breathIn: inhale * (1 - 0.36 * phrase),
+    leanForward:
+      smooth(time / 0.88) *
+      (0.62 * phrase +
+        0.17 * (1 - Math.cos(1.13 * time + 0.73 * Math.sin(time * 0.47)))),
+    handPress: ease * (0.65 * phrase + 0.28 * lift + 0.07 * inhale),
+  };
   const nod = 0.035 * emphasis - 0.066 * lift;
   const down = left * 0.085 + right * 0.057;
   const up = 0.018 * ease * (1 - left - right);
@@ -109,6 +121,6 @@ export function expression(
       0.013 * Math.sin(time * 0.89) * ease +
       0.028 * lift -
       0.021 * follow.right,
-    breath: 0.0016 * breath + 0.0009 * emphasis,
+    posture,
   };
 }

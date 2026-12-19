@@ -274,7 +274,8 @@ function expression(x, y, upper, eye) {
   const { top, bottom, span, outside } = lids(eye, x);
   const upperLid = y < (top + bottom) / 2;
   const dist = upperLid ? top - y : y - bottom;
-  const edge = ramp(12, 0, outside) * ramp(upperLid ? 52 : 27, 0, dist);
+  const edge =
+    ramp(12, 0, outside) * ramp(upperLid ? 47 : 28, upperLid ? 7 : 4, dist);
   const brow = bell(x - eye.x, y - 366, 66, 21);
   const inner = bell(Math.abs(x - cx) - 54, y - 371, 39, 26);
   const cheek = bell(x - eye.x - sign * 20, y - 467, 57, 47);
@@ -562,7 +563,7 @@ function buildMouth(add) {
       x: cx + dx,
       y: 620 + 10 * v + t * 37 + 1.8 * furrow,
       z: 169 - 26 * v + 7 * Math.sin(t * Math.PI) - 4 * furrow,
-      color: [0.23 * light, 0.053 * light, 0.056 * light],
+      color: [0.185 * light, 0.039 * light, 0.044 * light],
       move: (key) => {
         const [, , , , drop, , lift] = phoneOf(key);
         const reach =
@@ -594,14 +595,16 @@ function buildMouth(add) {
             const a = from + 0.08 + (size - 0.16) * s;
             const depth = (a / 70) ** 2;
             const edge =
-              (lower ? 623 : 618) + 0.39 * Math.sin(a * 0.56 + sign * 0.8);
+              (lower ? 623 : 618) +
+              0.36 * Math.sin(a * 0.26 + sign * 0.8) -
+              0.7 * Math.sin(from * 0.128 + sign);
             const y =
               edge + (lower ? 1 : -1) * (t * 19 + 1.65 * end + 2 * depth);
             const shade =
               (1 - depth * 0.89) *
-              (1 - end * 0.24) *
-              mix(0.8, 0.08, ramp(0.03, 0.96, t)) *
-              (lower ? 0.46 : 0.75);
+              (1 - end * 0.38) *
+              mix(0.75, 0.06, ramp(0.01, 0.83, t)) *
+              (lower ? 0.38 : 0.71);
             return {
               x: cx + sign * a,
               y,

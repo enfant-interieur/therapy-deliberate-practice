@@ -40,7 +40,12 @@ export const shapes = [
 ] as const;
 export type Shape = (typeof shapes)[number];
 type Lips = Record<Shape, number>;
-export type Articulation = { lips: Lips; emphasis: number; lift: number };
+export type Articulation = {
+  lips: Lips;
+  emphasis: number;
+  lift: number;
+  phrase: number;
+};
 export type Timeline = (time: number) => Articulation | undefined;
 export type Samples = Pick<
   AudioBuffer,
@@ -283,13 +288,37 @@ export async function buildTrack(
     const key = keys[i],
       level = levels[i],
       hint = hints[i];
-    if (!level) continue;
+    if (!level) {
+      // A stop can be silent while the tongue is against the palate.
+      // Bridge only very short gaps, never a pause or the ends of a clip.
+      if (hint && hint !== "pause" && hint !== "PP") {
+        let first = i,
+          last = i;
+        while (first > 0 && !levels[first] && i - first < 8) first--;
+        while (last < levels.length - 1 && !levels[last] && last - i < 8)
+          last++;
+        if (levels[first] && levels[last] && last - first <= 8) {
+          const target =
+            hint === "kk" || hint === "DD" || hint === "FF" ? hint : "DD";
+          poses[i * shapes.length + shapes.indexOf(target)] = 0.24;
+        }
+      }
+      continue;
+    }
     if (hint && hint !== "pause") {
-      // Bias ambiguous sounds, never override a strong closure or hiss.
+      // The same low resonance occurs in /m/, /n/, /ŋ/ and quiet vowels.
+      // Only the bilabial needs a seal. Keep the tongue and mandible
+      // engaged elsewhere, particularly in a run of voiced consonants.
+      if (hint !== "PP" && key.PP > 0) {
+        const murmur = key.PP;
+        key.PP = 0.035 * murmur;
+        key[hint] += (vowel(hint) ? 0.57 : 0.76) * murmur;
+        key.U += (vowel(hint) ? 0.395 : 0.205) * murmur;
+      }
       const noise = key.FF + key.CH + key.SS;
       const confidence =
         hint === "PP"
-          ? Math.max(key.PP, 1 - level)
+          ? Math.max(key.PP, 1 - level, 0.67 * (1 - noise))
           : (1 - key.PP) * (vowel(hint) ? 1 - noise : 0.7 + 0.3 * (1 - level));
       const amount = clamp(confidence * (vowel(hint) ? 0.48 : 0.79));
       for (const k of shapes) key[k] *= 1 - amount;
@@ -297,7 +326,10 @@ export async function buildTrack(
     }
     let sum = 0;
     for (const k of shapes) sum += key[k];
-    const strength = Math.min(1, 1.21 * level + 0.12) * clamp(level * 9);
+    const strength = Math.max(
+      hint === "PP" ? 0.7 : 0,
+      Math.min(1, 1.21 * level + 0.12) * clamp(level * 9),
+    );
     for (let j = 0; j < shapes.length; j++)
       poses[i * shapes.length + j] =
         (key[shapes[j]] * strength) / Math.max(1, sum);
@@ -319,7 +351,7 @@ export function sampleTrack({ levels, poses }: Track): Timeline {
       const k = shapes[j];
       const round = k === "U" || k === "O" || k === "RR";
       const lead = round ? 3.1 : k === "PP" ? 1.7 : 1.25;
-      const width = round ? 5.7 : k === "PP" ? 2.5 : 3.7;
+      const width = round ? 6.3 : k === "PP" ? 4.25 : vowel(k) ? 5.6 : 4.3;
       let sum = 0,
         value = 0;
       for (let i = Math.floor(at + lead - width); i <= at + lead + width; i++) {
@@ -330,7 +362,8 @@ export function sampleTrack({ levels, poses }: Track): Timeline {
       }
       lips[k] = value / sum;
     }
-    const seal = clamp(lips.PP * 2.6);
+    const pressure = clamp((lips.PP - 0.046) / 0.275);
+    const seal = pressure * pressure * (3 - 2 * pressure);
     let total = 0;
     for (const k of shapes) {
       if (k !== "PP") lips[k] *= 1 - seal;
@@ -342,7 +375,14 @@ export function sampleTrack({ levels, poses }: Track): Timeline {
       emphasis += (levels[center + j] ?? 0) * w;
       prior += (levels[center + j - 27] ?? 0) * w;
     }
-    return { lips, emphasis, lift: Math.max(0, emphasis - prior) };
+    // A longer envelope lets posture follow a phrase without tracking
+    // every syllable. Leave a small lag for weight transfer at the hips.
+    let phrase = 0;
+    for (let j = -55; j <= 55; j++) {
+      phrase +=
+        ((levels[center + j - 9] ?? 0) * (56 - Math.abs(j))) / (56 * 56);
+    }
+    return { lips, emphasis, lift: Math.max(0, emphasis - prior), phrase };
   };
 }
 

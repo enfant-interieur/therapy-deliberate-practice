@@ -1,87 +1,5 @@
-import type { Page } from "@playwright/test";
 import { expect, fulfillJson, test } from "./fixtures";
-
-const task = {
-  id: "voice-task",
-  title: "Empathic reflection",
-  description: "Reflect the concern.",
-  language: "en",
-  base_difficulty: 2,
-  tags: [],
-  criteria: [],
-};
-const item = {
-  session_item_id: "first",
-  task_id: task.id,
-  example_id: "prompt",
-  target_difficulty: 2,
-  patient_text: "I worry I am asking too much.",
-};
-const clip = {
-  statement_id: "prompt",
-  cache_key: "voice",
-  status: "ready",
-  audio_url: "/api/v1/tts/voice",
-};
-
-function testAudio() {
-  const rate = 16000;
-  const size = 20 * rate * 2;
-  const wav = Buffer.alloc(size + 44);
-  wav.write("RIFF");
-  wav.writeUInt32LE(size + 36, 4);
-  wav.write("WAVEfmt ", 8);
-  wav.writeUInt32LE(16, 16);
-  wav.writeUInt16LE(1, 20);
-  wav.writeUInt16LE(1, 22);
-  wav.writeUInt32LE(rate, 24);
-  wav.writeUInt32LE(rate * 2, 28);
-  wav.writeUInt16LE(2, 32);
-  wav.writeUInt16LE(16, 34);
-  wav.write("data", 36);
-  wav.writeUInt32LE(size, 40);
-  for (let i = 0; i < rate; i++)
-    wav.writeInt16LE(Math.round(9000 * Math.sin(i / 12)), 44 + i * 2);
-  return wav;
-}
-
-async function installPractice(page: Page) {
-  const requests = { renderer: 0, preparation: 0, downloads: 0 };
-  page.on("request", (request) => {
-    if (/patientScene|\.glb(?:\?|$)/.test(request.url())) requests.renderer++;
-    if (request.url().includes("/patient-audio/prefetch"))
-      requests.preparation++;
-  });
-  await page.route("**/api/v1/tasks/voice-task*", (r) => fulfillJson(r, task));
-  await page.route("**/api/v1/sessions?*", (r) =>
-    fulfillJson(r, [
-      {
-        id: "demo",
-        source_task_id: task.id,
-        mode: "single_task",
-        created_at: 1,
-        ended_at: null,
-        item_count: 1,
-        completed_count: 0,
-        items: [item],
-      },
-    ]),
-  );
-  await page.route("**/api/v1/sessions/demo/attempts", (r) =>
-    fulfillJson(r, []),
-  );
-  await page.route("**/api/v1/practice/patient-audio/prefetch", (r) =>
-    fulfillJson(r, clip),
-  );
-  await page.route("**/api/v1/practice/patient-audio/prefetch-batch", (r) =>
-    fulfillJson(r, { items: [clip], ready_count: 1, total_count: 1 }),
-  );
-  await page.route("**/api/v1/tts/voice", (r) => {
-    requests.downloads++;
-    return r.fulfill({ contentType: "audio/wav", body: testAudio() });
-  });
-  return requests;
-}
+import { clip, item, installPractice, testAudio } from "./patientVoice";
 
 for (const width of [360, 768, 1280]) {
   test(
@@ -521,4 +439,169 @@ test("the whole line plays through both pauses at a changed speed when storage i
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
+});
+
+test("the scene picker keeps one speaker and one player while applying the chosen palette", async ({
+  page,
+}) => {
+  const requests = await installPractice(page);
+  const scenes: string[] = [];
+  let models = 0;
+  page.on("request", (req) => {
+    if (req.url().includes("/avatars/scenes/")) scenes.push(req.url());
+    if (req.url().includes("patient-violet.glb")) models++;
+  });
+  await page.goto("/practice/voice-task?session=demo");
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  const frame = page.locator(".patient-avatar-frame");
+  const shell = page.locator(".studio-shell");
+  const canvas = frame.locator("canvas");
+  const open = button("Show 3D patient");
+  await expect(open).toBeVisible();
+  expect(scenes).toHaveLength(0);
+  await open.click();
+  await frame.scrollIntoViewIfNeeded();
+  await expect(frame).toHaveAttribute("data-environment", "office");
+  await expect(frame).toHaveAttribute("data-avatar-view", "ready", {
+    timeout: 17000,
+  });
+  await expect(shell).toHaveAttribute("data-scene", "office");
+  expect(
+    scenes
+      .filter((url) => !url.endsWith("-small.webp"))
+      .map((url) => new URL(url).pathname)
+      .sort(),
+  ).toEqual([
+    "/avatars/scenes/office-seat.webp",
+    "/avatars/scenes/office.webp",
+  ]);
+  await canvas.evaluate((el) => {
+    el.dataset.identity = "same";
+  });
+  await button("Switch to audio").click();
+  const native = page.locator("audio");
+  await button("Pause patient audio").click();
+  await native.evaluate((a: HTMLAudioElement) => {
+    a.currentTime = 4;
+    a.playbackRate = 0.75;
+  });
+  const camera = page.getByRole("group", { name: "Camera", exact: true });
+  await camera.getByRole("radio", { name: "Full body" }).press("ArrowRight");
+  await expect(frame).toHaveAttribute("data-framing", "medium");
+  await camera.getByRole("radio", { name: "Seated" }).press("ArrowRight");
+  await expect(frame).toHaveAttribute("data-framing", "close");
+  const shade = () =>
+    shell.evaluate((el) => getComputedStyle(el).backgroundColor);
+  const initial = await shade();
+  await page.getByRole("radio", { name: "Office" }).press("ArrowRight");
+  await expect(frame).toHaveAttribute("data-environment", "grove");
+  await expect(shell).toHaveAttribute("data-scene", "grove");
+  expect(await shade()).not.toBe(initial);
+  for (const [place, id] of [
+    ["Bench", "bench"],
+    ["Oak", "oak"],
+    ["Meadow", "meadow"],
+  ]) {
+    await page.getByRole("radio", { name: place, exact: true }).check();
+    await expect(frame).toHaveAttribute("data-environment", id);
+    await expect(shell).toHaveAttribute("data-scene", id);
+  }
+  await expect(frame).toHaveAttribute("data-framing", "close");
+  await expect(canvas).toHaveAttribute("data-identity", "same");
+  await expect(native).toHaveJSProperty("currentTime", 4);
+  await expect(native).toHaveJSProperty("playbackRate", 0.75);
+  await expect(native).toHaveJSProperty("paused", true);
+  expect(requests.downloads).toBe(1);
+  expect(models).toBe(1);
+  const match = page.getByRole("checkbox", {
+    name: "Match site colors to the setting",
+  });
+  await match.uncheck();
+  await expect(shell).not.toHaveAttribute("data-scene");
+  await expect(frame).toHaveAttribute("data-environment", "meadow");
+  await button("Hide 3D patient").click();
+  await page.reload();
+  await expect(open).toBeVisible();
+  await expect(frame).toHaveCount(0);
+  expect(models).toBe(1);
+  await open.click();
+  await expect(frame).toHaveAttribute("data-environment", "meadow");
+  await expect(match).not.toBeChecked();
+  await match.check();
+  await expect(shell).toHaveAttribute("data-scene", "meadow");
+});
+
+test("reduced motion stills support a failed change, retry and a superseded room at 360px", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 770 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const requests = await installPractice(page);
+  let failures = 0;
+  await page.route("**/scenes/bench-still.webp", (r) =>
+    failures++ === 0 ? r.abort() : r.fallback(),
+  );
+  let resume!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    resume = resolve;
+  });
+  await page.route("**/scenes/oak-still.webp", async (r) => {
+    await pending;
+    await r.fallback().catch(() => undefined);
+  });
+  await page.goto("/practice/voice-task?session=demo");
+  await page.getByRole("button", { name: "Show 3D patient" }).click();
+  const frame = page.locator(".patient-avatar-frame");
+  await expect(frame).toHaveAttribute("data-avatar-view", "portrait");
+  await expect(frame).toHaveAttribute("data-environment", "office");
+  await page.getByRole("radio", { name: "Bench" }).click();
+  await expect(page.getByText("Couldn’t open “Bench”.")).toBeVisible();
+  await expect(frame).toHaveAttribute("data-environment", "office");
+  await page
+    .locator(".patient-scenes")
+    .getByRole("button", { name: "Try again" })
+    .click();
+  await expect(frame).toHaveAttribute("data-environment", "bench");
+  try {
+    await page.getByRole("radio", { name: "Oak" }).check();
+    await page.getByRole("radio", { name: "Forest" }).check();
+    await expect(frame).toHaveAttribute("data-environment", "grove");
+  } finally {
+    resume();
+  }
+  await expect(page.getByRole("radio", { name: "Forest" })).toBeChecked();
+  expect(requests.renderer).toBe(0);
+  await expect(frame.locator("canvas")).toHaveCount(0);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await expect(page.locator(".studio-shell")).toHaveAttribute(
+    "data-scene",
+    "grove",
+  );
+});
+
+test("a failed model can be retried without losing the active environment", async ({
+  page,
+}) => {
+  await installPractice(page);
+  let count = 0;
+  await page.route("**/patient-violet.glb", (route) =>
+    ++count === 1 ? route.abort() : route.fallback(),
+  );
+  await page.goto("/practice/voice-task?session=demo");
+  await page.getByRole("button", { name: "Show 3D patient" }).click();
+  const frame = page.locator(".patient-avatar-frame");
+  await expect(frame).toHaveAttribute("data-avatar-view", "unavailable");
+  await page.getByRole("radio", { name: "Forest" }).check();
+  await expect(frame).toHaveAttribute("data-environment", "grove");
+  await page.getByRole("button", { name: "Retry 3D" }).click();
+  await expect.poll(() => count).toBe(2);
+  await expect(frame).toHaveAttribute("data-environment", "grove");
+  await expect(
+    page.getByText(item.patient_text, { exact: true }),
+  ).toBeVisible();
 });

@@ -199,6 +199,19 @@ const lighting: Record<Environment, Lighting> = {
     shift: -0.078,
   },
 };
+// Share the precise floor and joint calibration with the model exporter.
+export function placeSpeaker(actor: Group, id: Environment) {
+  const profile = lighting[id];
+  // Scale around the floor contact so a change in seat height never leaves
+  // a gap under the shoes or changes the patient's proportions.
+  actor.scale.setScalar(profile.scale);
+  actor.position.set(
+    profile.shift,
+    optics.floor * (1 - profile.scale),
+    profile.depth,
+  );
+}
+
 export function createSet(scene: Scene, actor: Group) {
   const sky = new HemisphereLight(),
     key = new DirectionalLight(),
@@ -235,9 +248,24 @@ export function createSet(scene: Scene, actor: Group) {
      uniform float focus;
      void main(){
        vec2 uv=imageCoord.xy/imageCoord.z;
-       float coc=smoothstep(.24,4.8,abs(imageCoord.z-3.9));
+       float coc=min(1.,abs(1.-3.91/imageCoord.z)*1.8);
        float lod=max(0.,log2(max(1.,fwidth(uv.x)*1672.))-.3);
-       vec3 rgb=textureLod(map,uv,max(lod,coc*(.91+focus)+.07)).rgb;
+       float radius=coc*focus*2.45;
+       vec3 rgb;
+       // A small disk in linear light keeps the out-of-focus highlights
+       // round. The full-body gate takes the single-sample path.
+       if(radius>.52){
+         vec2 stepUV=vec2(radius)/vec2(textureSize(map,0));
+         float level=max(lod,log2(1.+radius*.57));
+         rgb=textureLod(map,uv,level).rgb;
+         for(int i=0;i<6;i++){
+           float azimuth=1.04719755*float(i)+.25;
+           rgb+=textureLod(map,uv+stepUV*vec2(cos(azimuth),sin(azimuth)),level).rgb;
+         }
+         rgb*=.14285714;
+       }else{
+         rgb=textureLod(map,uv,max(lod,.8*coc+.05)).rgb;
+       }
        vec2 delta=uv-vec2(.559,.55);
        gl_FragColor=vec4(rgb*(1.-.34*dot(delta,delta)),1.);
        #include <colorspace_fragment>
@@ -253,14 +281,7 @@ export function createSet(scene: Scene, actor: Group) {
     change({ id, image, seat }: Backdrop) {
       if (texture?.image === image) return;
       const profile = lighting[id];
-      // Uniform scale around the floor contact, so a change in seat height
-      // never leaves a gap under the shoes or changes the patient's proportions.
-      actor.scale.setScalar(profile.scale);
-      actor.position.set(
-        profile.shift,
-        optics.floor * (1 - profile.scale),
-        profile.depth,
-      );
+      placeSpeaker(actor, id);
       const next = buildSeating(id, seat, actor);
       if (furniture) {
         scene.remove(furniture.group);

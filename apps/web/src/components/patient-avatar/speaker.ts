@@ -12,6 +12,7 @@ import {
 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+import posture from "./posture.json";
 import { expression } from "./expression";
 import type { Articulation } from "./articulation";
 
@@ -60,7 +61,7 @@ function shade(original: MeshBasicMaterial) {
     roughness: eye
       ? 0.28
       : hair
-        ? 0.54
+        ? 0.64
         : original.name === "Knit"
           ? 0.93
           : 0.73,
@@ -81,18 +82,18 @@ function prepare(root: Group) {
   const portrait = Boolean(root.getObjectByName("VioletPortrait"));
   const rest = head.rotation.clone();
   const torso = root.getObjectByName("CardiganAndTorso");
-  const breathing = [head, torso, root.getObjectByName("BentSleeves")].flatMap(
-    (node) => (node ? [{ node, y: node.position.y }] : []),
-  );
+  const restPosition = head.position.clone();
   const channels: {
     weights: number[];
     keys: [string, number][];
     jaw: boolean;
   }[] = [];
+  let enamel: MeshBasicMaterial | undefined;
   const replacements = new Map<MeshBasicMaterial, MeshStandardMaterial>();
   root.traverse((node) => {
     if (!(node instanceof Mesh)) return;
     const m = node.material;
+    if (m instanceof MeshBasicMaterial && m.name === "Enamel") enamel = m;
     node.castShadow = true;
     node.receiveShadow = m.name === "Knit";
     if (portrait && m instanceof MeshBasicMaterial && m.map) {
@@ -122,15 +123,44 @@ function prepare(root: Group) {
     seated: Boolean(torso),
     pose(time: number, motion?: Articulation) {
       const face = expression(time, motion, portrait);
+      if (enamel) {
+        // The upper lip shades the teeth on rounded vowels and while
+        // approaching closure. Open vowels expose the central incisors.
+        const lips = motion?.lips;
+        const light = lips
+          ? 0.46 +
+            0.42 *
+              Math.min(
+                1,
+                lips.E +
+                  lips.I +
+                  lips.aa +
+                  lips.FF +
+                  lips.SS +
+                  0.43 * (lips.L + lips.TH + lips.kk) +
+                  0.2 * lips.O,
+              )
+          : 0.46;
+        enamel.color.setRGB(light, light * 0.94, light * 0.88);
+      }
       for (const channel of channels) {
         for (const [key, index] of channel.keys) {
           channel.weights[index] =
-            (face.weights[key] ?? 0) +
+            (face.weights[key] ?? face.posture[key] ?? 0) +
             (channel.jaw && key === "jawOpen" ? face.lowerJaw : 0);
         }
       }
-      for (const { node, y } of breathing)
-        node.position.y = y + face.breath * (node === head ? 1 : 0.65);
+      // Use the same displacement at the cervical joint as the collar.
+      if (torso) {
+        const { breathIn, leanForward } = face.posture;
+        const a = posture.breathIn,
+          b = posture.leanForward;
+        head.position.set(
+          restPosition.x + a[0] * breathIn + b[0] * leanForward,
+          restPosition.y + a[1] * breathIn + b[1] * leanForward,
+          restPosition.z + a[2] * breathIn + b[2] * leanForward,
+        );
+      }
       head.rotation.set(
         rest.x + face.pitch,
         rest.y + face.yaw,

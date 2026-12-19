@@ -59,8 +59,9 @@ const right = [
   [910, 770],
 ];
 const rootDepth = [
-  [5, 13],
-  [45, 115],
+  [17, 2],
+  [28, 84],
+  [45, 122],
   [104, 194],
   [170, 230],
   [206, 228],
@@ -77,8 +78,9 @@ const rootDepth = [
   [912, 125],
 ];
 const border = [
-  [8, 606, 700],
-  [34, 570, 726],
+  [17, 654, 660],
+  [23, 609, 697],
+  [34, 571, 729],
   [78, 500, 799],
   [146, 437, 864],
   [192, 408, 887],
@@ -129,18 +131,31 @@ function locks(sign) {
     );
     const elevation = Math.max(0, Math.sin(pi * s)) ** 0.8;
     const clump = 4.2 * Math.sin(wave * 28 + sign) + 2.2 * Math.cos(wave * 51);
-    const z = mix(curve(rootDepth, y), -43, s * s) + elevation * (lift + clump);
-    // Round the crown across the part. The upper scalp has a softer
-    // curvature than the central sagittal profile of the fringe.
-    const d = x - 652;
-    const crown = 19 + 0.00238 * d * d + 2.6 * Math.cos(d / 25);
-    const top = y < 199 ? Math.max(y, crown * ramp(199, 119, y)) : y;
+    // The top of the head forms a dome with a shallow part, rather than
+    // ending every section along the same horizontal line. Continue the
+    // fringe smoothly into the two temples without resampling the part.
+    const d = x - 657;
+    const parting = Math.exp(-((d / 22) ** 2));
+    const dome = ramp(198, 59, y);
+    const back = -43 * ramp(17, 115, y);
+    const round = 1 - Math.sqrt(Math.max(0, 1 - s * s));
+    const z =
+      mix(curve(rootDepth, y), back, mix(s * s, round, dome)) +
+      (elevation * (lift + clump) - 3 * parting) * ramp(17, 51, y);
+    const roots = 12 * parting + 1.8 * Math.sin(d / 19) + 1.2 * Math.sin(d / 8);
+    // Offset the thin ends independently. A few locks fall past the collar.
+    const tails =
+      ramp(743, 903, y) *
+      (14 * Math.sin(s * 13 + sign) +
+        7 * Math.sin(s * 41) +
+        4 * Math.sin(s * 72 + sign) -
+        6);
     return {
       x,
-      y: top,
+      y: y + dome * roots + tails,
       z,
       u,
-      v: y < 107 ? Math.max(47 + 0.002 * d * d, y) : y,
+      v: y + dome * (12 + 14 * parting),
     };
   };
   return { shape };
@@ -151,24 +166,14 @@ function hair(add) {
   const back = new Surface("BackLayers", "hair");
   const locksFront = new Surface("FaceFramingLayers", "hair");
   const wisps = new Surface("Flyaways", "hair");
-  mass.grid(32, 12, (s, t) => {
-    const d = (s - 0.5) * 329;
-    const y = 20 + 0.00264 * d * d + 3.2 * Math.cos(d / 25) + 96 * t;
-    return {
-      x: 652 + d,
-      y,
-      z: 6 + 73 * t - 26 * (d / 165) ** 2,
-      u: 652 + d * 0.88,
-      v: Math.max(y, 44 + 0.002 * d * d),
-    };
-  });
   for (const sign of [-1, 1]) {
     const { shape } = locks(sign);
     // Denser stations around the centre part and the split at the temple.
     const yAt = (t) =>
       curve(
         [
-          [0, 5],
+          [0, 17],
+          [0.045, 35],
           [0.14, 145],
           [0.24, 188],
           [0.32, 216],
@@ -254,6 +259,33 @@ function hair(add) {
       },
       sign < 0,
     );
+    // Arc the fine hairs over the crown, carrying strands from each part
+    // down into the coarser locks. Keep each ribbon under a millimetre.
+    for (let j = 0; j < 23; j++) {
+      const seed = Math.sin(7.91 * j + sign);
+      const a = 6 + ((j * 29) % 123);
+      const b = a + 55 + ((j * 43) % 113);
+      wisps.grid(
+        1,
+        14,
+        (s, t) => {
+          const d = mix(a, b, t);
+          const hairline =
+            19 + 0.00277 * d * d + 13 * Math.exp(-((d / 22) ** 2));
+          const y =
+            hairline + 5 + 14 * t * t - (16 + 7 * seed) * Math.sin(t * pi);
+          return {
+            x: 657 + sign * d,
+            y: y + (s - 0.5) * (1 - t) * 1.9,
+            z: 12 + (j % 7) * 5 + 18 * seed + 48 * Math.sin(t * pi),
+            u: 657 + sign * d * 0.92,
+            v: hairline + 32 + seed * 13,
+            color: tint(0.68 + 0.35 * seed),
+          };
+        },
+        sign < 0,
+      );
+    }
     // Wisps grow out from a surface, arc past the silhouette, then taper.
     // The small displacement in depth lets them catch the rear light.
     for (let j = 0; j < 48; j++) {
@@ -274,6 +306,24 @@ function hair(add) {
             sign * (spread * arch + (s - 0.5) * (0.9 + 1.3 * arch) * (1 - t));
           p.z += (outer ? 33 : 15) * arch + 5 * Math.sin(seed + 2 * t);
           p.u = shape(outer ? 0.78 + 0.11 * Math.sin(seed) : 0.067, y).u;
+          return p;
+        },
+        sign < 0,
+      );
+    }
+    for (let j = 0; j < 24; j++) {
+      const q = 0.04 + 0.91 * ((j * 0.618033989) % 1);
+      const seed = Math.sin(5.7 * j + sign);
+      wisps.grid(
+        1,
+        12,
+        (s, t) => {
+          const f = q + 0.029 * Math.sin(5 * t + j);
+          const p = shape(f, 760 + 141 * t);
+          p.x += (s - 0.5) * (2.1 - 1.35 * t) + seed * 17 * t * t;
+          p.y += (18 + seed * 15) * t * t;
+          p.z += 8 * t + 6 * seed * Math.sin(t * pi);
+          p.v = Math.min(862, p.v);
           return p;
         },
         sign < 0,

@@ -114,7 +114,12 @@
 }
 .studio-shell[data-scene]
   :is(.practice-page, .studio-header)
-  :is(textarea, select, .bg-slate-950\/60, .bg-slate-900\/50) {
+  :is(
+    textarea,
+    select:not(.listening-speed select),
+    .bg-slate-950\/60,
+    .bg-slate-900\/50
+  ) {
   background-color: var(--studio-canvas);
 }
 .studio-shell[data-scene] .practice-page textarea::placeholder {

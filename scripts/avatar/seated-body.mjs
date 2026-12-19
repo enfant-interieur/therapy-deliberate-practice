@@ -1,6 +1,8 @@
 import { Surface, bell, clamp, curve, mix, ramp } from "./portrait-surface.mjs";
 import optics from "../../apps/web/src/components/patient-avatar/optics.json" with { type: "json" };
 
+import posture from "../../apps/web/src/components/patient-avatar/posture.json" with { type: "json" };
+
 // Reconstruct at the measured scale of the head. The origin is the upper
 // cervical joint. Coordinates at the stations are in the reference lens,
 // with depths in metres in front of the joint. The wardrobe atlas occupies
@@ -10,7 +12,17 @@ const { left, eye, distance, focal, floor, horizon, width } = optics;
 const floorDepth = (y) => distance - (focal * (eye - floor)) / (y - horizon);
 class Part extends Surface {
   constructor(name) {
-    super(name, "wardrobe", [], true);
+    const moving = name === "CardiganAndTorso" || name === "BentSleeves";
+    super(
+      name,
+      "wardrobe",
+      moving
+        ? Object.keys(posture)
+        : name === "HandsAndFingers"
+          ? ["handPress"]
+          : [],
+      true,
+    );
   }
   vertex({ x, y, z, u = x, v = y, shade = 1 }) {
     const index = this.positions.length / 3;
@@ -25,6 +37,28 @@ class Part extends Surface {
       clamp((v - atlas.top) / atlas.height),
     );
     this.rgb.push(shade, shade, shade);
+    // The upper spine carries the collar and sleeve caps. Fade out before
+    // the cuffs and seat so a lean never pulls the hands away from the lap.
+    for (const key of this.keys) {
+      const delta = this.deltas[key];
+      if (key === "handPress") {
+        const curl = ramp(478, 542, y) * ramp(1150, 1084, x);
+        const near = ramp(0.192, 0.234, z);
+        delta.push(
+          0.0041 * curl,
+          0.0034 * curl * near,
+          0.0045 * curl * (0.53 - near),
+        );
+      } else {
+        const w = ramp(480, 204, y);
+        const [dx, dy, dz] = posture[key];
+        const expand =
+          key === "breathIn"
+            ? bell(x - 1148, y - 317, 100, 117) * ramp(-0.09, 0.057, z)
+            : 0;
+        delta.push(dx * w, dy * w, dz * w + 0.0045 * expand);
+      }
+    }
     return index;
   }
 }
@@ -88,7 +122,10 @@ function jacket(add) {
     ({ u, y, shade }) => ({
       u: Math.max(1109, Math.min(1180, u)),
       v: y < 220 ? 220 + (220 - y) * 0.35 : y,
-      shade: shade * (0.57 + 0.43 * ramp(188, 225, y)),
+      shade:
+        shade *
+        (0.66 + 0.34 * ramp(188, 225, y)) *
+        (1 + 0.17 * ramp(285, 228, y)),
     }),
   );
   loft(
@@ -495,13 +532,16 @@ function legs(add) {
           forward = Math.sin(angle);
         const p = clamp(0.53 - 0.58 * Math.cos(angle));
         const ref = mix(top, base, p);
-        const inset = 1 - ramp(0.7, 1, p);
-        const z = floorDepth(base) - (1 - forward) * thickness * inset;
+        // A flat sole has width all the way down to the carpet. Project
+        // its rear edge at the same height in world space as the toe.
+        const spread = Math.sign(forward) * Math.abs(forward) ** 0.58;
+        const z = floorDepth(base) - (1 - spread) * thickness;
+        const underside = horizon + (focal * (eye - floor)) / (distance - z);
         const v = mix(top + 1.8, base - 2.6, p);
         const sole = ref > base - 16;
         return {
           x,
-          y: ref,
+          y: mix(top, underside, p),
           z,
           u: x,
           v,

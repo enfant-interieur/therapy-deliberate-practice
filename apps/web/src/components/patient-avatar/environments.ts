@@ -13,10 +13,7 @@ export type Backdrop = {
   image: HTMLImageElement;
   seat: HTMLImageElement;
 };
-export const asSceneUrl = (
-  id: Environment,
-  asset: "small" | "room" | "seat" | "still",
-) => "/avatars/scenes/" + id + (asset === "room" ? "" : "-" + asset) + ".webp";
+export { asSceneUrl } from "./assets";
 
 const key = "studio.patient.scene.v1";
 type Preference = { id: Environment; match: boolean };

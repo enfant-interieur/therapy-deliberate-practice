@@ -7,33 +7,7 @@ import { useBackdrop } from "./useBackdrop";
 import type { NarrationTrack, SpeechState } from "./speechMotion";
 import { useNarration } from "./narration";
 
-async function loadPatientModel(signal: AbortSignal) {
-  const response = await fetch("/avatars/patient-violet.glb", {
-    signal,
-    redirect: "error",
-    mode: "same-origin",
-  });
-  const limit = 2 * 1024 * 1024;
-  if (
-    !response.ok ||
-    !response.body ||
-    Number(response.headers.get("Content-Length")) > limit
-  )
-    throw new Error("avatar_asset_unavailable");
-  const reader = response.body.getReader();
-  const bytes = new Uint8Array(limit);
-  let length = 0;
-  while (true) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    if (length + value.byteLength > limit)
-      throw new Error("avatar_asset_too_large");
-    bytes.set(value, length);
-    length += value.byteLength;
-  }
-  if (!length) throw new Error("avatar_asset_invalid");
-  return bytes.buffer.slice(0, length);
-}
+import { loadPatientModel } from "./assets";
 
 export function usePatientStage(framing: Framing) {
   const reduced = useMediaQuery("(prefers-reduced-motion: reduce)");

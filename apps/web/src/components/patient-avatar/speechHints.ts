@@ -6,6 +6,42 @@ export type Hint = Shape | "pause";
 // These are visual cues, not a phonetic transcript. Use language-specific
 // clusters and common exceptions only where they change the visible mouth.
 const english: Record<string, Shape[]> = {
+  we: ["U", "I"],
+  "they're": ["TH", "E", "RR"],
+  "i've": ["aa", "I", "FF"],
+  "i'll": ["aa", "I", "L"],
+  "i'd": ["aa", "I", "DD"],
+  "don't": ["DD", "O", "DD"],
+  "can't": ["kk", "E", "DD"],
+  "won't": ["U", "O", "DD"],
+  "it's": ["I", "DD", "SS"],
+  "you're": ["I", "U", "RR"],
+  "that's": ["TH", "E", "DD", "SS"],
+  been: ["PP", "I", "DD"],
+  being: ["PP", "I", "DD"],
+  maybe: ["PP", "E", "PP", "I"],
+  some: ["SS", "aa", "PP"],
+  sometimes: ["SS", "aa", "PP", "DD", "aa", "I", "PP", "SS"],
+  someone: ["SS", "aa", "PP", "U", "aa", "DD"],
+  people: ["PP", "I", "PP", "L"],
+  everyone: ["E", "FF", "RR", "I", "U", "aa", "DD"],
+  always: ["O", "L", "U", "E", "SS"],
+  quiet: ["kk", "U", "aa", "I", "E", "DD"],
+  never: ["DD", "E", "FF", "E", "RR"],
+  make: ["PP", "E", "kk"],
+  makes: ["PP", "E", "kk", "SS"],
+  made: ["PP", "E", "DD"],
+  trying: ["DD", "RR", "aa", "I", "DD"],
+  think: ["TH", "I", "DD", "kk"],
+  when: ["U", "E", "DD"],
+  where: ["U", "E", "RR"],
+  why: ["U", "aa", "I"],
+  how: ["aa", "U"],
+  time: ["DD", "aa", "I", "PP"],
+  want: ["U", "aa", "DD"],
+  could: ["kk", "U", "DD"],
+  would: ["U", "DD"],
+  should: ["CH", "U", "DD"],
   i: ["aa", "I"],
   "i'm": ["aa", "I", "PP"],
   my: ["PP", "aa", "I"],
@@ -35,6 +71,32 @@ const english: Record<string, Shape[]> = {
   but: ["PP", "aa", "DD"],
 };
 const french: Record<string, Shape[]> = {
+  ma: ["PP", "aa"],
+  me: ["PP", "E"],
+  mes: ["PP", "E"],
+  mais: ["PP", "E"],
+  j: ["CH"],
+  c: ["SS"],
+  dans: ["DD", "aa"],
+  "j'ai": ["CH", "E"],
+  "c'est": ["SS", "E"],
+  "j'en": ["CH", "aa"],
+  "qu'on": ["kk", "O"],
+  quand: ["kk", "aa"],
+  jamais: ["CH", "aa", "PP", "E"],
+  sais: ["SS", "E"],
+  peux: ["PP", "U"],
+  pense: ["PP", "aa", "SS"],
+  mal: ["PP", "aa", "L"],
+  beaucoup: ["PP", "O", "kk", "U"],
+  sens: ["SS", "aa"],
+  temps: ["DD", "aa"],
+  tout: ["DD", "U"],
+  pourquoi: ["PP", "U", "RR", "kk", "U", "aa"],
+  bien: ["PP", "I", "E"],
+  avec: ["aa", "FF", "E", "kk"],
+  être: ["E", "DD", "RR"],
+  rien: ["RR", "I", "E"],
   je: ["CH", "E"],
   suis: ["SS", "U", "I"],
   tu: ["DD", "U"],
@@ -56,6 +118,8 @@ const french: Record<string, Shape[]> = {
 function visualWord(word: string, fr: boolean): Shape[] {
   const words = fr ? french : english;
   if (Object.hasOwn(words, word)) return words[word];
+  if (fr && word.includes("'"))
+    return word.split("'").flatMap((part) => visualWord(part, true));
   const letters = fr
     ? word.replace(/(?:ent|[esxtd])$/, (end) => (word.length > 3 ? "" : end))
     : word.replace(/e$/, word.length > 3 ? "" : "e");
@@ -107,7 +171,6 @@ function visualWord(word: string, fr: boolean): Shape[] {
       case "q":
       case "c":
       case "ck":
-      case "ng":
         add("kk");
         break;
       case "qu":
@@ -118,6 +181,7 @@ function visualWord(word: string, fr: boolean): Shape[] {
       case "d":
       case "t":
       case "gn":
+      case "ng":
         add("DD");
         break;
       case "oi":

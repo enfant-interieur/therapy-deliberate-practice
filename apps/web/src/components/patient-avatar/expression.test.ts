@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import { measureFrames, articulation } from "./articulation";
 import { expression } from "./expression";
+import { speechHints } from "./speechHints";
 import { adaptiveResolution } from "./patientFrames";
 
 const signal = () => {
@@ -83,4 +84,58 @@ it("reduces pixel cost only after sustained delays and restores detail one step 
   expect(quality.scale).toBe(0.8);
   add(33.4, 140);
   expect(quality.scale).toBe(1);
+});
+
+it.each(["en", "fr"])(
+  "keeps a low voiced nasal distinct from a lip seal in %s",
+  async (language) => {
+    const tone = Float32Array.from(
+      { length: 1760 },
+      (_, i) => 0.24 * Math.sin((i * Math.PI) / 40),
+    );
+    const pcm = {
+      getChannelData: () => tone,
+      length: tone.length,
+      numberOfChannels: 1,
+    };
+    const sample = async (text: string) => {
+      const track = await articulation(pcm, measureFrames(pcm), () => true, {
+        text,
+        language,
+      });
+      return track!(0.048)!.lips;
+    };
+    const m = await sample("m"),
+      n = await sample("n");
+    expect(m.PP).toBeGreaterThan(0.65);
+    expect(n.PP).toBeLessThan(0.05);
+    expect(n.DD).toBeGreaterThan(0.6);
+    if (language === "en")
+      expect(speechHints({ text: "asking", language }).at(-1)).toBe("DD");
+    else
+      expect(speechHints({ text: "j’ai mal", language })).toEqual([
+        "CH",
+        "E",
+        "PP",
+        "aa",
+        "L",
+      ]);
+  },
+);
+
+it("breathes from the upper spine and holds independent hand and posture controls on the media clock", async () => {
+  const clip = signal();
+  const sample = (await articulation(clip, measureFrames(clip), () => true))!;
+  const posture = (time: number) =>
+    expression(time, sample(time), true).posture;
+  expect(Object.values(posture(0))).toEqual([0, 0, 0]);
+  expect(posture(1.68).leanForward).toBeGreaterThan(0.24);
+  expect(posture(1.68).handPress).toBeGreaterThan(0.2);
+  expect(posture(1.68).breathIn).toBeGreaterThan(0.3);
+  for (let tick = 0; tick < 300; tick++) {
+    expect(
+      Object.values(posture(tick / 100)).every((v) => v >= 0 && v <= 1),
+    ).toBe(true);
+  }
+  expect(posture(0.5)).toEqual(posture(0.5));
 });

@@ -11,6 +11,7 @@ import {
 } from "./articulation";
 import type { Cue } from "./speechHints";
 import type { Work } from "./speechWorker";
+import AnalyzeSpeech from "./speechWorker.ts?worker";
 
 const MAX_SECONDS = 120;
 const MAX_BYTES = 6 * 1024 * 1024;
@@ -56,9 +57,7 @@ async function offlineTrack(buffer: Pcm, signal: AbortSignal, cue?: Cue) {
   if (typeof Worker !== "undefined") {
     let worker: Worker | undefined;
     try {
-      worker = new Worker(new URL("./speechWorker.ts", import.meta.url), {
-        type: "module",
-      });
+      worker = new AnalyzeSpeech();
       const channels = Array.from({ length: buffer.numberOfChannels }, (_, i) =>
         buffer.getChannelData(i).slice(),
       );
@@ -219,6 +218,15 @@ export function followNarration(
   return {
     active,
     pose() {
+      if (
+        disposed ||
+        !matches() ||
+        audio.ended ||
+        audio.error ||
+        !Number.isFinite(audio.currentTime) ||
+        audio.currentTime <= 0
+      )
+        return { time: 0, energy: 0, motion: undefined };
       const time = audio.currentTime;
       return { time, energy: energy?.(time) ?? 0, motion: motion?.(time) };
     },

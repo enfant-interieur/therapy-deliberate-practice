@@ -54,6 +54,12 @@ it("ships a self-contained, bounded seated patient with matching controls on the
     expect.arrayContaining(["viseme_TH", "viseme_L", "viseme_kk"]),
   );
   expect(names).toContain("Flyaways");
+  expect(controls("BentSleeves")).toEqual(["breathIn", "leanForward"]);
+  expect(controls("CardiganAndTorso")).toEqual(controls("BentSleeves"));
+  expect(controls("HandsAndFingers")).toEqual(["handPress"]);
+  expect(controls("SeatedDenim")).toBeUndefined();
+  expect(controls("LacedShoes")).toBeUndefined();
+  const posture = Object.keys(expression(0).posture);
   for (const mesh of asset.meshes.filter((m) =>
     /^(Face|EyeLeft|EyeRight)$/.test(m.name),
   )) {
@@ -66,7 +72,9 @@ it("ships a self-contained, bounded seated patient with matching controls on the
   }
   for (const mesh of asset.meshes) {
     const channels = mesh.extras?.targetNames ?? [];
-    expect(channels.every((name) => face?.includes(name))).toBe(true);
+    expect(
+      channels.every((name) => face?.includes(name) || posture.includes(name)),
+    ).toBe(true);
     for (const p of mesh.primitives)
       expect(p.targets?.length ?? 0).toBe(channels.length);
   }

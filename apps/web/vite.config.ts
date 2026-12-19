@@ -10,6 +10,18 @@ export default defineConfig(({ command }) => {
           codeSplitting: {
             maxSize: 250_000,
             groups: [
+              // Keep the opt-in scene out of the core application bundle. Three's
+              // renderer and shared math can be cached across avatar changes.
+              {
+                name: "three-core",
+                test: /node_modules[\\/]three[\\/]build[\\/]three\.core\.js$/,
+                priority: 50,
+              },
+              {
+                name: "three-webgl",
+                test: /node_modules[\\/]three[\\/]build[\\/]three\.module\.js$/,
+                priority: 50,
+              },
               {
                 name: "react-vendor",
                 test: /node_modules[\\/](?:react|react-dom|react-router|react-router-dom)[\\/]/,

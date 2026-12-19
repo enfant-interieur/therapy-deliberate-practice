@@ -110,7 +110,11 @@ export class Surface {
     this.normalDeltas = {};
     // A pursed lip rolls its highlight forward and a lid rolls down over its
     // cornea. Rest-pose normals alone would leave the light stuck to the face.
-    if ((this.mat === "skin" && this.name === "Face") || this.mat === "eye") {
+    if (
+      (this.mat === "skin" && this.name === "Face") ||
+      this.mat === "eye" ||
+      this.mat === "wardrobe"
+    ) {
       for (const key of this.keys) {
         const moved = this.positions.map((x, i) => x + this.deltas[key][i]);
         const n = this.computeNormals(moved);

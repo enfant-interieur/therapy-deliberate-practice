@@ -1,0 +1,10 @@
+// Compile the public renderer entry points together for deterministic captures.
+// These exports live only in the local renderer, never in the website.
+export { mountPatientScene } from "../../apps/web/src/components/patient-avatar/patientScene.ts";
+export { environments } from "../../apps/web/src/components/patient-avatar/environments.ts";
+export {
+  rate,
+  shapes,
+  articulation,
+  measureFrames,
+} from "../../apps/web/src/components/patient-avatar/articulation.ts";

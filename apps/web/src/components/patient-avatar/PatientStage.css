@@ -1,4 +1,8 @@
 @media (min-width: 1024px) {
+  .studio-shell:has(.patient-stage)
+    :is(.studio-main, .studio-header > .max-w-6xl) {
+    max-width: 86rem;
+  }
   .practice-columns:has(.patient-stage) {
     grid-template-columns: minmax(18rem, 0.72fr) minmax(0, 1.42fr);
     gap: clamp(1.2rem, 2.2vw, 2rem);
@@ -247,7 +251,7 @@
   color: var(--studio-secondary-text);
   font-size: 0.8rem;
 }
-.patient-scene-options :empty {
+.patient-scene-options > [role="status"]:empty {
   display: none;
 }
 .patient-stage[data-expanded="true"] {
