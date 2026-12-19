@@ -10,6 +10,7 @@ import {
 } from "../../apps/web/tests/fixtures.ts";
 import { installPractice } from "../../apps/web/tests/patientVoice.ts";
 import { line } from "./demo-line.mjs";
+import { exerciseSceneRecovery } from "../../apps/web/tests/patientRecovery.ts";
 export async function capturePractice(browser, local, output, dev = false) {
   const audio = await readFile(resolve(output, "narration.wav"));
   for (const device of [
@@ -78,6 +79,12 @@ export async function capturePractice(browser, local, output, dev = false) {
       const show = page.locator(".patient-avatar-toggle");
       await expect(show).toBeVisible();
       expect(requests.renderer).toBe(0);
+      if (width === 1440) {
+        await page.getByRole("radio", { name: /^Type/ }).check();
+        await page
+          .getByLabel("Written response", { exact: true })
+          .fill("Keep my response.");
+      }
       await show.click();
       await frame.scrollIntoViewIfNeeded();
       await expect(frame).toHaveAttribute(
@@ -117,6 +124,28 @@ export async function capturePractice(browser, local, output, dev = false) {
         await frame
           .locator("canvas")
           .evaluate((el) => (el.dataset.actor = "first"));
+        if (width === 1440) {
+          await page.locator(".patient-audio-mode").click();
+          await expect(frame).toHaveAttribute("data-analysis", "synced", {
+            timeout: 10000,
+          });
+          await page.locator(".patient-play").click();
+          await page.locator("audio[controls]").evaluate((el) => {
+            el.currentTime = 3;
+            el.playbackRate = 1.25;
+          });
+          await exerciseSceneRecovery(page);
+          await expect(
+            page.getByLabel("Written response", { exact: true }),
+          ).toHaveValue("Keep my response.");
+          await choose("office");
+          await frame.locator("canvas").evaluate((el) => {
+            el.dataset.actor = "first";
+          });
+          console.log(
+            "Verified recovery from a missing listener, seat and WebGL context loss",
+          );
+        }
         await shot("dialogue");
         await photo("office-dialogue", stage);
         await choose("ritual");
@@ -126,15 +155,30 @@ export async function capturePractice(browser, local, output, dev = false) {
         await choose("grove");
         await photo("forest", stage);
         await shot("close");
-        await page.locator(".patient-audio-mode").click();
+        if (width === 1440) {
+          await page.locator("audio[controls]").evaluate((el) => {
+            el.currentTime = 1;
+            return el.play();
+          });
+        } else await page.locator(".patient-audio-mode").click();
         await expect(frame).toHaveAttribute("data-analysis", "synced", {
           timeout: 10000,
         });
         await expect(page.locator(".patient-wave span")).toHaveCount(52);
-        await photo("speaking", stage);
-        await page.locator(".patient-play").click();
         const player = page.locator("audio[controls]");
+        await expect(player).toHaveJSProperty("paused", false);
+        await page
+          .getByRole("button", { name: "Pause patient audio", exact: true })
+          .press("Enter");
         await expect(player).toHaveJSProperty("paused", true);
+        await player.evaluate(
+          (el) =>
+            new Promise((resolve) => {
+              el.addEventListener("seeked", () => resolve(), { once: true });
+              el.currentTime = 2.25;
+            }),
+        );
+        await photo("speaking", stage);
         await player.evaluate((el) => {
           el.currentTime = 3;
           el.playbackRate = 1.25;
@@ -143,6 +187,7 @@ export async function capturePractice(browser, local, output, dev = false) {
         await shot("wide");
         await choose("oak");
         await choose("meadow");
+        if (width === 1440) await expectNoSeriousAccessibilityViolations(page);
         await photo("meadow", stage);
         await expect(player).toHaveJSProperty("currentTime", 3);
         await expect(player).toHaveJSProperty("playbackRate", 1.25);

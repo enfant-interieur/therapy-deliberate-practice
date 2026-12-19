@@ -21,7 +21,11 @@ function PatientStill({ image }: { image: HTMLImageElement }) {
 
 export function AvatarStage({ speaking }: { speaking: boolean }) {
   const { t } = useTranslation();
-  const [framing, setFraming] = useState<Framing>("wide");
+  // Hold the current single shot while a foreground partner is loading.
+  const [{ framing, single }, setShot] = useState<{
+    framing: Framing;
+    single: Exclude<Framing, "dialogue">;
+  }>({ framing: "wide", single: "wide" });
   const toggleGroup = useId();
   const {
     picker,
@@ -33,8 +37,17 @@ export function AvatarStage({ speaking }: { speaking: boolean }) {
     narration,
     analysis,
     bars,
-  } = usePatientStage(framing);
+  } = usePatientStage(framing, single);
   const { backdrop } = picker;
+  const still = view === "portrait" || view === "unavailable";
+  const hasImage = view === "ready" || (backdrop && !backdrop.seat);
+  const label = [t("practice.avatar.character")];
+  if (backdrop && hasImage) {
+    label.push(
+      t("scene.places." + backdrop.id),
+      t("scene." + (still ? "wide" : activeFraming)),
+    );
+  }
   const [stage, setStage] = useState<HTMLDivElement | null>(null);
   const { isFullscreen, isSupported, toggle } = useFullscreen(stage);
   const [failed, setFailed] = useState(false);
@@ -52,7 +65,7 @@ export function AvatarStage({ speaking }: { speaking: boolean }) {
         className="patient-avatar-frame"
         data-avatar-view={view}
         data-environment={backdrop?.id}
-        data-framing={activeFraming}
+        data-framing={still ? "wide" : activeFraming}
         data-analysis={
           view === "ready" && narration?.source ? analysis : undefined
         }
@@ -60,15 +73,20 @@ export function AvatarStage({ speaking }: { speaking: boolean }) {
         <div
           className="patient-image"
           role="img"
-          aria-label={t("practice.avatar.character")}
+          aria-label={label.join(" · ")}
+          aria-busy={!hasImage && !picker.failed}
         >
           {backdrop && !backdrop.seat && (
             <PatientStill image={backdrop.image} />
           )}
-          {view === "loading" && (!backdrop || backdrop.seat) && (
-            <span className="patient-stage-loading">{status}</span>
+          {!hasImage && (
+            <span className="patient-stage-loading">
+              {picker.failed
+                ? t("scene.chooseAnother")
+                : t("practice.avatar.loading")}
+            </span>
           )}
-          {view !== "portrait" && (
+          {!still && (
             <canvas
               key={attempt}
               ref={canvas}
@@ -128,8 +146,15 @@ export function AvatarStage({ speaking }: { speaking: boolean }) {
                   type="radio"
                   name={toggleGroup}
                   value={key}
-                  checked={framing === key}
-                  onChange={() => setFraming(key)}
+                  checked={(picker.failed ? activeFraming : framing) === key}
+                  onChange={() => {
+                    setShot({
+                      framing: key,
+                      single: key === "dialogue" ? single : key,
+                    });
+                    if (key === "dialogue" && picker.dialogueFailed && backdrop)
+                      picker.choose(backdrop.id);
+                  }}
                 />
                 <span>{t("scene." + key)}</span>
               </label>

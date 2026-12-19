@@ -9,7 +9,10 @@ import { useNarration } from "./narration";
 
 import { loadPatientModel } from "./assets";
 
-export function usePatientStage(framing: Framing) {
+export function usePatientStage(
+  framing: Framing,
+  single: Exclude<Framing, "dialogue">,
+) {
   const reduced = useMediaQuery("(prefers-reduced-motion: reduce)");
   const [attempt, setAttempt] = useState(0);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -28,7 +31,7 @@ export function usePatientStage(framing: Framing) {
   const { backdrop } = picker;
   const activeFraming =
     framing === "dialogue" && !(backdrop?.seat && backdrop.guide)
-      ? "wide"
+      ? single
       : framing;
   const latest = useRef<{ framing: Framing; environment?: Backdrop }>({
     framing,

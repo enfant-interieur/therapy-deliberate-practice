@@ -108,7 +108,12 @@ it("tracks media state, including replays and stalls, and releases the bank blob
   Object.assign(audio, { ended: true });
   audio.dispatchEvent(new Event("ended"));
   expect(track.active()).toBe(false);
-  expect(track.pose()).toEqual({ time: 0, energy: 0, motion: undefined });
+  expect(track.pose()).toEqual({
+    time: 0,
+    cameraTime: 0.4,
+    energy: 0,
+    motion: undefined,
+  });
   track.dispose();
   revokeAllBlobUrls();
   expect(getPatientBlob(source)).toBeUndefined();

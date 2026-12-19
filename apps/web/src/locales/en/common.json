@@ -6,6 +6,7 @@
     "medium": "Seated",
     "close": "Close-up",
     "dialogue": "Dialogue",
+    "dialogueFailed": "Couldn’t load the dialogue view.",
     "chooseAnother": "Choose a setting below or try again.",
     "places": {
       "office": "Office",

@@ -124,9 +124,9 @@ try {
       };
       return environments;
     });
-    if (places[0] === "--poses" || places[0] === "--take") {
+    if (["--poses", "--take", "--tour"].includes(places[0])) {
       const { captureMotion } = await import("./capture-motion.mjs");
-      await captureMotion(page, output, places[0] === "--poses");
+      await captureMotion(page, output, places[0]);
     } else
       for (const id of places.length ? places : list) {
         const [location, view = "wide"] = id.split("-");

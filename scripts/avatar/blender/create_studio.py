@@ -255,6 +255,18 @@ def cameras(scene, info, lens, dialogue):
         data.passepartout_alpha = 1.0
         cam.location = axes((lens['left'], lens['eye'], lens['distance']))
         cam.rotation_euler = (math.pi / 2, 0, 0)
+        if dialogue:
+            start_x, start_y = data.shift_x, data.shift_y
+            for frame, slide in enumerate(info['dolly'], 1):
+                cam.location = axes((lens['left'] + slide['dx'], lens['eye'] + slide['dy'],
+                                     lens['distance'] - slide['push']))
+                data.shift_x = start_x + slide['shiftX'] / shot['w']
+                data.shift_y = start_y - slide['shiftY'] / shot['w']
+                data.dof.focus_distance = slide['depth']
+                cam.keyframe_insert('location', frame=frame, group='Dolly')
+                data.keyframe_insert('shift_x', frame=frame, group='Reframe')
+                data.keyframe_insert('shift_y', frame=frame, group='Reframe')
+                data.dof.keyframe_insert('focus_distance', frame=frame, group='Focus')
         if dialogue or shot['view'] == 'wide':
             scene.camera = cam
 

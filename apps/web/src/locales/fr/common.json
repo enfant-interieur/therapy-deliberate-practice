@@ -6,6 +6,7 @@
     "medium": "Plan moyen",
     "close": "Gros plan",
     "dialogue": "Dialogue",
+    "dialogueFailed": "Impossible de charger le cadrage du dialogue.",
     "chooseAnother": "Choisissez un autre décor ou réessayez.",
     "places": {
       "office": "Cabinet",

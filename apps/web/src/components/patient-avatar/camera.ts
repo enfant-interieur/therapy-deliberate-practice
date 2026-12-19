@@ -46,6 +46,30 @@ export function cameraGate(
           : 219;
   return { w, h, centerX, centerY };
 }
+// Anchor the dolly at the eyes. A real translation separates the foreground
+// shoulder from the distant wall. Lens shift holds the eye line in place.
+// The move settles once, with no looping camera drift during a longer cue.
+export function dialogueDolly(time: number, actor: Group) {
+  const t = Math.min(1, Math.max(0, time / 8.4));
+  const eased = t * t * (3 - 2 * t);
+  const dx = 0.027 * eased;
+  const dy = 0.006 * eased;
+  const push = 0.156 * eased;
+  const s = actor.scale.x;
+  const x = actor.position.x - 0.018 * s - left;
+  const y = actor.position.y + 0.133 * s - eye;
+  const focus = distance - actor.position.z - 0.071 * s;
+  const depth = focus - push;
+  return {
+    dx,
+    dy,
+    push,
+    depth,
+    shiftX: focal * ((x - dx) / depth - x / focus),
+    shiftY: focal * (y / focus - (y - dy) / depth),
+  };
+}
+
 export function framePatient(
   camera: PerspectiveCamera,
   actor: Group,
@@ -54,6 +78,7 @@ export function framePatient(
   pan: number,
   tilt: number,
   accompanied = false,
+  time = 0,
 ) {
   const { w, h, centerX, centerY } = cameraGate(
     view,
@@ -61,16 +86,20 @@ export function framePatient(
     actor.position.x,
     accompanied,
   );
-  const focus = distance - actor.position.z;
-  camera.position.set(left + pan, eye + tilt, distance);
+  const slide = dialogueDolly(view === "dialogue" ? time : 0, actor);
+  camera.position.set(
+    left + pan + slide.dx,
+    eye + tilt + slide.dy,
+    distance - slide.push,
+  );
   camera.fov = (Math.atan(h / (2 * focal)) * 360) / Math.PI;
   // A short straight dolly with lens shift keeps the conversation partner
   // still while foreground foliage, armrests and background separate.
   camera.setViewOffset(
     w,
     h,
-    centerX - width / 2 - (pan * focal) / focus,
-    centerY - horizon + (tilt * focal) / focus,
+    centerX - width / 2 + slide.shiftX - (pan * focal) / slide.depth,
+    centerY - horizon + slide.shiftY + (tilt * focal) / slide.depth,
     w,
     h,
   );

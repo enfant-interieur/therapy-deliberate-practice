@@ -226,9 +226,27 @@ export function followNarration(
         !Number.isFinite(audio.currentTime) ||
         audio.currentTime <= 0
       )
-        return { time: 0, energy: 0, motion: undefined };
+        return {
+          time: 0,
+          // The performer rests at the end. The lens holds the final shot
+          // until a replay or seek returns the viewer to the opening frame.
+          cameraTime:
+            !disposed &&
+            matches() &&
+            audio.ended &&
+            Number.isFinite(audio.currentTime)
+              ? audio.currentTime
+              : 0,
+          energy: 0,
+          motion: undefined,
+        };
       const time = audio.currentTime;
-      return { time, energy: energy?.(time) ?? 0, motion: motion?.(time) };
+      return {
+        time,
+        cameraTime: time,
+        energy: energy?.(time) ?? 0,
+        motion: motion?.(time),
+      };
     },
     dispose() {
       disposed = true;

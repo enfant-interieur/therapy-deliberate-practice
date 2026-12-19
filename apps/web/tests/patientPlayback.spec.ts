@@ -1,4 +1,5 @@
 import { expect, fulfillJson, test } from "./fixtures";
+import { exerciseSceneRecovery } from "./patientRecovery";
 import { clip, item, installPractice, testAudio } from "./patientVoice";
 
 for (const width of [360, 768, 1280]) {
@@ -605,4 +606,29 @@ test("a failed model can be retried without losing the active environment", asyn
   await expect(
     page.getByText(item.patient_text, { exact: true }),
   ).toBeVisible();
+});
+
+test("the 3D view recovers its camera and paused player after a lost graphics context", async ({
+  page,
+}) => {
+  const requests = await installPractice(page);
+  await page.goto("/practice/voice-task?session=demo");
+  await page.getByRole("radio", { name: /^Type/ }).check();
+  const draft = page.getByLabel("Written response", { exact: true });
+  await draft.fill("Keep my response.");
+  await page.getByRole("button", { name: "Show 3D patient" }).click();
+  const frame = page.locator(".patient-avatar-frame");
+  await frame.scrollIntoViewIfNeeded();
+  await expect(frame).toHaveAttribute("data-avatar-view", "ready", {
+    timeout: 18000,
+  });
+  await page.getByRole("button", { name: "Switch to audio" }).click();
+  await page.getByRole("button", { name: "Pause patient audio" }).click();
+  await page.locator("audio[controls]").evaluate((el: HTMLAudioElement) => {
+    el.currentTime = 3;
+    el.playbackRate = 1.25;
+  });
+  await exerciseSceneRecovery(page);
+  await expect(draft).toHaveValue("Keep my response.");
+  expect(requests.downloads).toBe(1);
 });

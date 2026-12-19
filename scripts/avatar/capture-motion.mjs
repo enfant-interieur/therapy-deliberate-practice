@@ -3,7 +3,12 @@
 import { resolve } from "node:path";
 import { line } from "./demo-line.mjs";
 
-export async function captureMotion(page, output, poses) {
+// The tour includes two seconds of establishing footage before the voice
+// and three two-second cutaways at the end. The uninterrupted take is the
+// Dialogue angle from start to finish. Neither edit changes the application.
+export async function captureMotion(page, output, mode) {
+  const poses = mode === "--poses",
+    tour = mode === "--tour";
   const info = await page.evaluate(
     async ({ line, poses }) => {
       const { rate, shapes, articulation, measureFrames } =
@@ -32,7 +37,7 @@ export async function captureMotion(page, output, poses) {
           return pose;
         },
       });
-      window.draw = (frame, time, shape) => {
+      window.draw = (frame, time, shape, voiced) => {
         const motion = shape
           ? {
               emphasis: 0.38,
@@ -42,7 +47,9 @@ export async function captureMotion(page, output, poses) {
                 shapes.map((k) => [k, Number(shape === k)]),
               ),
             }
-          : speech?.(time);
+          : voiced
+            ? speech?.(time)
+            : undefined;
         pending = { frame, time, motion };
         window.scene.invalidate();
       };
@@ -58,28 +65,40 @@ export async function captureMotion(page, output, poses) {
     { time: 4.9 },
     { time: 0 },
   ];
-  const frames = poses ? tests.length : Math.ceil(info.duration * fps);
+  const lead = tour ? 2 * fps : 0;
+  const end = lead + Math.ceil((info.duration ?? 0) * fps);
+  const frames = poses ? tests.length : end + (tour ? 6 * fps : 0);
   let shot;
   for (let i = 0; i < frames; i++) {
-    const { time, shape } = poses ? tests[i] : { time: i / fps };
+    const voiced = !poses && i >= lead && i < end;
+    const { time, shape } = poses
+      ? tests[i]
+      : { time: (i < lead ? i : i - lead) / fps };
     const next = poses
       ? "office-close"
-      : time < 1.7
-        ? "office-wide"
-        : time < 5.2
-          ? "office-close"
-          : time < 7.08
-            ? "grove-medium"
-            : time < 8.14
-              ? "bench-wide"
-              : time < 9.14
-                ? "oak-wide"
-                : "meadow-wide";
+      : !tour
+        ? "office-dialogue"
+        : i < lead
+          ? "office-wide"
+          : i >= end
+            ? ["bench-wide", "oak-wide", "meadow-wide"][
+                Math.floor((i - end) / (2 * fps))
+              ]
+            : time < 1.7
+              ? "office-dialogue"
+              : time < 5.2
+                ? "office-close"
+                : time < 7.08
+                  ? "grove-medium"
+                  : "ritual-wide";
     if (next !== shot) {
       await page.evaluate((parts) => window.display(...parts), next.split("-"));
       shot = next;
     }
-    await page.evaluate((args) => window.draw(...args), [i, time, shape]);
+    await page.evaluate(
+      (args) => window.draw(...args),
+      [i, time, shape, voiced],
+    );
     await page.waitForFunction(
       (i) => window.failed || window.lastFrame === i,
       i,

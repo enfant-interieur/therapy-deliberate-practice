@@ -106,6 +106,7 @@ export async function mountPatientScene(
         pan,
         tilt,
         set.accompanied,
+        state?.cameraTime ?? state?.time,
       );
       renderer.render(scene, camera);
       set.foreground(renderer, camera, state?.time ?? 0);

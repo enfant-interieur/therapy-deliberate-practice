@@ -17,6 +17,7 @@ import {
 } from "../../../apps/web/src/components/patient-avatar/scenery.ts";
 import {
   cameraGate,
+  dialogueDolly,
   framings,
 } from "../../../apps/web/src/components/patient-avatar/camera.ts";
 import { buildSeating } from "../../../apps/web/src/components/patient-avatar/seating.ts";
@@ -47,7 +48,7 @@ function mesh(geometry, name) {
     uv,
   };
 }
-function stage(id) {
+function stage(id, poses, fps) {
   const actor = new Group();
   placeSpeaker(actor, id);
   const room = buildScenery(id);
@@ -78,6 +79,7 @@ function stage(id) {
     position,
     scale: actor.scale.x,
     shots,
+    dolly: poses.map((_, i) => dialogueDolly(i / fps, actor)),
     light,
     meshes,
   };
@@ -119,7 +121,7 @@ export async function authoringData(channel) {
     poses,
     fps,
     lens,
-    sets: environments.map(stage),
+    sets: environments.map((id) => stage(id, poses, fps)),
     listeners,
     pivot: listenerPivot().toArray(),
   };

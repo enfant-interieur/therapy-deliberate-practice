@@ -171,30 +171,71 @@ it.each(environments)(
     for (const point of shoes) expect(point.y).toBeCloseTo(floor, 6);
     for (const aspect of [1.05, 1.22, 16 / 9, 1.79])
       for (const view of framings) {
-        for (const side of [-1, 1]) {
-          framePatient(
-            camera,
-            actor,
-            view,
-            aspect,
-            side * 0.038,
-            side * 0.015,
-            id === "ritual",
-          );
-          camera.updateMatrixWorld();
-          for (const p of view === "wide" ? [...shoes, crown] : [crown]) {
-            const q = p.clone().project(camera);
-            expect(Math.max(Math.abs(q.x), Math.abs(q.y))).toBeLessThan(0.998);
+        for (const side of [-1, 1])
+          for (const time of view === "dialogue" ? [0, 4.2, 8.4] : [0]) {
+            framePatient(
+              camera,
+              actor,
+              view,
+              aspect,
+              side * 0.038,
+              side * 0.015,
+              id === "ritual" || view === "dialogue",
+              time,
+            );
+            camera.updateMatrixWorld();
+            for (const p of view === "wide" ? [...shoes, crown] : [crown]) {
+              const q = p.clone().project(camera);
+              expect(Math.max(Math.abs(q.x), Math.abs(q.y))).toBeLessThan(
+                0.998,
+              );
+            }
+            for (const d of [2.15, 22]) {
+              const tl = project(0, 0, d).project(camera),
+                br = project(width, height, d).project(camera);
+              expect(tl.x).toBeLessThan(-1);
+              expect(tl.y).toBeGreaterThan(1);
+              expect(br.x).toBeGreaterThan(1);
+              expect(br.y).toBeLessThan(-1);
+            }
           }
-          for (const d of [2.15, 22]) {
-            const tl = project(0, 0, d).project(camera),
-              br = project(width, height, d).project(camera);
-            expect(tl.x).toBeLessThan(-1);
-            expect(tl.y).toBeGreaterThan(1);
-            expect(br.x).toBeGreaterThan(1);
-            expect(br.y).toBeLessThan(-1);
-          }
-        }
       }
+  },
+);
+
+it.each(environments)(
+  "slides past the listener in %s while holding the speaker's eyes in place",
+  (id) => {
+    const actor = new Group();
+    placeSpeaker(actor, id);
+    actor.updateMatrixWorld();
+    const eye = new Vector3(-0.018, 0.133, 0.071).applyMatrix4(
+      actor.matrixWorld,
+    );
+    const shoulder = new Vector3(-0.386, 0.05, lens.distance - 1.28);
+    const camera = new PerspectiveCamera(22, 1, 0.04, 28);
+    const sample = (time: number) => {
+      framePatient(camera, actor, "dialogue", 16 / 9, 0, 0, true, time);
+      camera.updateMatrixWorld();
+      const anchor = eye.clone().project(camera);
+      return {
+        x: anchor.x,
+        y: anchor.y,
+        near: shoulder.clone().project(camera).x,
+        z: camera.position.z,
+      };
+    };
+    const a = sample(0),
+      b = sample(4.2),
+      c = sample(8.4);
+    expect(c.x).toBeCloseTo(a.x, 7);
+    expect(c.y).toBeCloseTo(a.y, 7);
+    expect(Math.abs(c.near - a.near)).toBeGreaterThan(0.035);
+    expect(b.z).toBeCloseTo((c.z + a.z) * 0.5, 7);
+    expect(sample(120)).toEqual(c);
+    expect(sample(4.2)).toEqual(b);
+    expect(sample(0)).toEqual(a);
+    framePatient(camera, actor, "wide", 16 / 9, 0, 0, true, 8.4);
+    expect(camera.position.z).toBe(lens.distance);
   },
 );

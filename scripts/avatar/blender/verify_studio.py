@@ -38,6 +38,15 @@ for scene in scene_list:
         assert head.parent.rotation_euler.z < -0.07
         assert abs(guide.parent.location.x - (0.078 if dialogue else 0.0)) < 0.00001
     if dialogue:
+        if scene.frame_end > 1:
+            initial = scene.camera.location.copy()
+            focus = scene.camera.data.dof.focus_distance
+            scene.frame_set(scene.frame_end)
+            assert scene.camera.location.y > initial.y
+            assert scene.camera.data.dof.focus_distance < focus
+            assert abs(scene.camera.location.y - initial.y -
+                       (focus - scene.camera.data.dof.focus_distance)) < 1e-5
+            scene.frame_set(1)
         original = scene_list[int(scene.name[:2]) - 7]
         assert scene.world == original.world
         assert any(o == face or o.data == face.data for o in original.objects)

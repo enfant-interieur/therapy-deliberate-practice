@@ -88,6 +88,13 @@ export function useBackdrop(still: boolean, dialogue = false) {
     requested: request.id,
     loading: !failed && !current,
     failed,
+    dialogueFailed:
+      !!failed &&
+      failed === backdrop?.id &&
+      !!backdrop.seat &&
+      dialogue &&
+      !still &&
+      !backdrop.guide,
     choose: (id: Environment) => setRequest({ id }),
   };
 }

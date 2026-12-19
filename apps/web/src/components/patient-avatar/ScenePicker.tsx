@@ -31,6 +31,7 @@ export function ScenePicker({
   requested,
   loading,
   failed,
+  dialogueFailed,
   choose,
 }: ReturnType<typeof useBackdrop>) {
   const { t } = useTranslation();
@@ -80,9 +81,11 @@ export function ScenePicker({
         <span role="status">
           {pending
             ? t("scene.loading")
-            : failed
-              ? t("scene.failed", { place: t("scene.places." + failed) })
-              : ""}
+            : dialogueFailed
+              ? t("scene.dialogueFailed")
+              : failed
+                ? t("scene.failed", { place: t("scene.places." + failed) })
+                : ""}
         </span>
         {failed && (
           <button type="button" onClick={() => choose(failed)}>
