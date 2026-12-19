@@ -24,11 +24,11 @@ def world_tree(obj):
                                 [tuple(p.vertices) for p in obj.data.polygons])
 
 
-def verify_fit(scene, root):
+def verify_fit(scene, root, parts, graph):
     upholstery = next(o for o in scene.objects if o.name.endswith(' | Upholstery'))
     solid(upholstery)
-    seat = world_tree(upholstery)
-    hips = [world_tree(next(o for o in scene.objects if o.name.startswith(part)))
+    seat = world_tree(upholstery.evaluated_get(graph))
+    hips = [world_tree(parts[part])
             for part in ('SeatedDenim', 'CardiganAndTorso')]
     overlap = []
     # Sample a 10 mm grid through the hips, thighs and knees. Positive depth
@@ -48,49 +48,82 @@ def verify_fit(scene, root):
     depth = max(overlap)[0]
     support = sum(1 for d, x, z in overlap if d >= 0 and abs(x) < 16 and z < -8)
     assert support >= 40 and 0 < depth < 0.015, (scene.name, support, max(overlap))
-    print('Seat fit', scene.name, support, 'contacts', round(1000 * depth, 2), 'mm max', flush=True)
+    print('Seat fit', scene.name, root['patient'], support, 'contacts', round(1000 * depth, 2), 'mm max', flush=True)
 
 
 scene_list = list(bpy.data.scenes)
 assert len(scene_list) == 12
 assert all(image.packed_file for image in bpy.data.images if image.type == 'IMAGE' and image.source == 'FILE')
 assert all(sound.packed_file for sound in bpy.data.sounds)
+assert bpy.data.texts.get('Studio guide')
+actors = ['violet', 'malik', 'elise', 'kenji', 'nadia', 'rafael']
+source_meshes = {}
+verified = 0
 for scene in scene_list:
     bpy.context.window.scene = scene
-    scene.frame_set(1)
-    bpy.context.view_layer.update()
     cameras = [obj for obj in scene.objects if obj.type == 'CAMERA']
     dialogue = scene.name.endswith(' | Dialogue')
     assert len(cameras) == (1 if dialogue else 3)
     assert scene.camera.name.endswith('Dialogue' if dialogue else 'Wide')
-    shoes = next(obj for obj in scene.objects if obj.name.startswith('LacedShoes'))
-    if scene == scene_list[0]:
-        for part in ('LacedShoes', 'SeatedDenim', 'CardiganAndTorso', 'HandsAndFingers', 'BentSleeves'):
-            solid(next(obj for obj in scene.objects if obj.name == part))
-    if not dialogue:
-        verify_fit(scene, shoes.parent)
-    foot = [shoes.matrix_world @ p.co for p in shoes.data.vertices]
-    assert abs(min(p.z for p in foot) + 1.027) < 1e-4
-    if not dialogue:
-        assert all(0.0 < world_to_camera_view(scene, scene.camera, p).y < 1.0 for p in foot)
-    head = next(o for o in scene.objects if o.name.startswith('Head'))
-    assert head.parent.parent == shoes.parent
-    before = head.matrix_world.translation.copy()
-    face = next(o for o in scene.objects if o.name.startswith('Face.0') or o.name == 'Face')
-    assert len(face.data.shape_keys.key_blocks) == 35
-    if scene.frame_end > 1:
-        scene.frame_set(min(55, scene.frame_end))
-        assert (head.matrix_world.translation - before).length > 0.0005
-        assert max(k.value for k in face.data.shape_keys.key_blocks) > 0
-    scene.frame_set(1)
+    assert scene.render.use_single_layer
+    assert [layer['character_id'] for layer in scene.view_layers] == actors
     guide = next((o for o in scene.objects if o.name.endswith(' Clothing')), None)
     assert (guide is not None) == (dialogue or 'Shaman' in scene.name), scene.name
     if guide:
         for component in guide.parent.children:
             solid(component)
         assert not (guide.hide_render or guide.hide_viewport)
-        assert head.parent.rotation_euler.z < -0.07
         assert abs(guide.parent.location.x - (0.078 if dialogue else 0.0)) < 0.00001
+    for layer in scene.view_layers:
+        bpy.context.window.view_layer = layer
+        scene.frame_set(1)
+        layer.update()
+        patient = layer['character_id']
+        parts = {o['part']: o for o in layer.objects if 'part' in o}
+        assert len(parts) == 17 and parts['PatientPortrait']['patient'] == patient, (scene.name, patient)
+        assert {o['character_id'] for o in layer.objects if 'character_id' in o} == {patient}
+        if guide:
+            assert guide.name in layer.objects
+        shoes = parts['LacedShoes']
+        if scene == scene_list[0]:
+            for part in ('LacedShoes', 'SeatedDenim', 'CardiganAndTorso', 'HandsAndFingers', 'BentSleeves'):
+                solid(parts[part])
+            assert '_NECK' in parts['CardiganAndTorso'].data.attributes
+            assert '_SURFACE' in parts['Face'].data.color_attributes
+            source_meshes[patient] = parts['Face'].data
+        else:
+            assert parts['Face'].data == source_meshes[patient]
+        # Source objects on inactive view layers can retain an identity
+        # matrix. Read the render transforms from the evaluated dependency
+        # graph for this layer, including the placement around the feet.
+        graph = bpy.context.evaluated_depsgraph_get()
+        placed = {name: obj.evaluated_get(graph) for name, obj in parts.items()}
+        if not dialogue:
+            verify_fit(scene, placed['PatientPortrait'], placed, graph)
+        boots = placed['LacedShoes']
+        foot = [boots.matrix_world @ p.co for p in boots.data.vertices]
+        assert abs(min(p.z for p in foot) + 1.027) < 1e-4, patient
+        if not dialogue:
+            corners = (world_to_camera_view(scene, scene.camera.evaluated_get(graph), p) for p in foot)
+            assert all(0.0 < p.y < 1.0 and 0.0 < p.x < 1.0 for p in corners)
+        head = parts['Head']
+        assert head.parent.parent == shoes.parent
+        assert (head.parent.rotation_euler.z < -0.07) == bool(guide)
+        before = placed['Head'].matrix_world.translation.copy()
+        face = parts['Face']
+        assert len(face.data.shape_keys.key_blocks) == 35
+        crown = placed.get('Crown', placed.get('Waves'))
+        top = max((crown.matrix_world @ p.co for p in crown.data.vertices), key=lambda pt: pt.z)
+        for camera in cameras:
+            point = world_to_camera_view(scene, camera.evaluated_get(graph), top)
+            assert 0 < point.y < 1 and 0 < point.x < 1, (scene.name, patient, camera.name, point)
+            verified += 1
+        if scene.frame_end > 1:
+            scene.frame_set(min(55, scene.frame_end))
+            posed = head.evaluated_get(bpy.context.evaluated_depsgraph_get())
+            assert (posed.matrix_world.translation - before).length > 0.0005
+            assert max(k.value for k in face.data.shape_keys.key_blocks) > 0
+        scene.frame_set(1)
     if dialogue:
         if scene.frame_end > 1:
             initial = scene.camera.location.copy()
@@ -103,9 +136,12 @@ for scene in scene_list:
             scene.frame_set(1)
         original = scene_list[int(scene.name[:2]) - 7]
         assert scene.world == original.world
-        assert any(o == face or o.data == face.data for o in original.objects)
         assert any(o.name.endswith(' Upholstery') and o.name in original.objects for o in scene.objects)
     print('Verified', scene.name, len(cameras), 'cameras', scene.frame_end, 'frames', flush=True)
+
+assert len(set(source_meshes.values())) == len(actors)
+assert verified == 144, verified
+print('Verified', verified, 'shot and character combinations', flush=True)
 
 if '--' in sys.argv:
     folder = Path(sys.argv[sys.argv.index('--') + 1])
@@ -114,9 +150,15 @@ if '--' in sys.argv:
     if full:
         targets.remove('--full')
     for target in targets:
-        n, camera, time = target.split('-')
+        fields = target.split('-')
+        patient = fields.pop(0) if len(fields) == 4 else actors[0]
+        n, camera, time = fields
         scene = scene_list[int(n)-1]
         bpy.context.window.scene = scene
+        layer = next(layer for layer in scene.view_layers if layer['character_id'] == patient)
+        bpy.context.window.view_layer = layer
+        for entry in scene.view_layers:
+            entry.use = entry == layer
         scene.camera = next(o for o in scene.objects if o.type == 'CAMERA' and o.name.lower().endswith(camera))
         scene.frame_set(int(time))
         if not full:
@@ -124,4 +166,4 @@ if '--' in sys.argv:
             scene.render.resolution_percentage = 50
         scene.cycles.use_denoising = True
         scene.render.filepath = str(folder / (target + '.png'))
-        bpy.ops.render.render(write_still=True, scene=scene.name)
+        bpy.ops.render.render(write_still=True, scene=scene.name, layer=layer.name)

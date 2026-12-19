@@ -36,7 +36,9 @@ const source = await authoringData(
 );
 await writeFile(output, JSON.stringify(source));
 console.log(
-  source.poses.length,
+  source.cast.length,
+  "people",
+  source.cast[0].poses.length,
   "frames",
   source.sets.map((s) => [s.id, s.meshes.map((obj) => obj.faces.length / 3)]),
 );

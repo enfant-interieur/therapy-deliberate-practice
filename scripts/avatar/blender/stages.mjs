@@ -27,6 +27,10 @@ import {
   measureFrames,
   rate,
 } from "../../../apps/web/src/components/patient-avatar/articulation.ts";
+import {
+  characters,
+  characterName,
+} from "../../../apps/web/src/components/patient-avatar/cast.ts";
 import { expression } from "../../../apps/web/src/components/patient-avatar/expression.ts";
 import { line } from "../demo-line.mjs";
 
@@ -85,7 +89,11 @@ function stage(id, poses, fps) {
   };
 }
 export async function authoringData(channel) {
-  const poses = [],
+  const cast = characters.map((id) => ({
+      id,
+      name: characterName[id],
+      poses: [],
+    })),
     fps = 24;
   if (channel) {
     const source = {
@@ -100,13 +108,16 @@ export async function authoringData(channel) {
     if (!at) throw Error("Example audio analysis failed");
     for (let i = 0; i < Math.ceil((fps * source.length) / rate); i++) {
       const t = i / fps;
-      const face = expression(t, at(t), true);
-      const joint = posture.breathIn.map(
-        (v, i) =>
-          v * face.posture.breathIn +
-          posture.leanForward[i] * face.posture.leanForward,
-      );
-      poses.push({ ...face, joint });
+      const motion = at(t);
+      for (const person of cast) {
+        const face = expression(t, motion, true, person.id);
+        const joint = posture.breathIn.map(
+          (v, i) =>
+            v * face.posture.breathIn +
+            posture.leanForward[i] * face.posture.leanForward,
+        );
+        person.poses.push({ ...face, joint });
+      }
     }
   }
   const listeners = {};
@@ -118,10 +129,10 @@ export async function authoringData(channel) {
     Object.values(parts).forEach((shape) => shape.dispose());
   }
   return {
-    poses,
+    cast,
     fps,
     lens,
-    sets: environments.map((id) => stage(id, poses, fps)),
+    sets: environments.map((id) => stage(id, cast[0].poses, fps)),
     listeners,
     pivot: listenerPivot().toArray(),
   };

@@ -28,7 +28,8 @@ def groups(values, step):
 
 
 def surface(name, texture=None, vertex_color=False, unlit=False, gain=1.0,
-            roughness=0.72, cutout=False, contact=False, terrain=False):
+            roughness=0.72, cutout=0, contact=False, terrain=False,
+            tissue=None, portrait=None):
     mat = bpy.data.materials.new(name)
     if bpy.app.version < (5, 0, 0):
         mat.use_nodes = True
@@ -56,7 +57,7 @@ def surface(name, texture=None, vertex_color=False, unlit=False, gain=1.0,
         if cutout:
             threshold = node('Math', -435, -300)
             threshold.operation = 'GREATER_THAN'
-            threshold.inputs[1].default_value = 0.43
+            threshold.inputs[1].default_value = float(cutout)
             connect(tex.outputs['Alpha'], threshold.inputs[0])
             connect(threshold.outputs[0], bsdf.inputs['Alpha'])
     if vertex_color:
@@ -71,12 +72,100 @@ def surface(name, texture=None, vertex_color=False, unlit=False, gain=1.0,
             color = modulate.outputs[0]
         else:
             color = paint.outputs[0]
+    if tissue == 'KnitCollar':
+        # The GLB carries a second, blended projection for the exposed neck.
+        attr = node('Attribute', -1240, -490)
+        attr.attribute_name = '_NECK'
+        split = node('SeparateXYZ', -1040, -490)
+        connect(attr.outputs['Vector'], split.inputs[0])
+        vertical = node('Math', -850, -510)
+        vertical.operation = 'SUBTRACT'
+        vertical.inputs[0].default_value = 1.0
+        connect(split.outputs['Y'], vertical.inputs[1])
+        uv = node('CombineXYZ', -660, -440)
+        connect(split.outputs['X'], uv.inputs['X'])
+        connect(vertical.outputs[0], uv.inputs['Y'])
+        neck = node('TexImage', -471, -400)
+        neck.image = portrait
+        neck.extension = 'EXTEND'
+        connect(uv.outputs[0], neck.inputs['Vector'])
+        weight = node('MapRange', -233, -358)
+        weight.interpolation_type = 'SMOOTHSTEP'
+        weight.inputs['To Max'].default_value = 0.92
+        connect(split.outputs['Z'], weight.inputs[0])
+        mix = node('MixRGB', 18, -200)
+        connect(weight.outputs[0], mix.inputs[0])
+        connect(color, mix.inputs[1])
+        connect(neck.outputs[0], mix.inputs[2])
+        color = mix.outputs[0]
     if gain != 1 and color is not None:
         scale = node('VectorMath', -120, 100)
         scale.operation = 'SCALE'
         scale.inputs['Scale'].default_value = gain
         connect(color, scale.inputs[0])
         color = scale.outputs[0]
+    if tissue == 'Complexion':
+        # Work in metres. Prevent blue or green light travelling as far as
+        # red in the dermis. The lip and oil masks travel with the skin.
+        bsdf.inputs['Subsurface Weight'].default_value = 0.17
+        bsdf.inputs['Subsurface Scale'].default_value = 0.0018
+        bsdf.inputs['Subsurface Radius'].default_value = (1, 0.52, 0.24)
+        bsdf.subsurface_method = 'RANDOM_WALK_SKIN'
+        bsdf.inputs['Subsurface IOR'].default_value = 1.4
+        bsdf.inputs['Specular IOR Level'].default_value = 0.34
+        masks = node('VertexColor', -740, -495)
+        masks.layer_name = '_SURFACE'
+        parts = node('SeparateColor', -530, -475)
+        connect(masks.outputs['Color'], parts.inputs[0])
+        lip = node('Math', -325, -475)
+        lip.operation = 'MULTIPLY_ADD'
+        lip.inputs[1].default_value = -0.233
+        lip.inputs[2].default_value = 0.66
+        connect(parts.outputs[0], lip.inputs[0])
+        oil = node('Math', -100, -494)
+        oil.operation = 'MULTIPLY_ADD'
+        oil.inputs[1].default_value = -0.14
+        connect(parts.outputs[1], oil.inputs[0])
+        connect(lip.outputs[0], oil.inputs[2])
+        connect(oil.outputs[0], bsdf.inputs['Roughness'])
+        # The fourth channel also identifies the tapered individual lashes.
+        lash = node('MapRange', -128, -135)
+        lash.interpolation_type = 'SMOOTHSTEP'
+        lash.inputs['From Min'].default_value = 0.55
+        lash.inputs['From Max'].default_value = 0.95
+        lash.inputs['To Min'].default_value = 1
+        lash.inputs['To Max'].default_value = 0.26
+        connect(masks.outputs['Alpha'], lash.inputs[0])
+        tint = node('VectorMath', 113, 54)
+        tint.operation = 'SCALE'
+        connect(lash.outputs[0], tint.inputs['Scale'])
+        connect(color, tint.inputs[0])
+        color = tint.outputs[0]
+    elif tissue == 'Iris':
+        bsdf.inputs['Coat Weight'].default_value = 0.34
+        bsdf.inputs['Coat IOR'].default_value = 1.376
+        bsdf.inputs['Coat Roughness'].default_value = 0.13
+    elif tissue == 'Hair':
+        bsdf.inputs['Anisotropic'].default_value = 0.55
+        bsdf.inputs['Anisotropic Rotation'].default_value = 0.25
+        tangent = node('Tangent', -115, -436)
+        tangent.direction_type = 'UV_MAP'
+        connect(tangent.outputs[0], bsdf.inputs['Tangent'])
+    elif tissue in ('Knit', 'KnitCollar'):
+        bsdf.inputs['Sheen Weight'].default_value = 0.067
+        bsdf.inputs['Sheen Roughness'].default_value = 0.68
+    elif tissue == 'Fingers':
+        bsdf.inputs['Subsurface Weight'].default_value = 0.095
+        bsdf.inputs['Subsurface Radius'].default_value = (1, 0.52, 0.24)
+        bsdf.inputs['Subsurface Scale'].default_value = 0.0016
+
+    if tissue in ('Complexion', 'Knit', 'KnitCollar', 'Fingers', 'Leather') and texture:
+        # Texture relief is intentionally limited to a fraction of a millimetre.
+        bump = node('Bump', 162, -682)
+        bump.inputs['Distance'].default_value = 0.00016 if tissue == 'Complexion' else 0.00036
+        bump.inputs['Strength'].default_value = 0.23
+        connect(tex.outputs['Color'], bump.inputs['Height'])
+        connect(bump.outputs['Normal'], bsdf.inputs['Normal'])
     if terrain:
         # Preserve the light in the environment plate while allowing shoes,
         # furniture and nearby grass to occlude the light reaching the ground.
@@ -123,42 +212,63 @@ def surface(name, texture=None, vertex_color=False, unlit=False, gain=1.0,
     return mat
 
 
-def prepare_actor(objects, poses):
+def prepare_actor(objects, person):
+    """Build one reusable performance and tag parts before linking the sets."""
+    poses = person['poses']
     materials = {}
-    head = next(o for o in objects if o.name == 'Head')
-    rest = (-0.014, -0.16, 0.156)
-    assert head_rotation(*rest).rotation_difference(head.rotation_quaternion).angle < 0.001
+    for obj in objects:
+        obj['part'] = obj.name.split('.')[0]
+        obj['character_id'] = person['id']
+        obj.name = person['name'] + ' | ' + obj['part']
+    head = next(o for o in objects if o['part'] == 'Head')
+    root = next(o for o in objects if o['part'] == 'PatientPortrait')
+    assert root['patient'] == person['id']
+    rest = tuple(head['restEuler'])
+    origin = head.location.copy()
     head.rotation_mode = 'QUATERNION'
+    assert head_rotation(*rest).rotation_difference(head.rotation_quaternion).angle < 0.001
+
+    def image_for(src):
+        return next((n.image for n in src.node_tree.nodes if n.type == 'TEX_IMAGE'), None)
+
+    face = next(o for o in objects if o['part'] == 'Face')
+    portrait = image_for(face.data.materials[0])
+    assert portrait is not None and '_SURFACE' in face.data.color_attributes
     for obj in objects:
         if obj.type != 'MESH':
             continue
         src = obj.data.materials[0]
         mat_name = src.name.split('.')[0]
-        if src not in materials:
-            image = next((n.image for n in src.node_tree.nodes if n.type == 'TEX_IMAGE'), None)
-            roughness = {'Knit': 0.94, 'Iris': 0.29, 'VioletLocks': 0.64}
-            gain = {'Complexion': 0.88, 'Iris': 0.88, 'Enamel': 0.69, 'VioletLocks': 0.90}
-            materials[src] = surface(
-                'Studio | ' + src.name, image, bool(obj.data.color_attributes),
-                mat_name in ('Enamel', 'Oral'), gain.get(mat_name, 1.0),
-                roughness.get(mat_name, 0.73), mat_name == 'VioletLocks')
-        obj.data.materials[0] = materials[src]
-        if obj.name in ('Flyaways', 'FaceFramingLayers'):
+        part = obj['part']
+        tissue = {'HandsAndFingers': 'Fingers', 'LacedShoes': 'Leather'}.get(part, mat_name)
+        key = (src, tissue)
+        if key not in materials:
+            roughness = {'Knit': 0.92, 'KnitCollar': 0.88, 'Leather': 0.62,
+                         'Fingers': 0.67, 'Iris': 0.29, 'Hair': 0.61}
+            gain = {'Complexion': 0.88, 'Iris': 0.88, 'Enamel': 0.69, 'Hair': 0.90}
+            cutout = 0.43 if person['id'] == 'violet' else 0.245
+            materials[key] = surface(
+                person['name'] + ' | ' + tissue, image_for(src), 'Color' in obj.data.color_attributes,
+                mat_name in ('Enamel', 'Oral'), gain.get(tissue, 1.0),
+                roughness.get(tissue, 0.73), cutout if mat_name == 'Hair' else 0,
+                tissue=tissue, portrait=portrait)
+        obj.data.materials[0] = materials[key]
+        if part in ('Flyaways', 'FaceFramingLayers', 'TempleLayers'):
             obj.visible_shadow = False
         if obj.data.shape_keys:
             keys = obj.data.shape_keys.key_blocks
-            if obj.name == 'Face':
+            if part == 'Face':
                 assert len(keys) == 35 and 'viseme_TH' in keys
             for k in list(keys)[1:]:
                 for frame, pose in enumerate(poses, 1):
                     value = pose['weights'].get(k.name, pose['posture'].get(k.name))
                     assert value is not None, k.name
-                    if obj.name == 'Incisors' and k.name == 'jawOpen':
+                    if part == 'Incisors' and k.name == 'jawOpen':
                         value += pose['lowerJaw']
                     k.value = value
                     k.keyframe_insert('value', frame=frame, group=k.name)
     for frame, pose in enumerate(poses, 1):
-        head.location = axes(pose['joint'])
+        head.location = origin + Vector(axes(pose['joint']))
         head.rotation_quaternion = head_rotation(
             rest[0] + pose['pitch'], rest[1] + pose['yaw'], rest[2] + pose['roll'])
         head.keyframe_insert('location', frame=frame, group='Neck')
@@ -197,7 +307,7 @@ def set_piece(scene, info, part, images, observer=None, optics=None):
     obj = object_in(scene, name, mesh)
     if observer:
         image = bpy.data.images.load(str(images / (observer + '.png')), check_existing=True)
-        material = surface(name, image, True, cutout=True)
+        material = surface(name, image, True, cutout=0.43)
         obj.visible_shadow = False
         for polygon in mesh.polygons:
             polygon.use_smooth = True
@@ -301,6 +411,53 @@ def seated_listener(scene, data, setting, count, references, dialogue):
                 obj.keyframe_insert('rotation_euler', frame=frame, group='Listening')
 
 
+def import_cast(source, people, scene):
+    actors = []
+    for person in people:
+        previous = set(scene.objects)
+        result = bpy.ops.import_scene.gltf(filepath=str(source / (person['id'] + '.glb')))
+        assert 'FINISHED' in result
+        objects = [obj for obj in scene.objects if obj not in previous]
+        prepare_actor(objects, person)
+        parents = {obj: obj.parent for obj in objects}
+        actors.append((person, parents))
+    return actors
+
+
+def cast_layers(scene, actors, index, setting, accompanied):
+    # A view layer excludes five collections. The set and foreground remain
+    # linked and the head actions and expression meshes are shared across sets.
+    collections = []
+    for person, parents in actors:
+        label = person['name']
+        group = bpy.data.collections.new(scene.name[:2] + ' | ' + label)
+        scene.collection.children.link(group)
+        collections.append(group)
+        copies = {o: (o.copy() if index else o) for o in parents}
+        for obj, clone in copies.items():
+            if not index:
+                for parent in list(obj.users_collection):
+                    parent.objects.unlink(obj)
+            group.objects.link(clone)
+            clone.parent = copies.get(parents[obj])
+            if obj['part'] == 'PatientPortrait':
+                clone.scale = (setting['scale'],) * 3
+                clone.location = axes(setting['position'])
+        head = next(o for o in copies.values() if o['part'] == 'Head')
+        attention = bpy.data.objects.new(label + ' | Eye line', None)
+        group.objects.link(attention)
+        attention.parent = head.parent
+        head.parent = attention
+        attention.rotation_euler.z = -0.076 if accompanied else 0.0
+    for i, (person, _) in enumerate(actors):
+        layer = scene.view_layers.new(person['name']) if i else scene.view_layers[0]
+        layer.name = person['name']
+        layer['character_id'] = person['id']
+        for j, group in enumerate(collections):
+            layer.layer_collection.children[group.name].exclude = j != i
+    scene.render.use_single_layer = True
+
+
 def main():
     source, output, *plates = [Path(v).resolve() for v in sys.argv[sys.argv.index('--') + 1:]]
     assert len(plates) <= 1, 'Expected assets folder, output file and optionally original plates'
@@ -308,11 +465,11 @@ def main():
     images = plates[0] if plates else Path(__file__).resolve().parents[3] / 'apps/web/public/avatars/scenes'
     optics = data['lens'] if plates else None
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    bpy.ops.import_scene.gltf(filepath=str(source / 'Violet.glb'))
     first = bpy.context.scene
-    actor = list(first.objects)
-    prepare_actor(actor, data['poses'])
-    parents = {obj: obj.parent for obj in actor}
+    cast = data['cast']
+    actors = import_cast(source, cast, first)
+    frames = len(cast[0]['poses'])
+    assert all(len(person['poses']) == frames for person in cast)
     names = ['Consulting room', 'Cedar grove', 'Shaman', 'Lakeside bench', 'Oak tree', 'Meadow']
     # Dialogue has a separate scene with the same set, lighting and linked
     # performance. This works when the file is opened with auto-execution
@@ -323,14 +480,10 @@ def main():
     for index, (i, setting, dialogue) in enumerate(setups):
         scene = bpy.data.scenes.new(names[i]) if index else first
         scene.name = f'{index + 1:02} {names[i]}' + (' | Dialogue' if dialogue else '')
-        copies = {o: (o.copy() if index else o) for o in actor}
-        for obj, clone in copies.items():
-            if index:
-                scene.collection.objects.link(clone)
-                clone.parent = copies.get(parents[obj])
-            if obj.name == 'VioletPortrait':
-                clone.scale = (setting['scale'],) * 3
-                clone.location = axes(setting['position'])
+        # New scenes allocate their first layer collection on activation.
+        bpy.context.window.scene = scene
+        two_shot = dialogue or setting['id'] == 'ritual'
+        cast_layers(scene, actors, index, setting, two_shot)
         if dialogue:
             world, pieces = sets[i]
             scene.world = world
@@ -342,17 +495,9 @@ def main():
             pieces.extend(o for o in scene.objects if o.type == 'LIGHT')
             sets[i] = (scene.world, pieces)
         cameras(scene, setting, data['lens'], dialogue)
-        two_shot = dialogue or setting['id'] == 'ritual'
         if two_shot:
             refs = Path(__file__).resolve().parents[1] / 'reference'
-            seated_listener(scene, data, setting, len(data['poses']), refs, dialogue)
-        head = copies[next(o for o in actor if o.name == 'Head')]
-        head.rotation_mode = 'QUATERNION'
-        # Use a separate parent so all copies retain the linked head action.
-        attention = object_in(scene, 'Look toward listener', None)
-        attention.parent = head.parent
-        head.parent = attention
-        attention.rotation_euler.z = -0.076 if two_shot else 0.0
+            seated_listener(scene, data, setting, frames, refs, dialogue)
         scene.view_settings.view_transform = 'Standard'
         scene.render.engine = 'CYCLES'
         scene.cycles.samples = 32
@@ -363,13 +508,20 @@ def main():
         scene.render.fps = data['fps']
         scene.render.use_sequencer = False
         scene.frame_start = 1
-        scene.frame_end = max(1, len(data['poses']))
-        if data['poses'] and (source / 'example.wav').exists():
+        scene.frame_end = max(1, frames)
+        if frames and (source / 'example.wav').exists():
             editor = scene.sequence_editor_create()
             editor.strips.new_sound('Synthetic example', str(source / 'example.wav'), 1, 1)
         scene.frame_set(1)
         print(scene.name, len(scene.objects), scene.frame_end, flush=True)
     bpy.context.window.scene = first
+    bpy.context.window.view_layer = first.view_layers[0]
+    bpy.data.texts.new('Studio guide').write(
+        'Select a location from the Scene menu, then select the speaker in View Layer.\n'
+        'The first six scenes have Wide, Medium and Close cameras. The last six open in Dialogue.\n'
+        'Use Rendered mode for Cycles lighting and depth of field. F12 renders the active layer.\n'
+        'Play or scrub the timeline to see the sample performance. Each speaker has one set of linked actions.\n'
+        'For a command-line render select a layer explicitly. Verification examples are in scripts/avatar/README.md.\n')
     bpy.ops.object.select_all(action='DESELECT')
     for area in bpy.context.screen.areas:
         if area.type == 'VIEW_3D':
