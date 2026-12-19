@@ -176,20 +176,39 @@ outside the public directory.
 
 ## Edit the packed project in Blender
 
-In Blender 5.3 select the location in **Scene** and the speaker in **View Layer**.
+In Blender 5.3 choose a comparison scene or a voiced performance from
+**Scene**. In the comparison scenes, pick the patient in **View Layer**.
 Scenes 01–06 have Wide, Medium and Close cameras. Scenes 07–12 contain linked
 sets and the moving Dialogue camera. Switch to the active camera, select
 Rendered shading and scrub the timeline. F12 renders the selected layer.
-Linked actions give all six characters the same single synthetic line with
-individual nonverbal movement. The embedded `Studio guide` is ordinary text.
-Automatic script execution can remain off.
+Linked actions give all six characters the same synthetic line with
+individual nonverbal movement. In two-person scenes the **Eye line**
+modifier adds the gaze offset after the linked animation. Its **Amount**
+control is editable. Automatic script execution can remain off.
+
+Scenes 13–24 are individual performances. Each has one patient, one
+language, its own audio, independent animation and a transcript under
+**Scene Properties → Custom Properties → line**. Solo compositions
+begin wide and cut to a closer camera at the second timeline marker.
+Dialogue compositions use a continuous move. The embedded `Studio guide`
+explains the controls.
+
+| Patient | English scene | French scene | Setting |
+| --- | --- | --- | --- |
+| Violet | 13 | 14 | Office |
+| Malik | 15 | 16 | Meadow |
+| Élise | 17 | 18 | Forest |
+| Kenji | 19 | 20 | Oak |
+| Nadia | 21 | 22 | Bench |
+| Rafael | 23 | 24 | Shaman |
 
 The exporter below takes the editable GLBs from `$WORK/blender`. It writes
 the set geometry, per-person animation and six floating-point environment
 maps. Pass the original plate directory for lossless textures, or omit it to
-use the compact web textures. Omitting `line.raw` from the exporter builds
-a static project. A new performance needs the corresponding words and
-language in the export script. Blender uses Cycles lighting and lens depth of
+use the compact web textures. Omit the final examples directory to build
+only the 12 comparison scenes. Omit both audio arguments for a static
+project. Changing the audio requires matching transcripts in
+`demo-line.mjs` and `demo-cast.mjs`. Blender uses Cycles lighting and lens depth of
 field. The web shaders approximate those effects and include a separate
 pattern for sunlight through leaves.
 
@@ -197,7 +216,7 @@ pattern for sunlight through leaves.
 STUDIO="$WORK/blender"
 cp "$ART/clips/line.wav" "$STUDIO/example.wav"
 ffmpeg -i "$STUDIO/example.wav" -ac 1 -ar 16000 -f f32le "$STUDIO/line.raw"
-node scripts/avatar/blender/export.mjs "$STUDIO/sets.json" "$STUDIO/line.raw"
+node scripts/avatar/blender/export.mjs "$STUDIO/sets.json" "$STUDIO/line.raw" "$ART/examples"
 blender --background --factory-startup --disable-autoexec --python-exit-code 1 \
   --python scripts/avatar/blender/create_studio.py -- \
   "$STUDIO" "$STUDIO/Therapy-Studio.blend" "$PLATES"
@@ -208,7 +227,11 @@ blender --background --factory-startup --disable-autoexec "$STUDIO/Therapy-Studi
 ```
 
 Use `person-scene-camera-frame`, with scene and frame starting at one.
-Omit `--full` for fast proofs. The verification script opens the packed file
+In scenes 13–24, use `13-active-189` or `20-active-169` to follow the
+timeline camera. Omit `--full` for fast proofs. The verifier checks the
+packed sound hashes and per-take camera changes. Keeping `sets.json`
+beside the project during verification also checks all 34 facial controls
+against the web animation at every frame. The script opens the packed file
 and checks 144 compositions, layer isolation, lighting, closed geometry,
 planted feet, motion, focus and support under the hips. It samples the seat
 every centimetre. For a new Shaman location thumbnail, render

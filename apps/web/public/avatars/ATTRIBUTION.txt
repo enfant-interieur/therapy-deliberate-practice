@@ -17,4 +17,12 @@ sources, prompts and build notes are in scripts/avatar.
 Each web character uses glTF 2.0 with Meshopt compression, embedded WebP
 textures, 34 facial controls and three posture controls. Still scenes are
 renders of the same web models and settings. The two forest views share
-the same landscape and seat.
+the same landscape and seat. Soft directional fill is derived from the
+original setting images. The Shaman thumbnail is a Blender render of the
+foreground guide and empty seat.
+
+The local speech profile was fitted offline to synthetic English and
+French audio generated with Kokoro. Wav2Vec2 phoneme estimates supplied
+training targets. The application ships the compact fitted profile.
+The original voice and recognition models stay outside the web bundle.
+Training sources and measurements accompany the art archive.
