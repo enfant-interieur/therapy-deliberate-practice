@@ -114,7 +114,12 @@ export async function capturePreview(browser, output) {
     await expect(voice).toHaveJSProperty("currentTime", paused);
     await expect(voice).toHaveAttribute("src", initialSource);
     const load = page.locator(".preview-load");
-    if (await load.count()) {
+    const examples = await page
+      .locator(".preview-line")
+      .getAttribute("data-examples");
+    expect(["cast", "single"]).toContain(examples);
+    if (examples === "cast") {
+      await expect(load).toBeVisible();
       // The held line can be resumed even after changing actors and language.
       // Load the new example now, then exercise all remaining voices at rest.
       await load.click();
@@ -151,6 +156,8 @@ export async function capturePreview(browser, output) {
       console.log(
         "12 distinct English and French examples decoded with matching transcript and character",
       );
+    } else {
+      await expect(load).toHaveCount(0);
     }
     expect(errors).toEqual([]);
     expect(requests).toEqual([]);

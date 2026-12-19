@@ -115,7 +115,10 @@ function Preview() {
             }}
           />
         </PatientInteraction>
-        <section className="preview-line">
+        <section
+          className="preview-line"
+          data-examples={EXAMPLE_CAST ? "cast" : "single"}
+        >
           <div className="preview-line-heading">
             <h2 className="studio-eyebrow">
               {fr ? "Réplique" : "Patient line"}
