@@ -25,6 +25,8 @@
     "retry": "Try again",
     "expand": "Enter full screen",
     "collapse": "Exit full screen",
+    "showControls": "Show scene controls",
+    "hideControls": "Hide scene controls",
     "expandError": "Full screen is unavailable in this browser.",
     "retry3d": "Retry 3D",
     "noSync": "Audio only · lip sync unavailable"

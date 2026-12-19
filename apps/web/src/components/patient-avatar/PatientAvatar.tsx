@@ -1,6 +1,6 @@
 import { useEffect, useRef, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useFullscreen } from "../minigames/hooks/useFullscreen";
+import { useStageScreen } from "./useStageScreen";
 import { PatientPlayback } from "./PatientPlayback";
 import { usePatientStage } from "./usePatientStage";
 import { framings, type Framing } from "./camera";
@@ -64,8 +64,11 @@ export function AvatarStage({
     );
   }
   const [stage, setStage] = useState<HTMLDivElement | null>(null);
-  const { isFullscreen, isSupported, toggle } = useFullscreen(stage);
-  const [failed, setFailed] = useState(false);
+  const { expanded, windowed, compact, toggle, toggleControls, failed } =
+    useStageScreen(stage);
+  const controlsLabel = t(
+    compact ? "scene.showControls" : "scene.hideControls",
+  );
   const status =
     picker.failed && !backdrop
       ? t("scene.chooseAnother")
@@ -75,7 +78,16 @@ export function AvatarStage({
           : t("practice.avatar.speaking")
         : t("practice.avatar." + view);
   return (
-    <div ref={setStage} className="patient-stage" data-expanded={isFullscreen}>
+    <div
+      ref={setStage}
+      className="patient-stage"
+      data-expanded={expanded}
+      data-windowed={windowed || undefined}
+      data-compact={compact || undefined}
+      role={windowed ? "dialog" : undefined}
+      aria-label={windowed ? t("practice.avatar.label") : undefined}
+      aria-modal={windowed || undefined}
+    >
       <div
         className="patient-avatar-frame"
         data-avatar-view={view}
@@ -111,16 +123,13 @@ export function AvatarStage({
             />
           )}
         </div>
-        {stage && isSupported && (
+        {stage && (
           <button
             type="button"
             className="patient-expand"
-            aria-label={t(isFullscreen ? "scene.collapse" : "scene.expand")}
-            title={t(isFullscreen ? "scene.collapse" : "scene.expand")}
-            onClick={() => {
-              setFailed(false);
-              void toggle().catch(() => setFailed(true));
-            }}
+            aria-label={t(expanded ? "scene.collapse" : "scene.expand")}
+            title={t(expanded ? "scene.collapse" : "scene.expand")}
+            onClick={() => void toggle()}
           >
             <svg
               width="20"
@@ -135,11 +144,43 @@ export function AvatarStage({
             >
               <path
                 d={
-                  isFullscreen
+                  expanded
                     ? "M3 9h6V3m6 0v6h6M3 15h6v6m6 0v-6h6"
                     : "M9 3H3v6m18 0V3h-6M3 15v6h6m6 0h6v-6"
                 }
               />
+            </svg>
+          </button>
+        )}
+        {expanded && (
+          <button
+            type="button"
+            className="patient-options"
+            aria-label={controlsLabel}
+            title={controlsLabel}
+            aria-expanded={!compact}
+            onClick={toggleControls}
+          >
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              {compact ? (
+                <>
+                  <path d="M3 7h4m5 0h9M3 17h10m5 0h3" />
+                  <circle cx="9.5" cy="7" r="2.5" />
+                  <circle cx="15.5" cy="17" r="2.5" />
+                </>
+              ) : (
+                <path d="M3 5h18v14H3zM7 15l5-5 5 5" />
+              )}
             </svg>
           </button>
         )}

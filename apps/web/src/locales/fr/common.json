@@ -25,6 +25,8 @@
     "retry": "Réessayer",
     "expand": "Passer en plein écran",
     "collapse": "Quitter le plein écran",
+    "showControls": "Afficher les réglages de la scène",
+    "hideControls": "Masquer les réglages de la scène",
     "expandError": "Le plein écran est indisponible dans ce navigateur.",
     "retry3d": "Relancer la 3D",
     "noSync": "Audio seul · synchronisation labiale indisponible"

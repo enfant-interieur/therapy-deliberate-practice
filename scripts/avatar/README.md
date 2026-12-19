@@ -22,6 +22,12 @@ sideways and 6 mm up over 8.4 seconds. Lens shift keeps the eyes in position.
 The move settles once. Pause holds the frame and seek retrieves a pose
 directly from the media clock.
 
+The expand button uses native full screen when available. In mobile and
+embedded browsers without that capability it expands in the current window.
+In short landscape views only the picture, transport and voice disclosure
+remain visible. The controls button restores appearance, framing, playback
+options and settings. Escape or the exit button returns to the draft.
+
 ## Geometry and light
 
 The runtime in `apps/web/src/components/patient-avatar` uses Three.js,
@@ -156,7 +162,7 @@ npm run lint -w apps/web
 npm test -w apps/web
 npm run build -w apps/web
 (cd apps/web && ../../node_modules/.bin/playwright test \
-  patientCast.spec.ts patientPlayback.spec.ts --workers=1)
+  patientCast.spec.ts patientPlayback.spec.ts patientScreen.spec.ts --workers=1)
 cp "$ART/clips/line.wav" "$WORK/practice/narration.wav"
 node scripts/avatar/render-scenes.mjs "$WORK/practice" 5187 --practice
 node scripts/avatar/preview/build.mjs "$ART/examples" "$WORK/review/Therapy-3D-Preview.html"

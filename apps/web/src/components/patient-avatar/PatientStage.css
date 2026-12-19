@@ -71,7 +71,8 @@
 .patient-image canvas.is-ready {
   opacity: 1;
 }
-.patient-expand {
+.patient-expand,
+.patient-options {
   position: absolute;
   right: 0.7rem;
   top: 0.7rem;
@@ -85,7 +86,11 @@
   border: 1px solid #ffffff55;
   border-radius: 50%;
 }
-.patient-expand:hover {
+.patient-options {
+  right: 3.95rem;
+}
+.patient-expand:hover,
+.patient-options:hover {
   background: #101116da;
 }
 .patient-camera {
@@ -257,6 +262,22 @@
 .patient-scene-options > [role="status"]:empty {
   display: none;
 }
+/* Full-viewport fallback for mobile browsers without element full screen. */
+html:has(.patient-stage[data-windowed]),
+body:has(.patient-stage[data-windowed]) {
+  overflow: hidden;
+}
+.patient-stage[data-windowed] {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  border: 0;
+  color: var(--studio-paper);
+  margin: 0;
+  max-height: none;
+  max-width: none;
+  overscroll-behavior: contain;
+}
 .patient-stage[data-expanded="true"] {
   width: 100%;
   height: 100%;
@@ -347,10 +368,14 @@
     gap: 0.5rem;
   }
 
-  .patient-expand {
+  .patient-expand,
+  .patient-options {
     top: 0.45rem;
     left: 0.45rem;
     right: auto;
+  }
+  .patient-options {
+    left: 3.7rem;
   }
   .patient-location-image {
     border-radius: 0.45rem;
@@ -526,5 +551,67 @@
   .patient-face svg {
     background: Highlight;
     color: HighlightText;
+  }
+}
+
+/* In a short viewport keep the complete shot and a single transport.
+   The other tools remain in place and can be reopened over the same take. */
+.patient-stage[data-compact] {
+  background: #090909;
+  justify-content: center;
+}
+.patient-stage[data-compact]
+  :is(
+    .patient-camera:not(:has(button)),
+    .patient-characters,
+    .patient-scenes,
+    .patient-listening,
+    .patient-text-mode
+  ) {
+  display: none;
+}
+.patient-stage[data-compact] .patient-avatar-frame {
+  min-height: 0;
+  max-height: 102vw;
+  flex: 1 1 0;
+}
+.patient-stage[data-compact]
+  .patient-avatar-frame:is(
+    [data-framing="dialogue"],
+    [data-environment="ritual"][data-framing="wide"]
+  ) {
+  max-height: 66vw;
+}
+.patient-stage[data-compact] .patient-stage-tools {
+  flex: none;
+  display: block;
+  padding: 0.38rem clamp(0.55rem, 3vw, 1.2rem);
+  max-width: 68rem;
+}
+.patient-stage[data-compact] .patient-playback {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem 1.1rem;
+  margin: 0;
+  flex-wrap: wrap;
+}
+.patient-stage[data-compact] .patient-transport {
+  flex: 1 1 19rem;
+  min-width: 0;
+  margin: 0;
+}
+.patient-stage[data-compact] .patient-voice-mode {
+  color: #d1d0ce;
+  flex: auto;
+  font-size: 0.8rem;
+}
+.patient-stage[data-compact] .patient-transport ~ .patient-voice-mode {
+  flex: initial;
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  .patient-stage[data-expanded="true"]:not([data-compact])
+    .patient-avatar-frame {
+    min-height: 40dvh;
+    flex-basis: 45dvh;
   }
 }
