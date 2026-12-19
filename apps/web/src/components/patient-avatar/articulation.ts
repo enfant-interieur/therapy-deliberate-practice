@@ -1,3 +1,4 @@
+import { bandCount, acousticScores, melSpectrum } from "./speechFeatures";
 import { speechHints, type Cue, type Hint } from "./speechHints";
 
 export const rate = 16000;
@@ -90,16 +91,22 @@ export function measureFrames(buffer: Samples) {
     }
   }
   const levels = volume.slice().sort();
-  const ceiling = Math.max(0.012, levels[Math.floor(levels.length * 0.96)]);
+  const ceiling = Math.max(
+    0.012,
+    levels[Math.floor(levels.length * 0.96)] ?? 0,
+  );
   const floor = Math.max(
     0.0015,
     ceiling * 0.021,
-    Math.min(ceiling * 0.14, levels[Math.floor(levels.length * 0.08)] * 1.75),
+    Math.min(
+      ceiling * 0.14,
+      (levels[Math.floor(levels.length * 0.08)] ?? 0) * 1.75,
+    ),
   );
   return { volume, strongest, ceiling, floor };
 }
 
-function spectrumReader() {
+function spectrumReader(ceiling: number, features?: Float32Array) {
   const re = new Float32Array(size),
     im = new Float32Array(size);
   function band(lo: number, hi: number) {
@@ -129,6 +136,8 @@ function spectrumReader() {
         }
       }
     }
+    if (features && !(frame & 1))
+      melSpectrum(features, (frame >> 1) * bandCount, re, im, ceiling);
     // 31.25 Hz bins. Separate the low murmur of a closure from the
     // resonances of an open vowel and the high noise of consonants.
     const bass = band(2, 12),
@@ -258,6 +267,30 @@ function align(hints: Hint[], levels: Float32Array, keys: Lips[]) {
   return assignment;
 }
 
+// Fuse a short acoustic context with spectral evidence. A neutral estimate
+// or an uncertain noisy sound leaves most of the physical baseline intact.
+// Vowel resonance and emphasis still come from the actual recording.
+function refine(keys: Lips[], levels: Float32Array, scores: Float32Array) {
+  const classes = shapes.length + 1;
+  for (let i = 0; i < keys.length; i++) {
+    if (!levels[i]) continue;
+    const first = (i >> 1) * classes;
+    const next =
+      i % 2 && first + classes < scores.length ? first + classes : first;
+    const score = (k: number) => (scores[first + k] + scores[next + k]) * 0.5;
+    let peak = 0;
+    for (let j = 1; j < classes; j++) peak = Math.max(peak, score(j));
+    const mass = 1 - score(0);
+    const mix = 0.84 * clamp((peak - 0.07) / 0.49) * clamp(mass * 1.4);
+    if (!mix) continue;
+    const lips = keys[i];
+    for (let j = 0; j < shapes.length; j++) {
+      const k = shapes[j];
+      lips[k] += (score(j + 1) / mass - lips[k]) * mix;
+    }
+  }
+}
+
 export type Track = { levels: Float32Array; poses: Float32Array };
 export async function buildTrack(
   buffer: Samples,
@@ -272,7 +305,12 @@ export async function buildTrack(
     buffer.getChannelData(i),
   );
   const keys: Lips[] = [];
-  const read = spectrumReader();
+  const phones = speechHints(cue);
+  const features =
+    phones.length >= 3 && levels.length >= 35
+      ? new Float32Array(Math.ceil(levels.length / 2) * bandCount)
+      : undefined;
+  const read = spectrumReader(ceiling, features);
   let since = performance.now();
   for (let i = 0; i < volume.length; i++) {
     if ((i & 31) === 0 && performance.now() - since > 6) {
@@ -281,9 +319,20 @@ export async function buildTrack(
     }
     if (!valid()) return;
     levels[i] = Math.sqrt(clamp((volume[i] - floor) / (ceiling - floor)));
-    keys.push(levels[i] ? read(channels[strongest[i]], i, levels[i]) : empty());
+    // Keep the same 20 ms grid across pauses and partial last frames.
+    const readSpectrum =
+      levels[i] > 0 || (features !== undefined && (i & 1) === 0);
+    const k = readSpectrum
+      ? read(channels[strongest[i]], i, levels[i])
+      : undefined;
+    keys.push(levels[i] && k ? k : empty());
   }
-  const hints = align(speechHints(cue), levels, keys);
+  if (features) {
+    const scores = await acousticScores(features, valid);
+    if (!valid()) return;
+    if (scores) refine(keys, levels, scores);
+  }
+  const hints = align(phones, levels, keys);
   for (let i = 0; i < keys.length; i++) {
     const key = keys[i],
       level = levels[i],
