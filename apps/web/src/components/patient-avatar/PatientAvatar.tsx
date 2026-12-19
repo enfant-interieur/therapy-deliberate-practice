@@ -4,6 +4,8 @@ import { useFullscreen } from "../minigames/hooks/useFullscreen";
 import { PatientPlayback } from "./PatientPlayback";
 import { usePatientStage } from "./usePatientStage";
 import { framings, type Framing } from "./camera";
+import { characterName } from "./cast";
+import { CharacterPicker } from "./CharacterPicker";
 import { ScenePicker } from "./ScenePicker";
 import "./PatientStage.css";
 
@@ -29,6 +31,7 @@ export function AvatarStage({ speaking }: { speaking: boolean }) {
   const toggleGroup = useId();
   const {
     picker,
+    cast,
     activeFraming,
     view,
     canvas,
@@ -41,7 +44,7 @@ export function AvatarStage({ speaking }: { speaking: boolean }) {
   const { backdrop } = picker;
   const still = view === "portrait" || view === "unavailable";
   const hasImage = view === "ready" || (backdrop && !backdrop.seat);
-  const label = [t("practice.avatar.character")];
+  const label = [t("practice.avatar.character"), characterName[cast.current]];
   if (backdrop && hasImage) {
     label.push(
       t("scene.places." + backdrop.id),
@@ -65,6 +68,7 @@ export function AvatarStage({ speaking }: { speaking: boolean }) {
         className="patient-avatar-frame"
         data-avatar-view={view}
         data-environment={backdrop?.id}
+        data-character={cast.current}
         data-framing={still ? "wide" : activeFraming}
         data-analysis={
           view === "ready" && narration?.source ? analysis : undefined
@@ -74,7 +78,7 @@ export function AvatarStage({ speaking }: { speaking: boolean }) {
           className="patient-image"
           role="img"
           aria-label={label.join(" · ")}
-          aria-busy={!hasImage && !picker.failed}
+          aria-busy={!!cast.pending || (!hasImage && !picker.failed)}
         >
           {backdrop && !backdrop.seat && (
             <PatientStill image={backdrop.image} />
@@ -163,6 +167,7 @@ export function AvatarStage({ speaking }: { speaking: boolean }) {
         )}
       </div>
       {failed && <p role="status">{t("scene.expandError")}</p>}
+      <CharacterPicker cast={cast} disabled={view === "loading"} />
       <div className="patient-stage-tools">
         {narration && <PatientPlayback narration={narration} bars={bars} />}
         <ScenePicker {...picker} />

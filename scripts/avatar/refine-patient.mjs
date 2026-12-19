@@ -251,7 +251,11 @@ function mouthMotion(x, y, upper, key) {
   const jaw = chin * fold * ramp(192, 57, d);
   const local = ramp(143, 53, d) * ramp(upper ? 52 : 73, 14, Math.abs(v));
   const mid = clamp(1 - (d / 75) ** 2);
-  const open = mid ** (spread < 0 ? 1.77 : 0.82);
+  const rounded = key === "viseme_O" || key === "viseme_U";
+  const mouthRadius = key === "viseme_O" ? 58 : 50;
+  const open = rounded
+    ? clamp(1 - (d / mouthRadius) ** 2) ** 0.78
+    : mid ** (spread < 0 ? 1.29 : 0.82);
   const pucker = purse * local * ramp(92, 40, d);
   const roll = bell(d, v, 58, 14);
   const seal = key === "viseme_PP";
@@ -259,7 +263,11 @@ function mouthMotion(x, y, upper, key) {
   const cheek = bell(d - 92, v + 21, 41, 42);
   const close = seal ? -v * 0.45 * ramp(32, 5, Math.abs(v)) : 0;
   const smile = spread > 0 ? -0.24 * spread * ramp(14, 70, d) : 0;
-  const corners = part * 0.14 * (1 - mid) * ramp(0, 12, part);
+  const corners =
+    part *
+    (rounded ? 0.245 : 0.14) *
+    (1 - (rounded ? open : mid)) *
+    ramp(0, 12, part);
   const shift = (upper ? -lift : part - lift) * open + corners + smile + close;
   return [
     spread * local * (a / 75) + Math.sign(a) * cheek * spread * 0.16,
@@ -395,12 +403,19 @@ function buildFace(add, Delaunator, fit) {
       ramp(32, -5, width(y) - Math.abs(x - cx)) *
       ramp(456, 522, y) *
       ramp(734, 690, y);
-    const shadow = 1 - 0.22 * temple;
+    const { top, bottom, outside } = lids(eye, x);
+    const upperLid = y < (top + bottom) * 0.5;
+    const margin = upperLid ? top - y : y - bottom;
+    const contact = ramp(5, 0, outside) * ramp(8, 0, margin);
+    const shadow =
+      (1 - 0.22 * temple) * (1 - (upperLid ? 0.28 : 0.14) * contact);
     p.index = mesh.vertex({
       x,
       y,
       z,
       u: x + (x > cx ? -1 : 1) * temple * 13,
+      v: y + (upperLid ? -1.65 : 2.15) * contact,
+      lash: contact,
       color: [shadow, shadow, shadow],
       move: expression(x, y, upper, eye),
     });
@@ -441,6 +456,37 @@ function buildFace(add, Delaunator, fit) {
       },
       !j,
     );
+  }
+  // A tapered upper lash line follows the same rim motion as the lid.
+  // Use the original roots for all five stations on each strand.
+  for (const eye of eyes) {
+    for (let j = 0; j < 25; j++) {
+      const q = (j + 0.5) / 25;
+      const x = mix(eye.top[0][0] + 4, eye.top.at(-1)[0] - 4, q);
+      const y = lids(eye, x).top,
+        z = relief(x, y);
+      const n = 0.5 + 0.5 * Math.sin(j * 27.1);
+      const f = Math.sin(q * Math.PI);
+      const pose = expression(x, y, true, eye);
+      mesh.grid(1, 4, (s, t) => {
+        const offset = eye.sign * (n + 0.5) * t * 4;
+        return {
+          x: x + offset + (s - 0.5) * (1 - 0.95 * t) * 1.35,
+          y: y + 1.2 * t - 9 * t * t * f,
+          z: z + 1 + t * (6 + 7 * n) * f,
+          u: x,
+          v: y - 2,
+          lash: 1,
+          color: [0.082, 0.069, 0.06],
+          move: (key) => {
+            const d = pose(key);
+            if (!d) return;
+            const sweep = key.startsWith("eyeBlink") ? t * t * f : 0;
+            return [d[0], d[1] + 17 * sweep, d[2] - 4 * sweep];
+          },
+        };
+      });
+    }
   }
   mesh.finish(add);
 }

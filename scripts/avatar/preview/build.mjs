@@ -4,6 +4,7 @@ import { readFile, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "vite";
+import { characters } from "../../../apps/web/src/components/patient-avatar/cast.ts";
 import { line } from "../demo-line.mjs";
 import assert from "node:assert/strict";
 
@@ -17,12 +18,20 @@ const put = async (path, key) =>
   (files[key] = (await readFile(path)).toString("base64"));
 await put(wav, "narration.wav");
 await put(join(web, "public/brand/studio-mark.svg"), "studio-mark.svg");
-await put(join(assets, "patient-violet.glb"), "patient-violet.glb");
+for (const person of characters) {
+  const id = "patient-" + person + ".glb";
+  await put(join(assets, id), id);
+  const photo = "characters/" + person + ".webp";
+  await put(join(assets, photo), photo);
+}
 for (const file of await readdir(join(assets, "scenes"))) {
   if (/^[a-z-]+\.webp$/.test(file))
     await put(join(assets, "scenes", file), file);
 }
-assert.equal(Object.keys(files).length, 27);
+assert.equal(
+  Object.keys(files).length,
+  2 + characters.length * 2 + 18 + characters.length * 6,
+);
 const compiled = join(web, "dist/assets");
 const base = (await readdir(compiled)).find((file) =>
   /^index-.+\.css$/.test(file),

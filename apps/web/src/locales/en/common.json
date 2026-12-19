@@ -2,6 +2,9 @@
   "scene": {
     "location": "Setting",
     "framing": "Camera",
+    "appearance": "Patient appearance",
+    "loadingPerson": "Loading {{name}}…",
+    "personFailed": "Couldn’t load {{name}}.",
     "wide": "Full body",
     "medium": "Seated",
     "close": "Close-up",
@@ -1049,7 +1052,7 @@
     "avatar": {
       "label": "Patient view",
       "character": "Simulated patient",
-      "description": "Bring the scenario into view with an optional 3D character.",
+      "description": "Choose a 3D character and setting. The exercise audio stays the same.",
       "show": "Show 3D patient",
       "hide": "Hide 3D patient",
       "loading": "Preparing the 3D view…",

@@ -41,6 +41,19 @@ export async function capturePreview(browser, output) {
     await expect(frame).toHaveAttribute("data-analysis", "synced", {
       timeout: 7000,
     });
+    const selectPerson = async (id) => {
+      await page
+        .locator('.patient-characters input[value="' + id + '"]')
+        .check();
+      await expect(frame).toHaveAttribute("data-character", id, {
+        timeout: 12000,
+      });
+      await expect(frame.locator(".patient-image")).toHaveAttribute(
+        "aria-busy",
+        "false",
+      );
+    };
+    await expect(frame).toHaveAttribute("data-character", "violet");
     await shot("desktop");
     await page.locator('.patient-framings input[value="dialogue"]').check();
     await expect(frame).toHaveAttribute("data-framing", "dialogue");
@@ -54,9 +67,14 @@ export async function capturePreview(browser, output) {
     await page.locator('.patient-framings input[value="close"]').check();
     await page.locator('.patient-location input[value="grove"]').check();
     await expect(frame).toHaveAttribute("data-environment", "grove");
+    await selectPerson("nadia");
+    await expect(voice).toHaveJSProperty("paused", false);
     await shot("talking");
     await play.click();
     await expect(voice).toHaveJSProperty("paused", true);
+    const paused = await voice.evaluate((el) => el.currentTime);
+    await selectPerson("malik");
+    await shot("portrait");
     await page.locator(".preview-menu button").click();
     await expect(page.locator("html")).toHaveAttribute("lang", /^fr/);
     await page.locator('.patient-framings input[value="wide"]').check();
@@ -64,6 +82,8 @@ export async function capturePreview(browser, output) {
       await page.locator('.patient-location input[value="' + id + '"]').check();
       await expect(frame).toHaveAttribute("data-environment", id);
     }
+    await selectPerson("kenji");
+    await expect(voice).toHaveJSProperty("currentTime", paused);
     await page.locator(".patient-match input").uncheck();
     await expect(page.locator(".studio-shell")).not.toHaveAttribute(
       "data-scene",
@@ -78,18 +98,23 @@ export async function capturePreview(browser, output) {
         ),
       ).toBe(true);
     }
+    await selectPerson("elise");
     await page.emulateMedia({ reducedMotion: "reduce" });
     await expect(frame.locator(".patient-still img")).toBeVisible();
     await expect(page.locator("canvas")).toHaveCount(0);
+    await selectPerson("rafael");
+    await expect(frame.locator(".patient-still img")).toBeVisible();
     await shot("reduced");
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await expect(frame).toHaveAttribute("data-avatar-view", "ready", {
       timeout: 12000,
     });
+    await expect(frame).toHaveAttribute("data-character", "rafael");
+    await expect(voice).toHaveJSProperty("currentTime", paused);
     expect(errors).toEqual([]);
     expect(requests).toEqual([]);
     console.log(
-      "Offline playback, cameras, palette, reduced motion and viewport checks passed.",
+      "Offline cast changes, playback, cameras, palette, reduced motion and viewport checks passed.",
     );
   } catch (e) {
     await shot("failure");

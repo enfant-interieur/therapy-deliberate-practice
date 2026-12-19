@@ -23,7 +23,9 @@ export function cameraGate(
         ? 637
         : view === "dialogue"
           ? 720
-          : 403;
+          : accompanied
+            ? 342
+            : 312;
   const w = aspect * h;
   const head = width / 2 + ((subjectX - 0.018 - left) * focal) / distance;
   const lead = view === "wide" ? 0.137 : view === "medium" ? 0.095 : 0.063;
@@ -43,7 +45,9 @@ export function cameraGate(
         ? 333
         : view === "dialogue"
           ? 379
-          : 219;
+          : accompanied
+            ? 192
+            : 176;
   return { w, h, centerX, centerY };
 }
 // Anchor the dolly at the eyes. A real translation separates the foreground

@@ -12,3 +12,4 @@ export {
   measureFrames,
 } from "../../apps/web/src/components/patient-avatar/articulation.ts";
 export { characters } from "../../apps/web/src/components/patient-avatar/cast.ts";
+export { gazeTime } from "../../apps/web/src/components/patient-avatar/expression.ts";

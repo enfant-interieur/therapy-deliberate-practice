@@ -52,7 +52,7 @@ float lip=vTissue.r;
 float oil=vTissue.g;
 roughnessFactor=clamp(.66-.143*oil-.206*lip+.12*length(slope),.35,.73);
 normal=normalize(normal-vec3(slope,0.)*facing*.165);
-diffuseColor.rgb*=1.-vTissue.a*.125;
+diffuseColor.rgb*=1.-min(.52,vTissue.a)*.24;
 `;
 
 // The highlight on the cornea stays in view space as the underlying iris
@@ -68,6 +68,9 @@ roughnessFactor=.38-.086*iris;
 diffuseColor.rgb*=(1.+.155*iris-.20*limbus-.26*pupil)*(1.-.23*lid);
 `;
 
+const lashLine = `
+outgoingLight*=1.-.58*smoothstep(.56,.95,vTissue.a);
+`;
 const reflections = `
 vec3 r=reflect(-geometryViewDir,normal);
 float cornea=1.-smoothstep(.32,.51,radial);
@@ -189,7 +192,7 @@ export function portraitMaterial(
         .replace(
           "#include <opaque_fragment>",
           `
-        ${eye ? reflections : hair ? fibres : cloth ? contact : ""}
+        ${skin ? lashLine : eye ? reflections : hair ? fibres : cloth ? contact : ""}
         #include <opaque_fragment>`,
         );
   };

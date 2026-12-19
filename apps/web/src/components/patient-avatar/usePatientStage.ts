@@ -3,7 +3,7 @@ import { useMediaQuery } from "../../hooks/useMediaQuery";
 import type { PatientScene } from "./patientScene";
 import type { Backdrop } from "./environments";
 import type { Framing } from "./camera";
-import { useBackdrop } from "./useBackdrop";
+import { usePatientCast } from "./usePatientCast";
 import type { NarrationTrack, SpeechState } from "./speechMotion";
 import { useNarration } from "./narration";
 
@@ -27,7 +27,11 @@ export function usePatientStage(
   const { audio, source, bankSource, cue, language } = narration ?? {};
   const view = reduced ? "portrait" : state;
   const animate = view === "ready" || view === "loading";
-  const picker = useBackdrop(!animate, framing === "dialogue");
+  const { initial, picker, cast } = usePatientCast(
+    scene,
+    view,
+    framing === "dialogue",
+  );
   const { backdrop } = picker;
   const activeFraming =
     framing === "dialogue" && !(backdrop?.seat && backdrop.guide)
@@ -64,7 +68,7 @@ export function usePatientStage(
         job.signal.throwIfAborted();
         const [module, data] = await Promise.all([
           import("./patientScene"),
-          loadPatientModel(job.signal),
+          loadPatientModel(job.signal, initial.current),
         ]);
         const stage = await module.mountPatientScene(
           element,
@@ -92,7 +96,7 @@ export function usePatientStage(
       job.abort();
       scene.current = null;
     };
-  }, [attempt, reduced]);
+  }, [attempt, reduced, initial]);
 
   // Start the analysis in parallel with the model. A room switch, quality
   // change or full-screen resize never restarts the decoder or the voice.
@@ -133,6 +137,7 @@ export function usePatientStage(
   return {
     canvas,
     picker,
+    cast,
     activeFraming,
     view,
     attempt,

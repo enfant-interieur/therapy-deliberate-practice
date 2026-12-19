@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import { measureFrames, articulation } from "./articulation";
-import { expression } from "./expression";
+import { characters } from "./cast";
+import { expression, gazeTime } from "./expression";
 import { speechHints } from "./speechHints";
 import { adaptiveResolution } from "./patientFrames";
 
@@ -138,4 +139,41 @@ it("breathes from the upper spine and holds independent hand and posture control
     ).toBe(true);
   }
   expect(posture(0.5)).toEqual(posture(0.5));
+});
+
+it("varies attention and breathing by character without moving a single speech cue", async () => {
+  const buffer = signal();
+  const at = (await articulation(buffer, measureFrames(buffer), () => true))!;
+  const motion = at(1.58);
+  expect(motion?.lips.aa).toBeGreaterThan(0.1);
+  const mouth = (p: ReturnType<typeof expression>) =>
+    Object.entries(p.weights).filter(
+      ([name]) => name === "jawOpen" || name.startsWith("viseme_"),
+    );
+  const neutral = expression(1.58, motion, true);
+  const blinks = new Set<number>(),
+    breaths = new Set<number>();
+  for (const person of characters) {
+    const peak = gazeTime(1.87, person);
+    blinks.add(peak);
+    expect(expression(peak, undefined, true, person).weights.eyeBlinkLeft).toBe(
+      1,
+    );
+    expect(
+      expression(peak + 0.23, undefined, true, person).weights.eyeBlinkRight,
+    ).toBe(0);
+    const pose = expression(1.58, motion, true, person);
+    breaths.add(pose.posture.breathIn);
+    expect(pose).toEqual(expression(1.58, motion, true, person));
+    expect(mouth(pose)).toEqual(mouth(neutral));
+    expect(pose.lowerJaw).toBe(neutral.lowerJaw);
+    for (let frame = 0; frame < 24 * 30; frame++) {
+      const { weights, posture } = expression(frame / 30, motion, true, person);
+      const values = Object.values(weights).concat(Object.values(posture));
+      if (values.some((v) => !Number.isFinite(v) || v < 0 || v > 1))
+        throw Error(person + " out of range at " + frame);
+    }
+  }
+  expect(blinks.size).toBe(characters.length);
+  expect(breaths.size).toBe(characters.length);
 });

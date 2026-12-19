@@ -82,3 +82,16 @@ it("shares the cedar scene but uses a distinct guide and still in the shaman set
     ]),
   );
 });
+
+it("does not fetch an invalid character or an already cancelled selection", async () => {
+  const { get } = reply([new Uint8Array([1])]);
+  const controller = new AbortController();
+  await expect(
+    loadPatientModel(controller.signal, "../../invalid" as never),
+  ).rejects.toThrow("avatar_unknown_character");
+  controller.abort();
+  await expect(
+    loadPatientModel(controller.signal, "kenji"),
+  ).rejects.toMatchObject({ name: "AbortError" });
+  expect(get).not.toHaveBeenCalled();
+});

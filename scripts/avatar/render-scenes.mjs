@@ -147,9 +147,10 @@ try {
       return { list: environments, characters };
     });
     if (["--poses", "--take", "--tour"].includes(places[0])) {
-      if(places[1])await page.evaluate(person=>window.selectPerson(person),places[1]);
+      if (places[1])
+        await page.evaluate((person) => window.selectPerson(person), places[1]);
       const { captureMotion } = await import("./capture-motion.mjs");
-      await captureMotion(page, output, places[0]);
+      await captureMotion(page, output, places[0], places[1]);
     } else
       for (const item of places.length ? places : list) {
         const [person, id] = item.includes(":")

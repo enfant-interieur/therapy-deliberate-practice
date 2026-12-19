@@ -56,6 +56,18 @@ export async function capturePractice(browser, local, output, dev = false) {
     const requests = await installPractice(page, { audio, text: line });
     const stage = page.locator(".patient-stage");
     const frame = stage.locator(".patient-avatar-frame");
+    const selectPerson = async (id) => {
+      await page
+        .locator('.patient-characters input[value="' + id + '"]')
+        .check();
+      await expect(frame).toHaveAttribute("data-character", id, {
+        timeout: 12000,
+      });
+      await expect(frame.locator(".patient-image")).toHaveAttribute(
+        "aria-busy",
+        "false",
+      );
+    };
     const photo = async (label, element) => {
       const path = resolve(output, label + "-" + width + ".png");
       await page.evaluate(
@@ -110,6 +122,7 @@ export async function capturePractice(browser, local, output, dev = false) {
       };
       if (reduced) {
         await choose("grove");
+        await selectPerson("elise");
         await photo("forest-still", stage);
         expect(requests.renderer).toBe(0);
         await expect(frame.locator("canvas")).toHaveCount(0);
@@ -146,6 +159,7 @@ export async function capturePractice(browser, local, output, dev = false) {
             "Verified recovery from a missing listener, seat and WebGL context loss",
           );
         }
+        await selectPerson(width === 1440 ? "malik" : "rafael");
         await shot("dialogue");
         await photo("office-dialogue", stage);
         await choose("ritual");
@@ -166,6 +180,7 @@ export async function capturePractice(browser, local, output, dev = false) {
         });
         await expect(page.locator(".patient-wave span")).toHaveCount(52);
         const player = page.locator("audio[controls]");
+        await selectPerson(width === 1440 ? "nadia" : "kenji");
         await expect(player).toHaveJSProperty("paused", false);
         await page
           .getByRole("button", { name: "Pause patient audio", exact: true })
@@ -187,6 +202,7 @@ export async function capturePractice(browser, local, output, dev = false) {
         await shot("wide");
         await choose("oak");
         await choose("meadow");
+        await selectPerson(width === 1440 ? "elise" : "malik");
         if (width === 1440) await expectNoSeriousAccessibilityViolations(page);
         await photo("meadow", stage);
         await expect(player).toHaveJSProperty("currentTime", 3);

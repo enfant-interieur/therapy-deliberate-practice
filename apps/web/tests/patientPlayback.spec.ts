@@ -27,9 +27,9 @@ for (const width of [360, 768, 1280]) {
       );
       await draft.fill("A draft to keep.");
       expect(requests.renderer).toBe(0);
-      await button(fr ? "Afficher la patiente en 3D" : "Show 3D patient").press(
-        "Enter",
-      );
+      await button(
+        fr ? "Afficher le personnage en 3D" : "Show 3D patient",
+      ).press("Enter");
       const frame = page.locator(".patient-avatar-frame");
       await frame.scrollIntoViewIfNeeded();
       await expect(frame).toHaveAttribute(
@@ -49,7 +49,7 @@ for (const width of [360, 768, 1280]) {
       const pause = button(
         fr ? "Mettre l’audio en pause" : "Pause patient audio",
       );
-      const play = button(fr ? "Écouter la patiente" : "Play patient audio");
+      const play = button(fr ? "Écouter la réplique" : "Play patient audio");
       await pause.press("Enter");
       await expect(play).toBeVisible();
       await expect(native).toHaveJSProperty("paused", true);
@@ -126,9 +126,7 @@ for (const width of [360, 768, 1280]) {
       await expect(
         button(fr ? "Écouter par extraits" : "Listen in parts"),
       ).toHaveCount(0);
-      await button(
-        fr ? "Afficher le texte de la patiente" : "Show patient text",
-      ).click();
+      await button(fr ? "Afficher la réplique" : "Show patient text").click();
       await expect(
         page.getByText(item.patient_text, { exact: true }),
       ).toBeVisible();
@@ -395,7 +393,7 @@ test("the whole line plays through both pauses at a changed speed when storage i
   const button = (name: string) =>
     page.getByRole("button", { name, exact: true });
   await page.goto("/practice/voice-task?session=demo");
-  await button("Afficher la patiente en 3D").press("Enter");
+  await button("Afficher le personnage en 3D").press("Enter");
   const frame = page.locator(".patient-avatar-frame");
   await frame.scrollIntoViewIfNeeded();
   await expect(frame).toHaveAttribute("data-avatar-view", /ready|unavailable/, {
@@ -418,7 +416,7 @@ test("the whole line plays through both pauses at a changed speed when storage i
       audio.dataset.stopped = "yes";
     });
   });
-  await button("Écouter la patiente").press("Space");
+  await button("Écouter la réplique").press("Space");
   await expect.poll(time, { timeout: 9000 }).toBeGreaterThan(4.1);
   await expect(media).toHaveJSProperty("paused", false);
   await expect(media).not.toHaveAttribute("data-stopped", "yes");

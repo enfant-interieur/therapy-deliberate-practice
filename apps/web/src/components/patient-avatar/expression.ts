@@ -1,4 +1,28 @@
 import type { Articulation } from "./articulation";
+import type { Character } from "./cast";
+
+// A short performance is deterministic across play, seek and export. Only
+// the non-verbal gestures vary. Consonant closures always use the media clock.
+const cadence = {
+  violet: { look: 1, breathing: 1, nod: 1, sway: 1, reflect: false },
+  malik: { look: 0.89, breathing: 0.95, nod: 0.82, sway: 0.74, reflect: true },
+  elise: { look: 1.06, breathing: 0.86, nod: 0.73, sway: 0.83, reflect: false },
+  kenji: { look: 1.12, breathing: 1.07, nod: 1.08, sway: 0.95, reflect: true },
+  nadia: { look: 0.96, breathing: 1.12, nod: 1.12, sway: 1.09, reflect: false },
+  rafael: { look: 0.92, breathing: 1.03, nod: 0.94, sway: 0.9, reflect: true },
+} satisfies Record<
+  Character,
+  {
+    look: number;
+    breathing: number;
+    nod: number;
+    sway: number;
+    reflect: boolean;
+  }
+>;
+
+export const gazeTime = (seconds: number, person: Character) =>
+  seconds / cadence[person].look;
 
 function smooth(t: number) {
   const x = Math.max(0, Math.min(1, t));
@@ -7,8 +31,9 @@ function smooth(t: number) {
 
 // Deterministic fixations, a quick lid sweep and a slower release. The
 // head follows a saccade, then settles after eye contact is re-established.
-function gaze(time: number) {
-  const t = time % 23.6;
+function gaze(time: number, person: Character) {
+  const { look: rate, reflect } = cadence[person];
+  const t = (time * rate) % 23.6;
   let blink = 0;
   for (const peak of [1.87, 5.16, 9.84, 12.6, 12.98, 16.52, 21.05]) {
     const offset = t - peak;
@@ -28,33 +53,36 @@ function gaze(time: number) {
     look(14.76, 15.4) +
     look(20.98, 21.45);
   const right = look(4.32, 5.12) + look(12.58, 13.54) + look(17.46, 18.2);
-  return { blink, left, right };
+  return reflect ? { blink, left: right, right: left } : { blink, left, right };
 }
 
 export function expression(
   time: number,
   motion?: Articulation,
   portrait = false,
+  person: Character = "violet",
 ) {
   const { lips, emphasis = 0, lift = 0, phrase = 0 } = motion ?? {};
-  const { blink, left, right } = gaze(time);
-  const follow = gaze(Math.max(0, time - 0.165));
+  const style = cadence[person];
+  const cycle = time * style.breathing;
+  const { blink, left, right } = gaze(time, person);
+  const follow = gaze(Math.max(0, time - 0.165), person);
   const ease = smooth(time / 0.35);
-  const sway = Math.sin(time * 1.13) * ease;
-  const breath = Math.sin(time * 1.52) * ease;
+  const sway = Math.sin(cycle * 1.13) * ease * style.sway;
+  const breath = Math.sin(cycle * 1.52) * ease;
   // A breath takes several seconds. Hand pressure and the lean relax
   // between phrases independently of the mouth and the blink cycle.
   const inhale =
-    (0.5 - 0.5 * Math.cos(time * 1.45 + 0.5 * Math.sin(time * 0.65))) * ease;
+    (0.5 - 0.5 * Math.cos(cycle * 1.45 + 0.5 * Math.sin(cycle * 0.65))) * ease;
   const posture: Record<string, number> = {
     breathIn: inhale * (1 - 0.36 * phrase),
     leanForward:
       smooth(time / 0.88) *
       (0.62 * phrase +
-        0.17 * (1 - Math.cos(1.13 * time + 0.73 * Math.sin(time * 0.47)))),
+        0.17 * (1 - Math.cos(1.13 * cycle + 0.73 * Math.sin(cycle * 0.47)))),
     handPress: ease * (0.65 * phrase + 0.28 * lift + 0.07 * inhale),
   };
-  const nod = 0.035 * emphasis - 0.066 * lift;
+  const nod = (0.035 * emphasis - 0.066 * lift) * style.nod;
   const down = left * 0.085 + right * 0.057;
   const up = 0.018 * ease * (1 - left - right);
   const lid = portrait ? blink : 0.134 + 0.865 * blink;
@@ -118,7 +146,7 @@ export function expression(
       0.022 * sway +
       0.058 * (follow.right - follow.left),
     roll:
-      0.013 * Math.sin(time * 0.89) * ease +
+      0.013 * Math.sin(cycle * 0.89) * ease * style.sway +
       0.028 * lift -
       0.021 * follow.right,
     posture,

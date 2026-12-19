@@ -6,12 +6,12 @@ import { line } from "./demo-line.mjs";
 // The tour includes two seconds of establishing footage before the voice
 // and three two-second cutaways at the end. The uninterrupted take is the
 // Dialogue angle from start to finish. Neither edit changes the application.
-export async function captureMotion(page, output, mode) {
+export async function captureMotion(page, output, mode, person = "violet") {
   const poses = mode === "--poses",
     tour = mode === "--tour";
   const info = await page.evaluate(
-    async ({ line, poses }) => {
-      const { rate, shapes, articulation, measureFrames } =
+    async ({ line, poses, person }) => {
+      const { rate, shapes, articulation, measureFrames, gazeTime } =
         await import("/capture.js");
       let speech, duration;
       if (!poses) {
@@ -53,16 +53,18 @@ export async function captureMotion(page, output, mode) {
         pending = { frame, time, motion };
         window.scene.invalidate();
       };
-      return { duration, shapes };
+      return {
+        duration,
+        shapes,
+        glances: [1.87, 2.3, 4.9].map((t) => gazeTime(t, person)),
+      };
     },
-    { line, poses },
+    { line, poses, person },
   );
   const fps = 24;
   const tests = [
     ...info.shapes.map((shape) => ({ shape, time: 0 })),
-    { time: 1.87 },
-    { time: 2.3 },
-    { time: 4.9 },
+    ...info.glances.map((time) => ({ time })),
     { time: 0 },
   ];
   const lead = tour ? 2 * fps : 0;
@@ -113,7 +115,7 @@ export async function captureMotion(page, output, mode) {
     if (poses)
       await page.screenshot({
         path: resolve(output, "pose" + frame + ".png"),
-        clip: { x: 580, y: 55, width: 475, height: 522 },
+        clip: { x: 505, y: 35, width: 608, height: 633 },
       });
     else
       await page.screenshot({

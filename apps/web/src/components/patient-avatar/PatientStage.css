@@ -382,3 +382,149 @@
     color: HighlightText;
   }
 }
+
+.patient-characters {
+  min-inline-size: 0;
+  padding: 0;
+  margin: 0.9rem 0 0.15rem;
+  border: 0;
+}
+.patient-portraits {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: clamp(0.35rem, 1.7cqi, 0.9rem);
+}
+.patient-person {
+  display: flex;
+  position: relative;
+  flex-direction: column;
+  align-items: center;
+  min-height: 44px;
+  min-width: 0;
+  gap: 0.42rem;
+  font-size: clamp(0.76rem, 2.7cqi, 0.9rem);
+  line-height: 1.35;
+  color: var(--studio-secondary-text);
+  cursor: pointer;
+}
+.patient-person input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.patient-face {
+  display: block;
+  position: relative;
+  width: clamp(38px, 10cqi, 58px);
+  max-width: 100%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  outline: 1px solid var(--studio-line);
+  background: var(--studio-raised);
+  pointer-events: none;
+}
+.patient-face img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+}
+.patient-face svg {
+  position: absolute;
+  right: -2px;
+  bottom: -1px;
+  border-radius: 50%;
+  visibility: hidden;
+  color: var(--studio-canvas);
+  background: var(--studio-action);
+  box-shadow: 0 0 0 2px var(--studio-surface);
+}
+.patient-person:hover .patient-face {
+  outline-color: var(--studio-accent);
+}
+.patient-person:has(:checked) {
+  color: var(--studio-action);
+  font-weight: 650;
+}
+.patient-person :checked + .patient-face {
+  outline: 2px solid var(--studio-action);
+  outline-offset: 2px;
+}
+.patient-person :checked + .patient-face svg {
+  visibility: visible;
+}
+.patient-person[data-pending="true"] .patient-face {
+  outline-style: dashed;
+}
+.patient-person:has(:focus-visible) {
+  outline: 2px solid var(--studio-paper);
+  outline-offset: 5px;
+  border-radius: 0.5rem;
+}
+.patient-characters:disabled .patient-person,
+.patient-person input:disabled {
+  cursor: progress;
+}
+.patient-character-status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  column-gap: 0.65rem;
+  color: var(--studio-secondary-text);
+  font-size: 0.83rem;
+}
+.patient-character-status [role="status"]:not(:empty) {
+  padding-block: 0.45rem;
+}
+.patient-character-status button {
+  min-height: 44px;
+  color: var(--studio-accent);
+  text-decoration: underline;
+}
+.patient-stage[data-expanded="true"] .patient-characters {
+  width: min(100%, 82rem);
+  margin: 0.65rem auto 0;
+  padding-inline: 1rem;
+}
+.patient-stage[data-expanded="true"] .patient-face {
+  width: 42px;
+}
+@container (min-width: 755px) {
+  .patient-person {
+    flex-direction: row;
+    gap: 0.72rem;
+    justify-content: center;
+  }
+  .patient-face {
+    width: 46px;
+    flex: none;
+  }
+}
+@container (max-width: 309px) {
+  .patient-portraits {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    row-gap: 0.75rem;
+  }
+  .patient-person {
+    flex-direction: row;
+    gap: 0.34rem;
+  }
+  .patient-face {
+    width: 35px;
+    flex: none;
+  }
+}
+@media (forced-colors: active) {
+  .patient-person :checked + .patient-face {
+    outline: 2px solid Highlight;
+  }
+  .patient-face svg {
+    background: Highlight;
+    color: HighlightText;
+  }
+}

@@ -1,10 +1,22 @@
+import { isCharacter, type Character } from "./cast";
 import { sceneFile, type Environment, type SceneAsset } from "./locations";
 
-export const asSceneUrl = (id: Environment, asset: SceneAsset) =>
-  "/avatars/scenes/" + sceneFile(id, asset);
+export const asSceneUrl = (
+  id: Environment,
+  asset: SceneAsset,
+  person?: Character,
+) => "/avatars/scenes/" + sceneFile(id, asset, person);
 
-export async function loadPatientModel(signal: AbortSignal) {
-  const response = await fetch("/avatars/patient-violet.glb", {
+export const characterPhoto = (id: Character) =>
+  "/avatars/characters/" + id + ".webp";
+
+export async function loadPatientModel(
+  signal: AbortSignal,
+  id: Character = "violet",
+) {
+  if (!isCharacter(id)) throw new Error("avatar_unknown_character");
+  signal.throwIfAborted();
+  const response = await fetch("/avatars/patient-" + id + ".glb", {
     signal,
     redirect: "error",
     mode: "same-origin",

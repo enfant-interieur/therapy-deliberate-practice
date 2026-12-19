@@ -15,6 +15,7 @@ import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { portraitMaterial } from "./surface-lighting";
 import posture from "./posture.json";
 import { expression } from "./expression";
+import { isCharacter } from "./cast";
 import type { Articulation } from "./articulation";
 
 function release(root: Group) {
@@ -52,10 +53,10 @@ function release(root: Group) {
 function prepare(root: Group) {
   const head = root.getObjectByName("Head");
   if (!head) throw new Error("avatar_rig_missing");
-  const portrait = Boolean(
-    root.getObjectByName("PatientPortrait") ||
-    root.getObjectByName("VioletPortrait"),
-  );
+  const identity = root.getObjectByName("PatientPortrait");
+  const portrait = Boolean(identity || root.getObjectByName("VioletPortrait"));
+  const id: unknown = identity?.userData.patient;
+  const person = isCharacter(id) ? id : "violet";
   const rest = head.rotation.clone();
   const chin = new Vector3();
   const torso = root.getObjectByName("CardiganAndTorso");
@@ -103,7 +104,7 @@ function prepare(root: Group) {
     root,
     seated: Boolean(torso),
     pose(time: number, motion?: Articulation, accompanied = false) {
-      const face = expression(time, motion, portrait);
+      const face = expression(time, motion, portrait, person);
       if (accompanied) {
         face.weights.eyeLookInLeft += 0.12;
         face.weights.eyeLookOutRight += 0.12;

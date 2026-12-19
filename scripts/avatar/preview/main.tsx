@@ -82,7 +82,7 @@ function Preview() {
         </section>
         <footer>
           {fr
-            ? "Patiente fictive · Voix de synthèse · Aucun enregistrement"
+            ? "Personnage fictif · Voix de synthèse · Aucun enregistrement"
             : "Fictional patient · Synthetic voice · No recording"}
         </footer>
       </main>

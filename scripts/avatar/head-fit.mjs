@@ -129,7 +129,7 @@ export class HeadPart extends Surface {
         ramp(671, 736, y),
         ramp(154, 34, z) * ramp(461, 586, y),
       );
-      values = [lip, oil, thin, shadow];
+      values = [lip, oil, thin, Math.max(0.52 * shadow, p.lash ?? 0)];
     }
     for (const v of values) this.surface.push(Math.round(255 * clamp(v)));
   }

@@ -4,6 +4,7 @@ import {
   type SceneAsset,
 } from "../../../apps/web/src/components/patient-avatar/locations";
 
+import type { Character } from "../../../apps/web/src/components/patient-avatar/cast";
 // This module replaces the network adapter only in the standalone preview.
 const files: Record<string, string> = JSON.parse(
   document.getElementById("files")!.textContent!,
@@ -25,10 +26,19 @@ export function asset(name: string, type: string) {
 }
 export const sample = () =>
   new Blob([bytes("narration.wav")], { type: "audio/wav" });
-export function asSceneUrl(id: Environment, kind: SceneAsset) {
-  return asset(sceneFile(id, kind), "image/webp");
+export function asSceneUrl(
+  id: Environment,
+  kind: SceneAsset,
+  person?: Character,
+) {
+  return asset(sceneFile(id, kind, person), "image/webp");
 }
-export async function loadPatientModel(signal: AbortSignal) {
+export const characterPhoto = (id: Character) =>
+  asset("characters/" + id + ".webp", "image/webp");
+export async function loadPatientModel(
+  signal: AbortSignal,
+  id: Character = "violet",
+) {
   signal.throwIfAborted();
-  return bytes("patient-violet.glb").buffer;
+  return bytes("patient-" + id + ".glb").buffer;
 }

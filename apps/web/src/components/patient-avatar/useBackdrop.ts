@@ -6,15 +6,29 @@ import {
   type Backdrop,
   type Environment,
 } from "./environments";
-type Still = { id: Environment; image: HTMLImageElement; seat?: undefined };
+import type { Character } from "./cast";
+type Still = {
+  person: Character;
+  id: Environment;
+  image: HTMLImageElement;
+  seat?: undefined;
+};
 
-export function useBackdrop(still: boolean, dialogue = false) {
+export function useBackdrop(
+  still: boolean,
+  dialogue = false,
+  person: Character = "violet",
+) {
   const preference = useEnvironment();
   const [backdrop, setBackdrop] = useState<Backdrop | Still>();
   const [request, setRequest] = useState(() => ({
     id: preference?.id ?? "office",
   }));
-  const [failed, setFailed] = useState<Environment>();
+  const [failure, setFailure] = useState<{
+    id: Environment;
+    person?: Character;
+  }>();
+  const failed = failure?.id;
   const match = preference?.match ?? true;
   const matchRef = useRef(match);
   useEffect(() => {
@@ -29,10 +43,10 @@ export function useBackdrop(still: boolean, dialogue = false) {
   const current =
     backdrop?.id === request.id &&
     (still
-      ? !backdrop.seat
+      ? !backdrop.seat && backdrop.person === person
       : !!backdrop.seat && Boolean(backdrop.guide) === listener);
   useEffect(() => {
-    setFailed(undefined);
+    setFailure(undefined);
     if (current) return;
     const id = request.id;
     let active = true;
@@ -48,7 +62,7 @@ export function useBackdrop(still: boolean, dialogue = false) {
           img.naturalWidth > 0
             ? resolve(img)
             : reject(new Error("scene_image_empty"));
-        img.src = asSceneUrl(id, type);
+        img.src = asSceneUrl(id, type, person);
       });
     }
     const cancel = () => {
@@ -62,14 +76,14 @@ export function useBackdrop(still: boolean, dialogue = false) {
     const fail = () => {
       if (!active) return;
       cancel();
-      setFailed(id);
+      setFailure({ id, person: still ? person : undefined });
     };
     const timer = window.setTimeout(fail, 10000);
     void Promise.resolve()
       .then(async () => {
         if (!active) return;
         const next = still
-          ? { id, image: await load("still") }
+          ? { id, person, image: await load("still") }
           : await Promise.all([
               reuse?.image ?? load("room"),
               reuse?.seat ?? load("seat"),
@@ -82,12 +96,13 @@ export function useBackdrop(still: boolean, dialogue = false) {
       })
       .catch(fail);
     return cancel;
-  }, [request, current, still, listener, reuse]);
+  }, [request, current, still, listener, reuse, person]);
   return {
     backdrop,
     requested: request.id,
     loading: !failed && !current,
     failed,
+    failedPerson: failure?.person,
     dialogueFailed:
       !!failed &&
       failed === backdrop?.id &&
