@@ -3,24 +3,29 @@ import { expect, fulfillJson, test } from "./fixtures";
 import { exerciseSceneRecovery } from "./patientRecovery";
 import { clip, item, installPractice, testAudio } from "./patientVoice";
 
-// Measure the native seek before playback advances while a software renderer
-// paints the next frame and Playwright locates the pause button.
-async function observeNextSeek(audio: Locator) {
+// Read the media clock as the button activation bubbles past React. Queued
+// media events can arrive several frames later on a software renderer.
+async function checkSeek(audio: Locator, button: Locator, target: number) {
   await expect(audio).toHaveJSProperty("seeking", false);
   await audio.evaluate((player: HTMLAudioElement) => {
     delete player.dataset.seekTarget;
-    player.addEventListener(
-      "seeking",
+    document.addEventListener(
+      "click",
       () => {
-        player.dataset.seekTarget = String(player.currentTime);
+        if (player.seeking)
+          player.dataset.seekTarget = String(player.currentTime);
       },
       { once: true },
     );
   });
-  return () =>
-    audio.evaluate((player: HTMLAudioElement) =>
-      Number(player.dataset.seekTarget),
-    );
+  await button.press("Enter");
+  await expect(audio).toHaveJSProperty("paused", false);
+  const atClick = Number((await audio.getAttribute("data-seek-target")) ?? NaN);
+  expect(atClick).toBeCloseTo(target, 2);
+  await expect(audio).toHaveJSProperty("seeking", false);
+  await expect
+    .poll(() => audio.evaluate((el: HTMLAudioElement) => el.currentTime))
+    .toBeGreaterThan(target);
 }
 
 for (const width of [360, 768, 1280]) {
@@ -28,7 +33,7 @@ for (const width of [360, 768, 1280]) {
     "one patient player keeps the draft and follows keyboard playback at " +
       width,
     async ({ page }) => {
-      if (width === 1280) test.setTimeout(55_000);
+      if (width === 1280) test.slow();
       const fr = width === 768;
       await page.setViewportSize({ width, height: 860 });
       if (fr)
@@ -102,26 +107,16 @@ for (const width of [360, 768, 1280]) {
         const positioned = once("seeked");
         element.currentTime = 5;
         await positioned;
-        element.addEventListener(
-          "playing",
-          () => {
-            element.dataset.replayedAt = String(element.currentTime);
-          },
-          { once: true },
-        );
       });
       await expect(native).toHaveJSProperty("paused", true);
       await expect(native).toHaveJSProperty("currentTime", 5);
-      await button(
-        fr ? "Réécouter depuis le début" : "Replay from the start",
-      ).click();
-      await expect(native).toHaveJSProperty("paused", false);
-      await expect
-        .poll(async () =>
-          Number((await native.getAttribute("data-replayed-at")) ?? NaN),
-        )
-        .toBeLessThan(0.5);
-      await pause.click();
+      await checkSeek(
+        native,
+        button(fr ? "Réécouter depuis le début" : "Replay from the start"),
+        0,
+      );
+      await pause.press("Enter");
+      await expect(native).toHaveJSProperty("paused", true);
       const speed = page.getByRole("combobox", {
         name: fr ? "Vitesse de lecture de la voix" : "Patient playback speed",
       });
@@ -133,21 +128,21 @@ for (const width of [360, 768, 1280]) {
       });
       await expect(speed).toHaveValue("1.25");
       await expect(native).toHaveJSProperty("currentTime", 10);
-      const rewind = await observeNextSeek(native);
-      await button(
-        fr
-          ? "Reculer de cinq secondes et écouter"
-          : "Go back five seconds and play",
-      ).press("Enter");
-      await expect(native).toHaveJSProperty("paused", false);
-      await expect.poll(rewind).toBeCloseTo(5, 0);
-      await pause.click();
+      await checkSeek(
+        native,
+        button(
+          fr
+            ? "Reculer de cinq secondes et écouter"
+            : "Go back five seconds and play",
+        ),
+        5,
+      );
+      await pause.press("Enter");
       await expect(native).toHaveJSProperty("paused", true);
       const time = await native.evaluate(
         (el: HTMLAudioElement) => el.currentTime,
       );
-      expect(time).toBeGreaterThanOrEqual(4.99);
-      expect(time).toBeGreaterThanOrEqual(await rewind());
+      expect(time).toBeGreaterThanOrEqual(5);
       await expect(
         button(fr ? "Écouter par extraits" : "Listen in parts"),
       ).toHaveCount(0);
@@ -391,7 +386,8 @@ test("denied storage keeps one in-memory cue and never overrides disabled autopl
 test("the whole line plays through both pauses at a changed speed when storage is full", async ({
   page,
 }) => {
-  test.setTimeout(55_000);
+  // This plays a real clip through both silences while WebGL is animating.
+  test.slow();
   await page.setViewportSize({ width: 768, height: 960 });
   await page.addInitScript(() => {
     localStorage.setItem("i18nextLng", "fr");
@@ -429,7 +425,7 @@ test("the whole line plays through both pauses at a changed speed when storage i
   const media = page.locator("audio[controls]");
   await expect(media).toHaveAttribute("src", /^blob:/);
   await expect(media).toHaveJSProperty("paused", false);
-  await button("Mettre l’audio en pause").click();
+  await button("Mettre l’audio en pause").press("Enter");
   // The click updates paused synchronously, but its pause event is queued.
   // Wait for the control to process it before monitoring the next playback.
   await expect(button("Écouter la réplique")).toBeVisible();
@@ -462,12 +458,8 @@ test("the whole line plays through both pauses at a changed speed when storage i
     a.currentTime = 6;
   });
   await expect.poll(time).toBeGreaterThan(6.1);
-  const replay = await observeNextSeek(media);
-  await button("Réécouter depuis le début").press("Enter");
-  await expect.poll(replay).toBeCloseTo(0, 0);
-  await expect(media).toHaveJSProperty("paused", false);
-  await expect.poll(time).toBeGreaterThan(0);
-  await button("Mettre l’audio en pause").click();
+  await checkSeek(media, button("Réécouter depuis le début"), 0);
+  await button("Mettre l’audio en pause").press("Enter");
   await expect(media).toHaveJSProperty("paused", true);
   expect(downloads).toBe(1);
   expect(

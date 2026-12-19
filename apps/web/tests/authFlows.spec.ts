@@ -168,14 +168,24 @@ test("signup, confirmation resend and reset request preserve private account res
   await page
     .getByRole("link", { name: "Create an account", exact: true })
     .click();
-  await page.getByLabel("Email", { exact: true }).fill("new@example.com");
-  await page
+  // Both routes have an email field. Wait for the sign-up form to replace
+  // the sign-in form before entering any of the new account details.
+  const create = page.getByRole("button", {
+    name: "Create an account",
+    exact: true,
+  });
+  const signup = page.locator("form").filter({ has: create });
+  await expect(create).toBeEnabled();
+  const email = signup.getByLabel("Email", { exact: true });
+  await email.fill("new@example.com");
+  await signup
     .getByLabel("Password", { exact: true })
     .fill("a unique synthetic phrase");
-  await page
+  await signup
     .getByLabel("Confirm password", { exact: true })
     .fill("a unique synthetic phrase");
-  await page.getByRole("button", { name: "Create an account" }).click();
+  await expect(email).toHaveValue("new@example.com");
+  await create.click();
   await expect(page.getByRole("status")).toContainText("Check your email");
   await expect(page).toHaveURL(/\/signup$/);
   await page
