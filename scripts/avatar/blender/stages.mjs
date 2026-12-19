@@ -33,8 +33,12 @@ import {
   characters,
   characterName,
 } from "../../../apps/web/src/components/patient-avatar/cast.ts";
-import { expression } from "../../../apps/web/src/components/patient-avatar/expression.ts";
+import {
+  expression,
+  listenerTurn,
+} from "../../../apps/web/src/components/patient-avatar/expression.ts";
 import { line } from "../demo-line.mjs";
+import { examples, excerpts } from "../demo-cast.mjs";
 
 const channel = (geometry, name) =>
   Array.from(geometry.getAttribute(name)?.array ?? []);
@@ -145,38 +149,54 @@ function stage(id, poses, fps) {
     meshes,
   };
 }
-export async function authoringData(channel) {
-  const cast = characters.map((id) => ({
-      id,
-      name: characterName[id],
-      poses: [],
-    })),
-    fps = 24;
-  if (channel) {
-    const source = {
-      length: channel.length,
-      numberOfChannels: 1,
-      getChannelData: () => channel,
-    };
-    const at = await articulation(source, measureFrames(source), () => true, {
-      text: line,
-      language: "en",
-    });
-    if (!at) throw Error("Example audio analysis failed");
-    for (let i = 0; i < Math.ceil((fps * source.length) / rate); i++) {
-      const t = i / fps;
-      const motion = at(t);
-      for (const person of cast) {
-        const face = expression(t, motion, true, person.id);
-        const joint = posture.breathIn.map(
-          (v, i) =>
-            v * face.posture.breathIn +
-            posture.leanForward[i] * face.posture.leanForward,
-        );
-        person.poses.push({ ...face, joint });
-      }
+const fps = 24;
+const newActor = (id) => ({ id, name: characterName[id], poses: [] });
+async function animateCast(channel, cast, cue) {
+  const source = {
+    length: channel.length,
+    numberOfChannels: 1,
+    getChannelData: () => channel,
+  };
+  const at = await articulation(source, measureFrames(source), () => true, cue);
+  if (!at) throw Error("Example audio analysis failed");
+  for (let i = 0; i < Math.ceil((fps * source.length) / rate); i++) {
+    const t = i / fps;
+    const motion = at(t);
+    for (const person of cast) {
+      const face = expression(t, motion, true, person.id);
+      const joint = posture.breathIn.map(
+        (v, i) =>
+          v * face.posture.breathIn +
+          posture.leanForward[i] * face.posture.leanForward,
+      );
+      person.poses.push({ ...face, joint });
     }
   }
+}
+
+// Keep one example shared for comparing layer geometry. In the extra
+// performances each performer has two scripts, separate curves and audio.
+export async function personalTake(channel, id, language) {
+  const person = newActor(id);
+  const text = examples[id][language];
+  await animateCast(channel, [person], { text, language });
+  const { room, cut, view } = excerpts[id];
+  // Show each person once alone and once from behind their listener.
+  const shot =
+    language === "en" ? view : view === "dialogue" ? "close" : "dialogue";
+  return {
+    ...person,
+    room,
+    language,
+    text,
+    shot,
+    cut: 1 + Math.round(fps * cut),
+  };
+}
+
+export async function authoringData(channel) {
+  const cast = characters.map(newActor);
+  if (channel) await animateCast(channel, cast, { text: line, language: "en" });
   const listeners = {};
   for (const role of ["therapist", "forest-listener"]) {
     const parts = listenerGeometry(role === "therapist");
@@ -192,5 +212,6 @@ export async function authoringData(channel) {
     sets: environments.map((id) => stage(id, cast[0].poses, fps)),
     listeners,
     pivot: listenerPivot().toArray(),
+    listenerTurn,
   };
 }

@@ -1,6 +1,8 @@
 """Open the exported project with Blender in background mode before running."""
 from contextlib import contextmanager, nullcontext
 from pathlib import Path
+import hashlib
+import json
 import sys
 import bpy
 import bmesh
@@ -77,15 +79,116 @@ def verify_fit(scene, root, parts, graph):
     print('Seat fit', scene.name, root['patient'], support, 'contacts', round(1000 * depth, 2), 'mm max', flush=True)
 
 
+def check_eye_line(parts, graph, together):
+    for role in ('EyeLeft', 'EyeRight', 'Face'):
+        obj = parts[role]
+        modifier = obj.modifiers.get('Eye line')
+        assert bool(modifier) == together, (obj.name, modifier)
+        if not together:
+            continue
+        control = modifier.node_group.interface.items_tree['Amount']
+        strength = control.default_value
+        assert abs(strength - 0.12) < 1e-6
+        delta = obj.data.attributes['TowardListener'].data
+        # Check the actual evaluated position on a high-motion vertex.
+        index = max(range(len(delta)), key=lambda i: delta[i].vector.length_squared)
+        offset = delta[index].vector * strength
+        assert offset.length > 1e-6, obj.name
+        keys = obj.data.shape_keys.key_blocks
+        base = keys[0].data[index].co
+        expected = base + offset
+        for key in list(keys)[1:]:
+            expected += key.value * (key.data[index].co - base)
+        final = obj.evaluated_get(graph).data.vertices[index].co
+        assert (final - expected).length < 2e-6, (obj.name, final, expected)
+
+
+def check_keyframes(keys, poses):
+    # Verify each frame against the same expression channels used on
+    # the web, including quiet frames and the very end of the sample.
+    track = keys.animation_data
+    strip = track.action.layers[0].strips[0]
+    curves = {c.data_path: c for c in strip.channelbag(track.action_slot).fcurves}
+    for key in list(keys.key_blocks)[1:]:
+        curve = curves[key.path_from_id('value')]
+        assert len(curve.keyframe_points) == len(poses)
+        for frame, pose in enumerate(poses, 1):
+            expected = pose['weights'][key.name]
+            assert 0 <= expected <= 1
+            assert abs(curve.evaluate(frame) - expected) < 1e-5, (key.name, frame, expected)
+    return len(poses) * len(curves)
+
+
+def verify_performances(scenes, sources, actors):
+    pairs = set()
+    actions = set()
+    recordings = set()
+    frames, checked = 0, 0
+    manifest = Path(bpy.data.filepath).parent / 'sets.json'
+    if manifest.exists():
+        takes = json.loads(manifest.read_text())['performances']
+        reference = {(take['id'], take['language']): take for take in takes}
+    else:
+        reference = None
+    for scene in scenes:
+        bpy.context.window.scene = scene
+        layer = scene.view_layers[0]
+        assert len(scene.view_layers) == 1
+        actor, language = scene['character'], scene['language']
+        assert layer['character_id'] == actor
+        assert scene['line'].strip() and scene.frame_start == 1
+        assert scene.sync_mode == 'AUDIO_SYNC' and scene.use_audio
+        assert len(scene.sequence_editor.strips) == 1
+        strip = scene.sequence_editor.strips[0]
+        checksum = hashlib.sha256(strip.sound.packed_file.data).hexdigest()
+        assert checksum == scene['audio_sha256']
+        assert abs(strip.duration - scene.frame_end) <= 1
+        recordings.add(checksum)
+        pairs.add((actor, language))
+        parts = {o['part']: o for o in layer.objects if 'part' in o}
+        assert len(parts) == 17 and parts['PatientPortrait']['patient'] == actor
+        keys = parts['Face'].data.shape_keys
+        assert keys != sources[actor].shape_keys
+        assert keys.animation_data.action != sources[actor].shape_keys.animation_data.action
+        actions.add(keys.animation_data.action)
+        frames += scene.frame_end
+        if reference:
+            item = reference[(actor, language)]
+            assert len(item['poses']) == scene.frame_end and item['sha256'] == checksum
+            assert item['text'] == scene['line'] and item['room'] == scene['room']
+            checked += check_keyframes(keys, item['poses'])
+        scene.frame_set(1)
+        dialogue = scene.name.endswith(' | Dialogue')
+        check_eye_line(parts, bpy.context.evaluated_depsgraph_get(), dialogue or scene['room'] == 'ritual')
+        if dialogue:
+            assert not scene.timeline_markers and scene.camera.name.endswith('Dialogue')
+            start = scene.camera.data.dof.focus_distance
+            scene.frame_set(scene.frame_end)
+            assert scene.camera.data.dof.focus_distance < start
+        else:
+            cuts = sorted(scene.timeline_markers, key=lambda m: m.frame)
+            assert len(cuts) == 2 and cuts[0].frame == 1 and 1 < cuts[1].frame < scene.frame_end
+            scene.frame_set(cuts[1].frame - 1)
+            assert scene.camera == cuts[0].camera
+            scene.frame_set(cuts[1].frame)
+            assert scene.camera == cuts[1].camera
+            assert cuts[0].camera.data.lens < cuts[1].camera.data.lens
+        scene.frame_set(1)
+    assert pairs == {(person, lang) for person in actors for lang in ('en', 'fr')}
+    assert len(recordings) == len(actions) == len(pairs)
+    print('Verified', len(pairs), 'independent performances,', frames, 'frames,',
+          checked, 'control samples compared with the optional web manifest', flush=True)
+
+
 scene_list = list(bpy.data.scenes)
-assert len(scene_list) == 12
+assert len(scene_list) in (12, 24)
 assert all(image.packed_file for image in bpy.data.images if image.type == 'IMAGE' and image.source == 'FILE')
 assert all(sound.packed_file for sound in bpy.data.sounds)
 assert bpy.data.texts.get('Studio guide')
 actors = ['violet', 'malik', 'elise', 'kenji', 'nadia', 'rafael']
 source_meshes = {}
 verified = 0
-for scene in scene_list:
+for scene in scene_list[:12]:
     bpy.context.window.scene = scene
     cameras = [obj for obj in scene.objects if obj.type == 'CAMERA']
     dome = next(n for n in scene.world.node_tree.nodes if n.type == 'TEX_ENVIRONMENT')
@@ -125,6 +228,7 @@ for scene in scene_list:
         # matrix. Read the render transforms from the evaluated dependency
         # graph for this layer, including the placement around the feet.
         graph = bpy.context.evaluated_depsgraph_get()
+        check_eye_line(parts, graph, bool(guide))
         placed = {name: obj.evaluated_get(graph) for name, obj in parts.items()}
         if not dialogue:
             verify_fit(scene, placed['PatientPortrait'], placed, graph)
@@ -171,6 +275,9 @@ assert len(set(source_meshes.values())) == len(actors)
 assert verified == 144, verified
 print('Verified', verified, 'shot and character combinations', flush=True)
 
+if len(scene_list) == 24:
+    verify_performances(scene_list[12:], source_meshes, actors)
+
 if '--' in sys.argv:
     folder = Path(sys.argv[sys.argv.index('--') + 1])
     targets = sys.argv[sys.argv.index('--') + 2:]
@@ -179,17 +286,20 @@ if '--' in sys.argv:
         targets.remove('--full')
     for target in targets:
         fields = target.split('-')
-        patient = fields.pop(0) if len(fields) == 4 else actors[0]
+        patient = fields.pop(0) if len(fields) == 4 else None
         n, camera, time = fields
         scene = scene_list[int(n)-1]
         bpy.context.window.scene = scene
+        if not patient:
+            patient = scene.view_layers[0]['character_id']
         empty = patient == 'empty'
         layer = next(layer for layer in scene.view_layers if layer['character_id'] == (actors[0] if empty else patient))
         bpy.context.window.view_layer = layer
         for entry in scene.view_layers:
             entry.use = entry == layer
-        scene.camera = next(o for o in scene.objects if o.type == 'CAMERA' and o.name.lower().endswith(camera))
         scene.frame_set(int(time))
+        if camera != 'active':
+            scene.camera = next(o for o in scene.objects if o.type == 'CAMERA' and o.name.lower().endswith(camera))
         if not full:
             scene.cycles.samples = 4
             scene.render.resolution_percentage = 50

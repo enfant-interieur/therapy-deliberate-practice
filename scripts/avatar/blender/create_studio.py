@@ -4,6 +4,7 @@ Run from Blender's background process, using factory startup. All dimensions
 are metres. The script never reads a learner session or contacts a service.
 """
 
+import hashlib
 import json
 import math
 from pathlib import Path
@@ -214,7 +215,6 @@ def surface(name, texture=None, vertex_color=False, unlit=False, gain=1.0,
 
 def prepare_actor(objects, person):
     """Build one reusable performance and tag parts before linking the sets."""
-    poses = person['poses']
     materials = {}
     for obj in objects:
         obj['part'] = obj.name.split('.')[0]
@@ -224,7 +224,7 @@ def prepare_actor(objects, person):
     root = next(o for o in objects if o['part'] == 'PatientPortrait')
     assert root['patient'] == person['id']
     rest = tuple(head['restEuler'])
-    origin = head.location.copy()
+    head['restLocation'] = list(head.location)
     head.rotation_mode = 'QUATERNION'
     assert head_rotation(*rest).rotation_difference(head.rotation_quaternion).angle < 0.001
 
@@ -255,7 +255,16 @@ def prepare_actor(objects, person):
         obj.data.materials[0] = materials[key]
         if part in ('Flyaways', 'FaceFramingLayers', 'TempleLayers'):
             obj.visible_shadow = False
-        if obj.data.shape_keys:
+    animate_actor(objects, person['poses'])
+
+
+def animate_actor(objects, poses):
+    head = next(o for o in objects if o['part'] == 'Head')
+    origin = Vector(head['restLocation'])
+    rest = tuple(head['restEuler'])
+    for obj in objects:
+        if obj.type == 'MESH' and obj.data.shape_keys:
+            part = obj['part']
             keys = obj.data.shape_keys.key_blocks
             if part == 'Face':
                 assert len(keys) == 35 and 'viseme_TH' in keys
@@ -365,7 +374,7 @@ def cameras(scene, info, lens, dialogue):
     for shot in info['shots']:
         if (shot['view'] == 'dialogue') != dialogue:
             continue
-        name = scene.name + ' | ' + shot['view'].title()
+        name = scene.name if dialogue else scene.name + ' | ' + shot['view'].title()
         data = bpy.data.cameras.new(name)
         cam = object_in(scene, name, data)
         data.sensor_fit = 'HORIZONTAL'
@@ -430,7 +439,68 @@ def import_cast(source, people, scene):
     return actors
 
 
-def cast_layers(scene, actors, index, setting, accompanied):
+def independent_performance(objects, take):
+    # Isolate animated shape keys and the head action. Static geometry,
+    # materials and textures can still be shared with the comparison layer.
+    for obj in objects:
+        obj.name = scene_label(take) + ' | ' + obj['part']
+        obj.animation_data_clear()
+        if obj.type == 'MESH' and obj.data.shape_keys:
+            original = obj.data.shape_keys
+            obj.data = obj.data.copy()
+            assert obj.data.shape_keys != original
+            obj.data.shape_keys.animation_data_clear()
+    animate_actor(objects, take['poses'])
+
+
+def scene_label(take):
+    return take['name'] + ' ' + take['language'].upper()
+
+
+def eye_line_group(gaze):
+    # Add the gaze part of the web pose after the linked shape keys.
+    # Each camera can opt in without forking the facial animation action.
+    group = bpy.data.node_groups.new('Look at listener', 'GeometryNodeTree')
+    group.interface.new_socket(name='Geometry', in_out='INPUT', socket_type='NodeSocketGeometry')
+    strength = group.interface.new_socket(name='Amount', in_out='INPUT', socket_type='NodeSocketFloat')
+    strength.default_value, strength.min_value, strength.max_value = gaze, 0, 1
+    group.interface.new_socket(name='Geometry', in_out='OUTPUT', socket_type='NodeSocketGeometry')
+    source = group.nodes.new('NodeGroupInput')
+    source.location = (-540, 180)
+    delta = group.nodes.new('GeometryNodeInputNamedAttribute')
+    delta.location = (-540, -40)
+    delta.data_type = 'FLOAT_VECTOR'
+    delta.inputs['Name'].default_value = 'TowardListener'
+    scale = group.nodes.new('ShaderNodeVectorMath')
+    scale.location = (-260, -80)
+    scale.operation = 'SCALE'
+    move = group.nodes.new('GeometryNodeSetPosition')
+    move.location = (-20, 180)
+    output = group.nodes.new('NodeGroupOutput')
+    output.location = (200, 180)
+    group.links.new(delta.outputs['Attribute'], scale.inputs[0])
+    group.links.new(source.outputs['Amount'], scale.inputs['Scale'])
+    group.links.new(scale.outputs[0], move.inputs['Offset'])
+    group.links.new(source.outputs['Geometry'], move.inputs['Geometry'])
+    group.links.new(move.outputs['Geometry'], output.inputs['Geometry'])
+    return group
+
+
+def eye_line(obj, group):
+    if obj.type != 'MESH' or obj['part'] not in ('Face', 'EyeLeft', 'EyeRight'):
+        return
+    mesh = obj.data
+    if 'TowardListener' not in mesh.attributes:
+        keys = mesh.shape_keys.key_blocks
+        targets = [k for k in keys if k.name in ('eyeLookInLeft', 'eyeLookOutRight')]
+        assert len(targets) == (2 if obj['part'] == 'Face' else 1)
+        direction = mesh.attributes.new('TowardListener', 'FLOAT_VECTOR', 'POINT')
+        for i, v in enumerate(keys[0].data):
+            direction.data[i].vector = sum((k.data[i].co - v.co for k in targets), Vector())
+    obj.modifiers.new(name='Eye line', type='NODES').node_group = group
+
+
+def cast_layers(scene, actors, index, setting, accompanied, turn, eye_group, take=None):
     # A view layer excludes five collections. The set and foreground remain
     # linked and the head actions and expression meshes are shared across sets.
     collections = []
@@ -449,12 +519,18 @@ def cast_layers(scene, actors, index, setting, accompanied):
             if obj['part'] == 'PatientPortrait':
                 clone.scale = (setting['scale'],) * 3
                 clone.location = axes(setting['position'])
+        if take:
+            assert index and len(actors) == 1 and take['id'] == person['id']
+            independent_performance(copies.values(), take)
         head = next(o for o in copies.values() if o['part'] == 'Head')
         attention = bpy.data.objects.new(label + ' | Eye line', None)
         group.objects.link(attention)
         attention.parent = head.parent
         head.parent = attention
-        attention.rotation_euler.z = -0.076 if accompanied else 0.0
+        if accompanied:
+            attention.rotation_euler.z = turn['yaw']
+            for obj in copies.values():
+                eye_line(obj, eye_group)
     for i, (person, _) in enumerate(actors):
         layer = scene.view_layers.new(person['name']) if i else scene.view_layers[0]
         layer.name = person['name']
@@ -462,6 +538,25 @@ def cast_layers(scene, actors, index, setting, accompanied):
         for j, group in enumerate(collections):
             layer.layer_collection.children[group.name].exclude = j != i
     scene.render.use_single_layer = True
+
+
+def performance_setup(scene, take, source, dialogue):
+    assert take['file'] == take['id'] + '-' + take['language'] + '.wav'
+    path = source / 'performances' / take['file']
+    assert hashlib.sha256(path.read_bytes()).hexdigest() == take['sha256']
+    scene['line'] = take['text']
+    scene['language'] = take['language']
+    scene['room'] = take['room']
+    scene['character'] = take['id']
+    scene['audio_sha256'] = take['sha256']
+    audio = scene.sequence_editor_create().strips.new_sound(scene_label(take), str(path), 1, 1)
+    assert abs(audio.duration - len(take['poses'])) <= 1
+    if not dialogue:
+        # A bound camera cut stays editable in the Timeline after reopening.
+        scene.timeline_markers.new('Full body', frame=1).camera = scene.camera
+        name = take['shot'].title()
+        camera = next(obj for obj in scene.objects if obj.type == 'CAMERA' and obj.name.endswith(name))
+        scene.timeline_markers.new(name, frame=take['cut']).camera = camera
 
 
 def main():
@@ -481,16 +576,27 @@ def main():
     # performance. This works when the file is opened with auto-execution
     # disabled and when rendering several shots from the command line.
     sets = {}
-    setups = [(i, setting, dialogue) for dialogue in (False, True)
-              for i, setting in enumerate(data['sets'])]
-    for index, (i, setting, dialogue) in enumerate(setups):
+    turn = data['listenerTurn']
+    eye_group = eye_line_group(turn['gaze'])
+    setups = [(i, dialogue, None) for dialogue in (False, True) for i in range(len(names))]
+    for take in data.get('performances', []):
+        i = next(i for i, info in enumerate(data['sets']) if info['id'] == take['room'])
+        setups.append((i, take['shot'] == 'dialogue', take))
+    for index, (i, dialogue, take) in enumerate(setups):
+        setting = data['sets'][i]
+        selected = actors
+        label = names[i]
+        if take:
+            frames = len(take['poses'])
+            selected = [actor for actor in actors if actor[0]['id'] == take['id']]
+            label = scene_label(take) + ' | ' + label
         scene = bpy.data.scenes.new(names[i]) if index else first
-        scene.name = f'{index + 1:02} {names[i]}' + (' | Dialogue' if dialogue else '')
+        scene.name = f'{index + 1:02} {label}' + (' | Dialogue' if dialogue else '')
         # New scenes allocate their first layer collection on activation.
         bpy.context.window.scene = scene
         two_shot = dialogue or setting['id'] == 'ritual'
-        cast_layers(scene, actors, index, setting, two_shot)
-        if dialogue:
+        cast_layers(scene, selected, index, setting, two_shot, turn, eye_group, take)
+        if i in sets:
             world, pieces = sets[i]
             scene.world = world
             for obj in pieces:
@@ -515,18 +621,31 @@ def main():
         scene.render.use_sequencer = False
         scene.frame_start = 1
         scene.frame_end = max(1, frames)
-        if frames and (source / 'example.wav').exists():
+        scene.sync_mode = 'AUDIO_SYNC'
+        scene.use_audio_scrub = True
+        if take:
+            performance_setup(scene, take, source, dialogue)
+        elif frames and (source / 'example.wav').exists():
             editor = scene.sequence_editor_create()
             editor.strips.new_sound('Synthetic example', str(source / 'example.wav'), 1, 1)
         scene.frame_set(1)
         print(scene.name, len(scene.objects), scene.frame_end, flush=True)
     bpy.context.window.scene = first
     bpy.context.window.view_layer = first.view_layers[0]
-    bpy.data.texts.new('Studio guide').write(
+    guide = bpy.data.texts.new('Studio guide')
+    guide.write(
         'Select a location from the Scene menu, then select the speaker in View Layer.\n'
-        'The first six scenes have Wide, Medium and Close cameras. The last six open in Dialogue.\n'
+        'Scenes 01 to 06 have Wide, Medium and Close cameras. Scenes 07 to 12 open in Dialogue.\n')
+    if (source / 'example.wav').exists() and cast[0]['poses']:
+        guide.write('In these comparison scenes the layers use the same audio with separate movement.\n')
+    if data.get('performances'):
+        guide.write(
+            'Scenes 13 to 24 have individual English and French voices. Select a scene to change the take.\n'
+            'Solo shots cut to a closer camera at the second marker. Dialogue uses a single moving lens.\n'
+            'The script for each take is in the scene’s custom properties under line.\n')
+    guide.write(
         'Use Rendered mode for Cycles lighting and depth of field. F12 renders the active layer.\n'
-        'Play or scrub the timeline to see the sample performance. Each speaker has one set of linked actions.\n'
+        'Play or scrub the timeline to see the performance.\n'
         'For a command-line render select a layer explicitly. Verification examples are in scripts/avatar/README.md.\n')
     bpy.ops.object.select_all(action='DESELECT')
     for area in bpy.context.screen.areas:

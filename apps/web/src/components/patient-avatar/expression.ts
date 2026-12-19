@@ -1,6 +1,10 @@
 import type { Articulation } from "./articulation";
 import type { Character } from "./cast";
 
+// The head turns toward the other chair. A smaller movement of both
+// eyes completes the eyeline. Blender exports these same two values.
+export const listenerTurn = { yaw: -0.076, gaze: 0.12 } as const;
+
 // A short performance is deterministic across play, seek and export. Only
 // the non-verbal gestures vary. Consonant closures always use the media clock.
 const cadence = {
@@ -69,6 +73,9 @@ export function expression(
   const follow = gaze(Math.max(0, time - 0.165), person);
   const ease = smooth(time / 0.35);
   const sway = Math.sin(cycle * 1.13) * ease * style.sway;
+  // Sway can exceed 1 on more animated heads. Brow shape keys are
+  // one-sided in the editable rig, including during silent holds.
+  const browBias = Math.max(-1, Math.min(1, sway));
   const breath = Math.sin(cycle * 1.52) * ease;
   // A breath takes several seconds. Hand pressure and the lean relax
   // between phrases independently of the mouth and the blink cycle.
@@ -122,8 +129,8 @@ export function expression(
     eyeLookUpLeft: up,
     eyeLookUpRight: up,
     browInnerUp: (portrait ? 0 : 0.05) + 0.47 * lift + 0.14 * emphasis,
-    browOuterUpLeft: 0.35 * lift + 0.036 * ease * (1 + sway),
-    browOuterUpRight: 0.24 * lift + 0.032 * ease * (1 - sway),
+    browOuterUpLeft: 0.35 * lift + 0.036 * ease * (1 + browBias),
+    browOuterUpRight: 0.24 * lift + 0.032 * ease * (1 - browBias),
     browDownLeft: tension * 0.83,
     browDownRight: tension,
     cheekSquintLeft: 0.11 * emphasis + 0.055 * blink,

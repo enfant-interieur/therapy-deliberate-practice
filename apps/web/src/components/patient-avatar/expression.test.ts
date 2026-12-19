@@ -141,6 +141,26 @@ it("breathes from the upper spine and holds independent hand and posture control
   expect(posture(0.5)).toEqual(posture(0.5));
 });
 
+it("keeps the brows in range during quiet turns at both ends of a head sway", () => {
+  for (const person of characters) {
+    let low = 1,
+      high = 0;
+    for (let frame = 0; frame < 24 * 30; frame++) {
+      const { browOuterUpLeft: left, browOuterUpRight: right } = expression(
+        frame / 30,
+        undefined,
+        true,
+        person,
+      ).weights;
+      low = Math.min(low, left, right);
+      high = Math.max(high, left, right);
+    }
+    expect(low).toBeGreaterThanOrEqual(0);
+    expect(high).toBeGreaterThan(0.045);
+    expect(high).toBeLessThanOrEqual(0.072);
+  }
+});
+
 it("varies attention and breathing by character without moving a single speech cue", async () => {
   const buffer = signal();
   const at = (await articulation(buffer, measureFrames(buffer), () => true))!;

@@ -15,7 +15,7 @@ import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import type { Sunlight } from "./sunlight";
 import { portraitMaterial } from "./surface-lighting";
 import posture from "./posture.json";
-import { expression } from "./expression";
+import { expression, listenerTurn } from "./expression";
 import { isCharacter } from "./cast";
 import type { Articulation } from "./articulation";
 
@@ -124,9 +124,9 @@ function prepare(root: Group, sun: Sunlight) {
     pose(time: number, motion?: Articulation, accompanied = false) {
       const face = expression(time, motion, portrait, person);
       if (accompanied) {
-        face.weights.eyeLookInLeft += 0.12;
-        face.weights.eyeLookOutRight += 0.12;
-        face.yaw -= 0.076;
+        face.weights.eyeLookInLeft += listenerTurn.gaze;
+        face.weights.eyeLookOutRight += listenerTurn.gaze;
+        face.yaw += listenerTurn.yaw;
       }
       if (enamel) {
         // The upper lip shades the teeth on rounded vowels and while
