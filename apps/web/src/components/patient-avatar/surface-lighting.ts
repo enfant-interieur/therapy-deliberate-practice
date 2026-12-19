@@ -5,6 +5,7 @@ import {
   MeshStandardMaterial,
   type MeshBasicMaterial,
   type Vector3,
+  type Texture,
 } from "three";
 import { cosines, curvatures, integrateDiffusion } from "./diffusion";
 
@@ -112,6 +113,13 @@ for(int j=0;j<NUM_DIR_LIGHTS;j++){
 outgoingLight+=lustre*(.35+.65*facing);
 `;
 
+// A second registration uses the full-resolution portrait under the jaw
+// while preserving the exact collar line from the wardrobe texture.
+const throat = `
+float skinMix=smoothstep(.02,.98,vNeck.z);
+vec3 throat=texture2D(complexion,vNeck.xy).rgb;
+diffuseColor.rgb=mix(diffuseColor.rgb,throat*.89,skinMix);
+`;
 const textile = `
 float knot=0.5+0.5*cos(vMapUv.x*1648.)*cos(vMapUv.y*1789.);
 float resolved=1.-smoothstep(.002,.004,length(fwidth(vMapUv)));
@@ -121,10 +129,21 @@ roughnessFactor=clamp(roughnessFactor+.085*resolved*(knot-.5),.74,.97);
 `;
 const contact = `
 vec3 shadowAxis=vWorldSite-chin;
-float under=smoothstep(-.023,.021,-shadowAxis.y);
-vec3 fade=shadowAxis*vec3(11.,8.,8.);
-float occlusion=under*exp(-dot(fade,fade));
-outgoingLight*=1.-.43*occlusion;
+// The diffuse shadow spreads back onto the sternomastoid as the
+// jaw protrudes. Keep a warmer, tighter contact below the mandible.
+vec3 fade=(shadowAxis-vec3(.024,.006,-.052))*vec3(11.5,9.2,9.);
+float occlusion=exp(-dot(fade,fade));
+vec3 core=(shadowAxis-vec3(.022,.009,-.047))*vec3(15.,26.,13.);
+float contactShadow=exp(-dot(core,core));
+// Approximate the lower edge of the jaw above the neck. The shadow
+// broadens behind the hinge and recedes as the chin lifts.
+float lateral=clamp((shadowAxis.x-.009)*13.,-1.,1.);
+float distanceUnder=.039*lateral*lateral-shadowAxis.y;
+float shade=(1.-smoothstep(.0,.072,distanceUnder))*
+  (1.-smoothstep(.052,.116,abs(shadowAxis.x-.016)))*
+  smoothstep(.003,.038,-shadowAxis.z)*(1.-smoothstep(.085,.155,-shadowAxis.z));
+outgoingLight*=(1.-vec3(.43,.48,.51)*occlusion-.28*contactShadow)*
+  (1.-vec3(.55,.61,.62)*shade);
 float fuzz=pow(1.-facing,3.)*.125;
 outgoingLight+=fuzz*sqrt(max(diffuseColor.rgb,vec3(0.)));
 `;
@@ -133,11 +152,12 @@ export function portraitMaterial(
   original: MeshBasicMaterial,
   chin: Vector3,
   masks: boolean,
+  complexion?: Texture | null,
 ) {
   const eye = original.name === "Iris",
     skin = original.name === "Complexion";
   const hair = original.name === "Hair" || original.name === "VioletLocks";
-  const cloth = original.name === "Knit";
+  const cloth = original.name === "Knit" || original.name === "KnitCollar";
   const mapped = (eye || skin) && masks;
   const material = new MeshStandardMaterial({
     name: original.name,
@@ -155,29 +175,42 @@ export function portraitMaterial(
   if (!(mapped || cloth || hair)) return material;
   const lut = skin ? profile() : undefined;
   if (lut) material.addEventListener("dispose", () => lut.dispose());
-  material.customProgramCacheKey = () => "studio-" + original.name + "-1";
+  material.customProgramCacheKey = () =>
+    "studio-" + original.name + (complexion ? "-neck" : "-1");
   material.onBeforeCompile = (shader) => {
     if (lut) shader.uniforms.tissueLight = { value: lut };
     if (cloth) shader.uniforms.chin = { value: chin };
+    if (complexion) shader.uniforms.complexion = { value: complexion };
     const vary = mapped
       ? "varying vec4 vTissue;"
       : cloth
-        ? "varying vec3 vWorldSite;"
+        ? "varying vec3 vWorldSite;" + (complexion ? "varying vec3 vNeck;" : "")
         : "";
     shader.vertexShader =
       vary +
-      (mapped ? "attribute vec4 _surface;" : "") +
+      (mapped
+        ? "attribute vec4 _surface;"
+        : complexion
+          ? "attribute vec3 _neck;"
+          : "") +
       "\n" +
       shader.vertexShader.replace(
         "#include <project_vertex>",
         `#include <project_vertex>
+      ${complexion ? "vNeck=_neck;" : ""}
       ${mapped ? "vTissue=_surface;" : cloth ? "vWorldSite=(modelMatrix*vec4(transformed,1.)).xyz;" : ""}`,
       );
     shader.fragmentShader =
       vary +
       (cloth ? "uniform vec3 chin;" : "") +
+      (complexion ? "uniform sampler2D complexion;" : "") +
       "\n" +
       shader.fragmentShader
+        .replace(
+          "#include <map_fragment>",
+          `#include <map_fragment>
+        ${complexion ? throat : ""}`,
+        )
         .replace(
           "#include <lights_physical_pars_fragment>",
           `#include <lights_physical_pars_fragment>
@@ -187,7 +220,8 @@ export function portraitMaterial(
           "#include <normal_fragment_maps>",
           `#include <normal_fragment_maps>
         ${detail}
-        ${skin ? skinSurface : eye ? irisSurface : cloth ? textile : ""}`,
+        ${skin ? skinSurface : eye ? irisSurface : cloth ? textile : ""}
+        ${complexion ? "roughnessFactor=mix(roughnessFactor,.68,skinMix);" : ""}`,
         )
         .replace(
           "#include <opaque_fragment>",

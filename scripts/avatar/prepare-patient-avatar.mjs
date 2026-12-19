@@ -1,6 +1,7 @@
 // The asset build is offline. The conversion dependencies do not ship to the web.
 import { Quaternion, Euler } from "three";
 import { identities } from "./identities.mjs";
+import { neckProjection } from "./neck-fit.mjs";
 import { fitWardrobe } from "./wardrobe-fit.mjs";
 import { atlas } from "./seated-body.mjs";
 import { buildPortrait, controls } from "./refine-patient.mjs";
@@ -93,6 +94,7 @@ const materials = {
   skin: material("Complexion", true),
   hair: material("Hair", true, true),
   wardrobe: material("Knit", false).setBaseColorTexture(wardrobe),
+  collar: material("KnitCollar", false).setBaseColorTexture(wardrobe),
   eye: material("Iris", true),
   enamel: material("Enamel", false),
   mouth: material("Oral", false),
@@ -126,6 +128,13 @@ function add({
       "_SURFACE",
       attribute("VEC4", new Uint8Array(surface)).setNormalized(true),
     );
+  }
+  if (name === "CardiganAndTorso") {
+    const coords = neckProjection(id, positions);
+    assert(coords.every((v) => v >= 0 && v <= 1));
+    prim
+      .setAttribute("_NECK", attribute("VEC3", coords))
+      .setMaterial(materials.collar);
   }
   if (materials[mat].getBaseColorTexture())
     prim.setAttribute("TEXCOORD_0", attribute("VEC2", new Float32Array(uv)));

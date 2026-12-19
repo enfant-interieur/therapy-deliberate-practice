@@ -63,6 +63,14 @@ it.each(characters)(
     expect(count / 3).toBeLessThanOrEqual(68000);
     const controls = (name: string) =>
       asset.meshes.find((m) => m.name === name)?.extras?.targetNames;
+    const collar = asset.meshes.find((m) => m.name === "CardiganAndTorso")!
+      .primitives[0].attributes;
+    expect(asset.accessors[collar._NECK]).toMatchObject({
+      count: asset.accessors[collar.POSITION].count,
+      normalized: true,
+      type: "VEC3",
+      componentType: 5123,
+    });
     const face = controls("Face");
     expect(face?.slice().sort()).toEqual(
       Object.keys(expression(0, undefined, true).weights).sort(),

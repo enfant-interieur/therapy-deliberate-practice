@@ -177,6 +177,7 @@ export function buildEars(shell, fit) {
 // geometry. A short coil and a long wave have different pitch and curvature.
 export function buildGroom({ fit, add, relief, width }) {
   const { rows, curl } = grooms[fit.identity.id];
+  const bob = fit.identity.id === "elise";
   const crown = new Surface("Crown", "hair"),
     back = new Surface("BackLayers", "hair");
   const locks = new Surface("TempleLayers", "hair"),
@@ -238,7 +239,14 @@ export function buildGroom({ fit, add, relief, width }) {
           : 0;
       return {
         x: x + sign * ripple * edge,
-        y: y + roots + 0.81 * ripple * spread,
+        y:
+          y +
+          roots +
+          0.81 * ripple * spread +
+          (bob
+            ? ramp(623, 765, y) *
+              (10 * Math.sin(12 * s + sign) + 5 * Math.cos(s * 39) - 4)
+            : 0),
         z,
         u: mix(inner, outer, s - soften * s * s),
         v:
@@ -251,8 +259,8 @@ export function buildGroom({ fit, add, relief, width }) {
     // Continue behind the temple. The inside edge tucks under the real
     // ear lobe, leaving space for the jaw and cervical joint.
     back.grid(
-      15,
-      32,
+      bob ? 12 : 15,
+      bob ? 27 : 32,
       (s, t) => {
         const y = yAt(0.083 + t * 0.89);
         const p = layer(0.909, y),
@@ -263,7 +271,14 @@ export function buildGroom({ fit, add, relief, width }) {
           p.z -
           234 * Math.sin(a) * ramp(ymin, ymin + 159, y) -
           48 * ramp(0, 0.45, s);
-        return point(x, y + 6, z, q.u, q.v, 0.87 - 0.4 * s);
+        return point(
+          x,
+          y + 6 - (bob ? 37 * ramp(665, 762, y) * s : 0),
+          z,
+          q.u,
+          q.v,
+          0.87 - 0.4 * s,
+        );
       },
       sign < 0,
     );
@@ -277,7 +292,7 @@ export function buildGroom({ fit, add, relief, width }) {
         const tail = ramp(425, 552, y);
         return point(
           p.x + sign * mix(24, -112, tail) * s,
-          y,
+          y - (bob ? ramp(645, 764, y) * s * 29 : 0),
           p.z - 147 * s,
           q.u,
           q.v,
@@ -349,7 +364,37 @@ export function buildGroom({ fit, add, relief, width }) {
         sign < 0,
       );
     }
-    for (let j = 0; j < 81; j++) {
+    if (bob) {
+      // Splay the tips below each ear, breaking the straight edge where the
+      // outer bob curls back around the nape. Keep UVs inside the silver hair.
+      for (let j = 0; j < 33; j++) {
+        const phase = j * 3.853 + sign * 2.9;
+        const a = 0.08 + 0.83 * ((j * 0.618033 + 0.036) % 1);
+        const end = 744 + 16 * Math.cos(phase);
+        wisps.grid(
+          1,
+          10,
+          (s, t) => {
+            const y = mix(615 + 28 * Math.sin(phase), end, t);
+            const p = layer(a, y);
+            const offset = 12 + 10 * Math.cos(phase);
+            const swing = 26 * Math.cos(phase + 3 * t) + 17;
+            const q = layer(a, mix(614 + 28 * Math.sin(phase), 714, t));
+            const arc = Math.sin(t * pi);
+            return point(
+              p.x - sign * t * t * swing + (s - 0.5) * (2.7 - 2.6 * t),
+              p.y + t * t * (offset + 12),
+              p.z + (4 + 11 * arc) * Math.sin(phase) + 11 * t,
+              q.u,
+              q.v,
+              0.79 + 0.29 * Math.cos(phase),
+            );
+          },
+          sign < 0,
+        );
+      }
+    }
+    for (let j = 0; j < (bob ? 68 : 81); j++) {
       const rim = j < 52;
       const phase = j * 7.5142 + sign;
       const start = (j * 0.618033989 + 0.022) % 0.93;

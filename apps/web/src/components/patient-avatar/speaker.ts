@@ -59,6 +59,17 @@ function prepare(root: Group) {
   const person = isCharacter(id) ? id : "violet";
   const rest = head.rotation.clone();
   const chin = new Vector3();
+  const facePart = root.getObjectByName("Face");
+  const complexion =
+    facePart instanceof Mesh && facePart.material instanceof MeshBasicMaterial
+      ? facePart.material.map
+      : undefined;
+  let jawTip = 0;
+  if (portrait && facePart instanceof Mesh) {
+    const positions = facePart.geometry.getAttribute("position");
+    for (let i = 1; i < positions.count; i++)
+      if (positions.getY(i) < positions.getY(jawTip)) jawTip = i;
+  }
   const torso = root.getObjectByName("CardiganAndTorso");
   const restPosition = head.position.clone();
   const channels: {
@@ -73,12 +84,17 @@ function prepare(root: Group) {
     const m = node.material;
     if (m instanceof MeshBasicMaterial && m.name === "Enamel") enamel = m;
     node.castShadow = true;
-    node.receiveShadow = m.name === "Knit";
+    node.receiveShadow = m.name === "Knit" || m.name === "KnitCollar";
     if (portrait && m instanceof MeshBasicMaterial && m.map) {
       if (!replacements.has(m))
         replacements.set(
           m,
-          portraitMaterial(m, chin, node.geometry.hasAttribute("_surface")),
+          portraitMaterial(
+            m,
+            chin,
+            node.geometry.hasAttribute("_surface"),
+            node.geometry.hasAttribute("_neck") ? complexion : undefined,
+          ),
         );
       node.material = replacements.get(m)!;
     }
@@ -153,9 +169,12 @@ function prepare(root: Group) {
         rest.y + face.yaw,
         rest.z + face.roll,
       );
-      head.localToWorld(
-        chin.set(-0.002, -0.018 - face.weights.jawOpen * 0.016, 0.069),
-      );
+      // The jaw hinge and the vowel targets both carry the underside of
+      // the chin. Keep soft contact attached during nods and open vowels.
+      if (portrait && facePart instanceof Mesh) {
+        facePart.getVertexPosition(jawTip, chin);
+        facePart.localToWorld(chin);
+      } else head.localToWorld(chin.set(-0.002, -0.018, 0.069));
     },
     dispose: () => release(root),
   };
