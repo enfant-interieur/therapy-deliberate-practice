@@ -1,5 +1,6 @@
 // The asset build is offline. The conversion dependencies do not ship to the web.
 import { Quaternion, Euler } from "three";
+import { bakeContacts } from "./bake-contacts.mjs";
 import { identities } from "./identities.mjs";
 import { neckProjection } from "./neck-fit.mjs";
 import { fitWardrobe } from "./wardrobe-fit.mjs";
@@ -160,13 +161,16 @@ function add({
   }
   (fixed ? bust : head).addChild(doc.createNode(name).setMesh(mesh));
 }
+const meshes = [];
 buildPortrait({
-  add,
+  add: (part) => meshes.push(part),
   Delaunator,
   identity,
   reference,
   wardrobe: fitWardrobe(id, body),
 });
+bakeContacts(meshes, require("three-mesh-bvh").MeshBVH);
+meshes.forEach(add);
 if (editable) await writeFile(editable, await io.writeBinary(doc));
 await doc.transform(
   textureCompress({

@@ -583,7 +583,8 @@ function buildMouth(add, fit) {
     const x = mix(577, 727, s),
       v = seam(x);
     const y = v + mix(-4, 4, t);
-    const depth = relief(x, v) - 30 - 58 * Math.sin(Math.PI * t) ** 0.65;
+    const arch = Math.sin(Math.PI * t) ** 0.53;
+    const depth = relief(x, v) - 33 - 75 * arch;
     const shade = 0.5 + 0.54 * Math.cos((s - 0.5) * 5) * Math.sin(Math.PI * t);
     return {
       x,
@@ -593,7 +594,12 @@ function buildMouth(add, fit) {
       move: (key) => {
         const top = mouthMotion(x, v, true, key),
           bottom = mouthMotion(x, v, false, key);
-        return top.map((value, i) => mix(value, bottom[i], t));
+        // The moist lining follows the lip edges. The pharynx does not
+        // project forwards when the lips round around a vowel.
+        return top.map(
+          (value, i) =>
+            mix(value, bottom[i], t) * (i === 2 ? 1 - 0.9 * arch : 1),
+        );
       },
     };
   });
@@ -605,12 +611,21 @@ function buildMouth(add, fit) {
     const tip = ramp(0.68, 0, t) * (1 - v);
     const furrow = Math.exp(-((dx / 6) ** 2)) * (1 - t);
     const light =
-      (1 - v) * (0.47 + 0.53 * Math.sin(t * Math.PI)) * (1 - 0.18 * furrow);
+      (1 - v) ** 0.69 *
+      (0.24 + 0.73 * Math.sin(t * Math.PI) ** 0.64) *
+      (1 - 0.18 * furrow);
+    const glint =
+      bell(dx + 13, t - 0.37, 9, 0.085) +
+      0.43 * bell(dx - 11, t - 0.45, 6, 0.05);
     return {
       x: cx + dx,
-      y: 620 + 10 * v + t * 37 + 1.8 * furrow,
-      z: 169 - 26 * v + 7 * Math.sin(t * Math.PI) - 4 * furrow,
-      color: [0.185 * light, 0.039 * light, 0.044 * light],
+      y: 620 + 12 * v + t * 46 + 1.8 * furrow,
+      z: 171 - 29 * v + 8 * Math.sin(t * Math.PI) - 4 * furrow,
+      color: [
+        0.158 * light + 0.012 * glint,
+        0.029 * light + 0.01 * glint,
+        0.037 * light + 0.009 * glint,
+      ],
       move: (key) => {
         const [, , , , drop, , lift] = phoneOf(key);
         const reach =
@@ -623,7 +638,9 @@ function buildMouth(add, fit) {
                 : 3;
         return [
           0,
-          drop * 0.31 - lift * (0.29 + tip),
+          drop * 0.32 -
+            lift * (0.29 + tip) +
+            2.4 * tip * Number(key === "viseme_O" || key === "viseme_U"),
           reach * tip - drop * 0.16,
         ];
       },
@@ -651,7 +668,9 @@ function buildMouth(add, fit) {
               (1 - depth * 0.89) *
               (1 - end * 0.38) *
               mix(0.75, 0.06, ramp(0.01, 0.83, t)) *
-              (lower ? 0.38 : 0.71);
+              (lower ? 0.37 : 0.7);
+            const tip = 1 - ramp(0.04, 0.37, t);
+            const edgeGlow = bell(side - 0.14, t - 0.31, 0.74, 0.15) * shade;
             return {
               x: cx + sign * a,
               y,
@@ -662,7 +681,11 @@ function buildMouth(add, fit) {
                 5 * t +
                 2.4 * Math.sin(t * Math.PI) -
                 (lower ? 8 : 0),
-              color: [0.84 * shade, 0.72 * shade, 0.61 * shade],
+              color: [
+                (0.84 - 0.07 * tip) * shade + 0.045 * edgeGlow,
+                (0.71 - 0.018 * tip) * shade + 0.06 * edgeGlow,
+                (0.58 + 0.053 * tip) * shade + 0.087 * edgeGlow,
+              ],
               move: lower ? (key) => jaw(key, 1) : undefined,
             };
           },

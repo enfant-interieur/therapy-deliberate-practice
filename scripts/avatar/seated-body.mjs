@@ -1,3 +1,4 @@
+import { trouserLeg } from "./trousers.mjs";
 import { Surface, bell, clamp, curve, mix, ramp } from "./portrait-surface.mjs";
 import { sealRings } from "../../apps/web/src/components/patient-avatar/sweep.ts";
 import optics from "../../apps/web/src/components/patient-avatar/optics.json" with { type: "json" };
@@ -430,108 +431,8 @@ function hands(add, fit) {
 }
 function legs(add, fit) {
   const denim = new Part("SeatedDenim", fit, "thigh");
-  function thigh(stations, near) {
-    denim.section = near ? "nearThigh" : "thigh";
-    loft(
-      denim,
-      stations,
-      30,
-      32,
-      ({ x, y, z, b, u, v, shade }) => {
-        const covered = near && y < 546 && x < 1112;
-        const crease = bell(
-          x - (near ? 1094 : 958),
-          y - (near ? 575 : 532),
-          27,
-          24,
-        );
-        return {
-          z: z + Math.max(0, b) * 0.011 * crease,
-          v: covered ? Math.max(539, v) : v,
-          u: near ? Math.max(1070, u) : Math.min(1018, u),
-          shade:
-            shade * (1 - 0.29 * ramp(near ? 588 : 553, near ? 630 : 592, y)),
-        };
-      },
-      true,
-    );
-  }
-  thigh(
-    [
-      [916, 517, 542, 0.034, 0.024],
-      [933, 498, 564, 0.028, 0.067],
-      [964, 486, 586, 0.015, 0.089],
-      [1006, 481, 598, -0.008, 0.097],
-      [1044, 482, 594, -0.073, 0.096],
-      [1090, 479, 593, -0.122, 0.097],
-      [1155, 476, 581, -0.156, 0.089],
-      [1200, 489, 558, -0.142, 0.065],
-      [1217, 505, 535, -0.121, 0.033],
-    ],
-    false,
-  );
-  thigh(
-    [
-      [1042, 554, 572, 0.205, 0.02],
-      [1059, 539, 602, 0.203, 0.067],
-      [1088, 527, 634, 0.191, 0.087],
-      [1124, 518, 629, 0.142, 0.099],
-      [1163, 509, 614, 0.084, 0.105],
-      [1206, 509, 598, 0.019, 0.105],
-      [1232, 516, 592, -0.022, 0.081],
-      [1247, 540, 566, -0.047, 0.052],
-    ],
-    true,
-  );
-  function shin(stations, near) {
-    denim.section = near ? "nearShin" : "shin";
-    loft(denim, stations, 28, 37, ({ x, y, z, b, u, v, shade }) => {
-      const fold = ramp(near ? 737 : 701, near ? 840 : 801, y);
-      return {
-        z:
-          z +
-          Math.max(0, b) *
-            (0.004 * Math.cos(x * 0.11 + y * 0.058) +
-              fold * 0.004 * Math.sin(y * 0.19 - x * 0.07)),
-        v: near
-          ? Math.min(v, 791 + 0.48 * (x - 910))
-          : Math.min(v, 769 + 0.39 * (x - 802)),
-        u,
-        shade: shade * (1 - 0.08 * fold),
-      };
-    });
-  }
-  shin(
-    [
-      [492, 943, 971, 0.039, 0.031],
-      [502, 930, 991, 0.036, 0.067],
-      [527, 910, 1003, 0.031, 0.082],
-      [557, 897, 984, 0.027, 0.079],
-      [589, 882, 976, 0.022, 0.078],
-      [642, 857, 954, 0.019, 0.075],
-      [705, 827, 930, 0.016, 0.068],
-      [741, 812, 914, 0.013, 0.064],
-      [769, 802, 904, 0.009, 0.061],
-      [788, 841, 897, 0.004, 0.052],
-      [804, 889, 893, 0.001, 0.031],
-    ],
-    false,
-  );
-  shin(
-    [
-      [534, 1068, 1089, 0.207, 0.034],
-      [549, 1051, 1114, 0.219, 0.065],
-      [574, 1033, 1139, 0.214, 0.084],
-      [612, 1013, 1119, 0.209, 0.084],
-      [669, 979, 1096, 0.203, 0.079],
-      [732, 945, 1055, 0.197, 0.075],
-      [776, 920, 1029, 0.183, 0.071],
-      [799, 907, 1015, 0.177, 0.064],
-      [824, 952, 1000, 0.172, 0.054],
-      [846, 985, 990, 0.165, 0.033],
-    ],
-    true,
-  );
+  trouserLeg(denim, false);
+  trouserLeg(denim, true);
   denim.finish(add);
   const shoes = new Part("LacedShoes", fit, "ankles");
   for (const [x, y, z] of [

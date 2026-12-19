@@ -28,7 +28,7 @@ export function cameraGate(
             : 312;
   const w = aspect * h;
   const head = width / 2 + ((subjectX - 0.018 - left) * focal) / distance;
-  const lead = view === "wide" ? 0.137 : view === "medium" ? 0.095 : 0.063;
+  const lead = view === "wide" ? 0.137 : view === "medium" ? 0.095 : 0.087;
   // Leave room for the listener in a two-shot. In a close-up keep a little
   // looking room in front of the patient's eyes.
   const goal = accompanied
@@ -46,8 +46,10 @@ export function cameraGate(
         : view === "dialogue"
           ? 379
           : accompanied
-            ? 192
-            : 176;
+            ? // In the office the measured eye lines sit on rows 164–178.
+              // Leave roughly a tenth of the frame above the hair.
+              211
+            : 200;
   return { w, h, centerX, centerY };
 }
 // Anchor the dolly at the eyes. A real translation separates the foreground

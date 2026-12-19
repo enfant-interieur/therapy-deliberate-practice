@@ -380,60 +380,67 @@ export function fitWardrobe(id, body) {
             [c, d] = palm(u, v);
           return { x: a, y: b, z, u: c, v: d, shade };
         }
-        case "thigh":
-        case "nearThigh":
-        case "shin":
-        case "nearShin": {
-          const near = section.startsWith("near");
-          const shin = section === "shin" || section === "nearShin";
+        case "nearLeg":
+        case "farLeg": {
+          const near = section === "nearLeg";
           const [knee, h, shift, hem, fill] = model.leg;
+          const shin =
+            ramp(near ? 542 : 496, near ? 625 : 571, y) *
+            ramp(near ? 1162 : 1024, near ? 1086 : 955, x);
           const bottom = ramp(530, near ? 808 : 784, y);
           const axis = near ? 1085 - 0.51 * (y - 550) : 959 - 0.435 * (y - 504);
-          const side = shin ? 1 : 0;
-          const across = (x - axis) * side * fill;
           const lateral = mix(
             near ? knee : -knee,
             near ? 0 : shift * 0.33,
             bottom,
           );
           const rise = mix(h, hem, bottom);
-          // The second thigh sits behind the hands. Do not sample the cuff
-          // or chair in this region when the hands depart from the base pose.
-          let U, V;
-          if (shin) {
-            // Contract the texel footprint inside the hems and retain the
-            // slant of each trouser cuff as it crosses the sock.
-            const w = ramp(533, 756, y);
-            const delta = near
-              ? id === "malik" || id === "rafael"
-                ? 13
-                : 0
-              : shift * 0.45;
-            U = u + mix(lateral, delta, w) + (axis - u) * (0.12 + 0.16 * w);
-            V = v + rise - (near ? 7 : 4) * w;
+          const w = ramp(533, 756, y);
+          const delta = near
+            ? id === "malik" || id === "rafael"
+              ? 13
+              : 0
+            : shift * 0.45;
+          let U =
+            u + mix(lateral, delta, w) + (axis - u) * shin * (0.12 + 0.16 * w);
+          let V = v + rise - (near ? 7 : 4) * w;
+          if (near) {
+            // Follow the hem continuously through the knee. Squeeze only the
+            // area obscured by the hand toward visible cloth on the thigh.
+            const seam = 515 + rise + 41 * ramp(1140, 1050, U);
+            const press = ramp(seam + 41, seam - 10, V);
+            V = mix(V, Math.max(seam, V + 6), press);
+            U += press * 5;
+            // Preserve the grain up to the side seam, even where the hem
+            // covers the hip and there is no exposed source material.
+            if (U > 1204) U = 1204 + (U - 1204) * 0.63;
+            V = Math.min(V, 791 + 0.48 * (U - 910) + hem);
           } else {
-            const w = ramp(485, 563, y);
-            U = near
-              ? mix(1144 + (x - 1144) * 0.78, x, w)
-              : mix(
-                  925,
-                  id === "malik" || id === "rafael" ? 1005 : 1018,
-                  between(x, 910, 1029),
-                ) +
-                0.09 * Math.max(0, x - 1030);
-            V = near
-              ? mix(536 + 0.13 * (1130 - x), 594, between(y, 508, 621))
-              : mix(500, 581, between(y, 481, 597));
-            if (near) V += 12 * (1 - ramp(1057, 1159, U));
-            else V += Math.max(0, x - 959) * 0.12 * (1 - w);
+            const limit = id === "malik" || id === "rafael" ? 955 : 970;
+            // Turn the weave around the far knee instead of streaking the
+            // last visible texel of the trouser behind the other leg.
+            if (U > limit)
+              U = mix(limit + 35 * Math.sin((U - limit) / 45), U, shin);
+            const wrist = id === "malik" || id === "rafael" ? 968 : 994;
+            V = Math.max(494 + h + 32 * ramp(wrist - 21, wrist + 32, U), V);
+            V = Math.min(V, 769 + 0.39 * (U - 802) + hem);
           }
+          const palmEdge = bell(x - 1075, y - 537, 46, 43);
+          const support = near
+            ? { malik: 10, elise: 2, kenji: 1, nadia: 7, rafael: -2 }[id] *
+              palmEdge
+            : 0;
+          const edge = near ? 514 + 0.2 * Math.max(0, 1160 - x) : 491;
+          const penumbra = near
+            ? bell(x - 1157, y - edge, 101, 22)
+            : bell(x - 1031, y - edge, 71, 44);
           return {
-            x: x + across + lateral * side * 0.6,
-            y: y + bottom * side * hem * 0.78,
+            x: x + shin * ((x - axis) * fill + lateral * 0.6),
+            y: y + bottom * shin * hem * 0.78 - support,
             z,
             u: U,
             v: V,
-            shade,
+            shade: shade * (1 - 0.36 * penumbra),
           };
         }
         case "shoes":

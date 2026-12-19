@@ -25,7 +25,7 @@ for (const person of characters) {
   const { width, height } = await close.metadata();
   assert(width === 1440 && height === 810, "Expected the wide review viewport");
   const photo = await close
-    .extract({ left: 518, top: 56, width: 560, height: 560 })
+    .extract({ left: 552, top: 6, width: 560, height: 560 })
     .resize(128)
     .webp({ quality: 88, effort: 5 })
     .toFile(join(photos, person + ".webp"));
