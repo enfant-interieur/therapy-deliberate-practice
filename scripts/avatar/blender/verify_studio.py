@@ -110,14 +110,18 @@ for scene in scene_list:
 if '--' in sys.argv:
     folder = Path(sys.argv[sys.argv.index('--') + 1])
     targets = sys.argv[sys.argv.index('--') + 2:]
+    full = '--full' in targets
+    if full:
+        targets.remove('--full')
     for target in targets:
         n, camera, time = target.split('-')
         scene = scene_list[int(n)-1]
         bpy.context.window.scene = scene
         scene.camera = next(o for o in scene.objects if o.type == 'CAMERA' and o.name.lower().endswith(camera))
         scene.frame_set(int(time))
-        scene.cycles.samples = 4
+        if not full:
+            scene.cycles.samples = 4
+            scene.render.resolution_percentage = 50
         scene.cycles.use_denoising = True
-        scene.render.resolution_percentage = 50
         scene.render.filepath = str(folder / (target + '.png'))
         bpy.ops.render.render(write_still=True, scene=scene.name)

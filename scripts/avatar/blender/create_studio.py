@@ -171,7 +171,9 @@ def object_in(scene, name, data):
     return obj
 
 
-def set_piece(scene, info, part, images, observer=None):
+def set_piece(scene, info, part, images, observer=None, optics=None):
+    # Use the full-aperture original for authoring when it is supplied.
+    # The web seat atlas only contains a crop within this image.
     kind = part['name']
     name = scene.name + ' | ' + ((observer + ' ') if observer else '') + kind
     mesh = bpy.data.meshes.new(name)
@@ -181,6 +183,11 @@ def set_piece(scene, info, part, images, observer=None):
     if part['uv']:
         uv_layer = mesh.uv_layers.new(name='UVMap')
         uv = groups(part['uv'], 2)
+        if optics and kind == 'Upholstery':
+            rect = optics['seating'][info['physical']]
+            uv = [((rect['left'] + u * rect['width']) / optics['width'],
+                   1 - (rect['top'] + (1 - v) * rect['height']) / optics['height'])
+                  for u, v in uv]
         for loop in mesh.loops:
             uv_layer.data[loop.index].uv = uv[loop.vertex_index]
     if part['color']:
@@ -195,12 +202,14 @@ def set_piece(scene, info, part, images, observer=None):
         for polygon in mesh.polygons:
             polygon.use_smooth = True
     elif kind == 'Upholstery':
-        image = bpy.data.images.load(str(images / (info['physical'] + '-seat.webp')), check_existing=True)
+        suffix = '.png' if optics else '-seat.webp'
+        image = bpy.data.images.load(str(images / (info['physical'] + suffix)), check_existing=True)
         material = surface(name, image, True, roughness=0.87)
         for polygon in mesh.polygons:
             polygon.use_smooth = True
     elif kind == 'Landscape':
-        image = bpy.data.images.load(str(images / (info['physical'] + '.webp')), check_existing=True)
+        suffix = '-clean.png' if optics else '.webp'
+        image = bpy.data.images.load(str(images / (info['physical'] + suffix)), check_existing=True)
         material = surface(name, image, unlit=True, terrain=True)
         obj.visible_shadow = obj.visible_diffuse = obj.visible_glossy = False
     elif kind == 'Grass':
@@ -210,6 +219,8 @@ def set_piece(scene, info, part, images, observer=None):
         obj.visible_shadow = False
     else:
         raise ValueError(kind)
+    if optics and kind in ('Landscape', 'Upholstery'):
+        assert tuple(image.size) == (optics['width'], optics['height']), image.name
     mesh.materials.append(material)
     return obj
 
@@ -291,9 +302,11 @@ def seated_listener(scene, data, setting, count, references, dialogue):
 
 
 def main():
-    source, output = [Path(v).resolve() for v in sys.argv[sys.argv.index('--') + 1:]]
+    source, output, *plates = [Path(v).resolve() for v in sys.argv[sys.argv.index('--') + 1:]]
+    assert len(plates) <= 1, 'Expected assets folder, output file and optionally original plates'
     data = json.loads((source / 'sets.json').read_text(encoding='utf-8'))
-    images = Path(__file__).resolve().parents[3] / 'apps/web/public/avatars/scenes'
+    images = plates[0] if plates else Path(__file__).resolve().parents[3] / 'apps/web/public/avatars/scenes'
+    optics = data['lens'] if plates else None
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=str(source / 'Violet.glb'))
     first = bpy.context.scene
@@ -324,7 +337,7 @@ def main():
             for obj in pieces:
                 scene.collection.objects.link(obj)
         else:
-            pieces = [set_piece(scene, setting, part, images) for part in setting['meshes']]
+            pieces = [set_piece(scene, setting, part, images, optics=optics) for part in setting['meshes']]
             set_light(scene, setting['light'])
             pieces.extend(o for o in scene.objects if o.type == 'LIGHT')
             sets[i] = (scene.world, pieces)

@@ -98,8 +98,12 @@ node scripts/avatar/render-scenes.mjs "$WORK/shots" 5187 --preview
 ```
 
 Blender imports the editable GLB and the actual set meshes exported from the
-web modules. The commands below include the optional 24 fps example. Omit
-the raw audio argument to build a static project. The packed project can
+web modules. The commands below include the optional 24 fps example. Pass
+the original plates directory at the end of the creation command for lossless textures.
+Without that argument Blender uses the same compact WebP maps as the site.
+Add `--full` after the output directory in the verification command to
+render the selected frames at the project's full 1920 × 1080 and 32 samples.
+Omit the raw audio argument to build a static project. The packed file can
 be reopened with automatic script execution disabled. Scenes 01 through 06
 have wide, seated and close cameras. Scenes 07 through 12 have the dialogue
 camera and linked scenery and lighting. Select a scene from the top bar.
@@ -114,6 +118,6 @@ to confirm support below the hips and detect excessive intersections.
 cp "$WORK/shots/narration.wav" "$WORK/blender/example.wav"
 ffmpeg -i "$WORK/blender/example.wav" -ac 1 -ar 16000 -f f32le "$WORK/blender/line.raw"
 node scripts/avatar/blender/export.mjs "$WORK/blender/sets.json" "$WORK/blender/line.raw"
-blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python scripts/avatar/blender/create_studio.py -- "$WORK/blender" "$WORK/blender/Therapy-Studio.blend"
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python scripts/avatar/blender/create_studio.py -- "$WORK/blender" "$WORK/blender/Therapy-Studio.blend" "$PLATES"
 blender --background --factory-startup --disable-autoexec "$WORK/blender/Therapy-Studio.blend" --python-exit-code 1 --python scripts/avatar/blender/verify_studio.py -- "$WORK/blender" 1-wide-1 1-close-55 7-dialogue-70 3-wide-87 9-dialogue-98
 ```
