@@ -113,15 +113,6 @@
     font-size: 0.8rem;
     gap: 0.18rem;
   }
-  .preview .patient-stage[data-expanded="false"] .patient-location:last-child {
-    grid-column: 1/-1;
-  }
-  .preview
-    .patient-stage[data-expanded="false"]
-    .patient-location:last-child
-    .patient-location-image {
-    aspect-ratio: 4.9;
-  }
   .preview .patient-stage[data-expanded="false"] .patient-camera {
     grid-area: 2/1;
   }

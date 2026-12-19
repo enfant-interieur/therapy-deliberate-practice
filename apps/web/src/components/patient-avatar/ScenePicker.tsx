@@ -29,12 +29,13 @@ export function MatchSiteColors() {
 export function ScenePicker({
   backdrop,
   requested,
+  loading,
   failed,
   choose,
 }: ReturnType<typeof useBackdrop>) {
   const { t } = useTranslation();
   const group = useId();
-  const pending = !failed && backdrop?.id !== requested;
+  const pending = loading;
   return (
     <fieldset className="patient-scenes">
       <legend className="sr-only">{t("scene.location")}</legend>

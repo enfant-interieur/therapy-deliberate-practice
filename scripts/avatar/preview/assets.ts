@@ -1,4 +1,8 @@
-import type { Environment } from "../../../apps/web/src/components/patient-avatar/environments";
+import {
+  sceneFile,
+  type Environment,
+  type SceneAsset,
+} from "../../../apps/web/src/components/patient-avatar/locations";
 
 // This module replaces the network adapter only in the standalone preview.
 const files: Record<string, string> = JSON.parse(
@@ -21,14 +25,8 @@ export function asset(name: string, type: string) {
 }
 export const sample = () =>
   new Blob([bytes("narration.wav")], { type: "audio/wav" });
-export function asSceneUrl(
-  id: Environment,
-  kind: "small" | "room" | "seat" | "still",
-) {
-  return asset(
-    id + (kind === "room" ? "" : "-" + kind) + ".webp",
-    "image/webp",
-  );
+export function asSceneUrl(id: Environment, kind: SceneAsset) {
+  return asset(sceneFile(id, kind), "image/webp");
 }
 export async function loadPatientModel(signal: AbortSignal) {
   signal.throwIfAborted();

@@ -90,10 +90,11 @@ try {
     });
     await page.goto(local + "/patient-preview");
     const list = await page.evaluate(async () => {
-      const [{ mountPatientScene, environments }, asset] = await Promise.all([
-        import("/capture.js"),
-        fetch("/avatars/patient-violet.glb"),
-      ]);
+      const [{ mountPatientScene, environments, asSceneUrl }, asset] =
+        await Promise.all([
+          import("/capture.js"),
+          fetch("/avatars/patient-violet.glb"),
+        ]);
       const canvas = document.querySelector("canvas");
       const controller = new AbortController();
       window.scene = await mountPatientScene(
@@ -107,12 +108,18 @@ try {
         () => (window.drawn = true),
       );
       window.display = async (id, view) => {
-        const image = new Image();
-        image.src = "/avatars/scenes/" + id + ".webp";
-        const seat = new Image();
-        seat.src = "/avatars/scenes/" + id + "-seat.webp";
-        await Promise.all([image.decode(), seat.decode()]);
-        window.scene.setEnvironment({ id, image, seat });
+        async function load(kind) {
+          const img = new Image();
+          img.src = asSceneUrl(id, kind);
+          await img.decode();
+          return img;
+        }
+        const [image, seat, guide] = await Promise.all([
+          load("room"),
+          load("seat"),
+          id === "ritual" || view === "dialogue" ? load("guide") : undefined,
+        ]);
+        window.scene.setEnvironment({ id, image, seat, guide });
         window.scene.setFraming(view);
       };
       return environments;
@@ -125,7 +132,7 @@ try {
         const [location, view = "wide"] = id.split("-");
         if (
           !list.includes(location) ||
-          !["wide", "medium", "close"].includes(view)
+          !["wide", "medium", "close", "dialogue"].includes(view)
         )
           throw Error("Unknown setting " + id);
         await page.evaluate(

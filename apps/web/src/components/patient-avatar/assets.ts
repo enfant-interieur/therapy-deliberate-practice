@@ -1,9 +1,7 @@
-import type { Environment } from "./environments";
+import { sceneFile, type Environment, type SceneAsset } from "./locations";
 
-export const asSceneUrl = (
-  id: Environment,
-  asset: "small" | "room" | "seat" | "still",
-) => "/avatars/scenes/" + id + (asset === "room" ? "" : "-" + asset) + ".webp";
+export const asSceneUrl = (id: Environment, asset: SceneAsset) =>
+  "/avatars/scenes/" + sceneFile(id, asset);
 
 export async function loadPatientModel(signal: AbortSignal) {
   const response = await fetch("/avatars/patient-violet.glb", {

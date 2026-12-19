@@ -117,6 +117,11 @@ export async function capturePractice(browser, local, output, dev = false) {
         await frame
           .locator("canvas")
           .evaluate((el) => (el.dataset.actor = "first"));
+        await shot("dialogue");
+        await photo("office-dialogue", stage);
+        await choose("ritual");
+        await shot("wide");
+        await photo("ritual", stage);
         await shot("medium");
         await choose("grove");
         await photo("forest", stage);

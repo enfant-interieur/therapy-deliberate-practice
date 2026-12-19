@@ -1,4 +1,5 @@
 // Prepare separate local light maps. The background contains no chair.
+import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import { mkdir, stat } from "node:fs/promises";
 import { resolve, join } from "node:path";
@@ -38,4 +39,21 @@ for (const [id, rect] of Object.entries(optics.seating)) {
       85,
       384,
     );
+}
+
+// The two-person view reuses the cedar landscape and seat. The listener
+// has a separate local atlas, and the thumbnail is a real camera render.
+for (const [name, file] of [
+  ["ritual-guide", "forest-listener"],
+  ["therapist", "therapist"],
+]) {
+  const ref = fileURLToPath(
+    new URL("./reference/" + file + ".png", import.meta.url),
+  );
+  await write(sharp(ref).resize(768), name, 85, 288);
+}
+if (rendered) {
+  const ritual = sharp(join(rendered, "ritual.png"));
+  await write(ritual.clone().resize(224), "ritual-small", 74, 16);
+  await write(ritual.resize(1280), "ritual-still", 85, 384);
 }

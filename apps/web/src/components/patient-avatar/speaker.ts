@@ -121,8 +121,13 @@ function prepare(root: Group) {
   return {
     root,
     seated: Boolean(torso),
-    pose(time: number, motion?: Articulation) {
+    pose(time: number, motion?: Articulation, accompanied = false) {
       const face = expression(time, motion, portrait);
+      if (accompanied) {
+        face.weights.eyeLookInLeft += 0.12;
+        face.weights.eyeLookOutRight += 0.12;
+        face.yaw -= 0.076;
+      }
       if (enamel) {
         // The upper lip shades the teeth on rounded vowels and while
         // approaching closure. Open vowels expose the central incisors.

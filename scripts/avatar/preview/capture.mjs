@@ -42,6 +42,9 @@ export async function capturePreview(browser, output) {
       timeout: 7000,
     });
     await shot("desktop");
+    await page.locator('.patient-framings input[value="dialogue"]').check();
+    await expect(frame).toHaveAttribute("data-framing", "dialogue");
+    await shot("dialogue");
     const play = page.locator(".patient-play");
     const voice = page.locator("audio");
     await play.click();
@@ -57,7 +60,7 @@ export async function capturePreview(browser, output) {
     await page.locator(".preview-menu button").click();
     await expect(page.locator("html")).toHaveAttribute("lang", /^fr/);
     await page.locator('.patient-framings input[value="wide"]').check();
-    for (const id of ["oak", "bench", "meadow"]) {
+    for (const id of ["oak", "ritual", "bench", "meadow"]) {
       await page.locator('.patient-location input[value="' + id + '"]').check();
       await expect(frame).toHaveAttribute("data-environment", id);
     }

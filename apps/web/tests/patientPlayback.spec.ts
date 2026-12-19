@@ -499,6 +499,7 @@ test("the scene picker keeps one speaker and one player while applying the chose
   await expect(shell).toHaveAttribute("data-scene", "grove");
   expect(await shade()).not.toBe(initial);
   for (const [place, id] of [
+    ["Shaman", "ritual"],
     ["Bench", "bench"],
     ["Oak", "oak"],
     ["Meadow", "meadow"],

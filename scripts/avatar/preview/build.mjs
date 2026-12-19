@@ -22,7 +22,7 @@ for (const file of await readdir(join(assets, "scenes"))) {
   if (/^[a-z-]+\.webp$/.test(file))
     await put(join(assets, "scenes", file), file);
 }
-assert.equal(Object.keys(files).length, 23);
+assert.equal(Object.keys(files).length, 27);
 const compiled = join(web, "dist/assets");
 const base = (await readdir(compiled)).find((file) =>
   /^index-.+\.css$/.test(file),

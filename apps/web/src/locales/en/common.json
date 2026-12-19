@@ -5,10 +5,12 @@
     "wide": "Full body",
     "medium": "Seated",
     "close": "Close-up",
+    "dialogue": "Dialogue",
     "chooseAnother": "Choose a setting below or try again.",
     "places": {
       "office": "Office",
       "grove": "Forest",
+      "ritual": "Shaman",
       "bench": "Bench",
       "oak": "Oak",
       "meadow": "Meadow"

@@ -5,10 +5,12 @@
     "wide": "Plein pied",
     "medium": "Plan moyen",
     "close": "Gros plan",
+    "dialogue": "Dialogue",
     "chooseAnother": "Choisissez un autre décor ou réessayez.",
     "places": {
       "office": "Cabinet",
       "grove": "Forêt",
+      "ritual": "Chamane",
       "bench": "Banc",
       "oak": "Chêne",
       "meadow": "Prairie"

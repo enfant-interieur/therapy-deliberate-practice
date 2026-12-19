@@ -16,6 +16,14 @@
   --studio-action: #bce89c;
   --studio-sand: #d6df9a;
 }
+.studio-shell[data-scene="ritual"] {
+  --studio-canvas: #171d1c;
+  --studio-surface: #27332f;
+  --studio-raised: #40423a;
+  --studio-accent: #ffda9a;
+  --studio-action: #9ee6d6;
+  --studio-sand: #ffbe83;
+}
 .studio-shell[data-scene="bench"] {
   --studio-canvas: #111e2c;
   --studio-surface: #1d3043;

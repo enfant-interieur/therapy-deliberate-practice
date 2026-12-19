@@ -19,7 +19,7 @@ import {
 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { grassGeometry } from "./groundCover";
-import type { Environment } from "./environments";
+import { physicalSet, type Environment } from "./locations";
 import optics from "./optics.json";
 
 // Furniture and patient share a physical coordinate frame. Each seat has its
@@ -38,7 +38,7 @@ type Profile = [number, number, number, number, number, number];
 type Tube = [number, number, number, number];
 type Foot = [number, number, number];
 
-function station(path: number[][], t: number, field: number) {
+export function station(path: number[][], t: number, field: number) {
   const x = t * (path.length - 1),
     i = Math.min(path.length - 2, Math.floor(x)),
     f = x - i;
@@ -51,7 +51,8 @@ function station(path: number[][], t: number, field: number) {
     0.5 * f * (1 - f) * ((b - l) * (1 - f) - (r - a) * f)
   );
 }
-export function seatGeometry(id: Environment) {
+export function seatGeometry(location: Environment) {
+  const id = physicalSet(location);
   const rect = optics.seating[id];
   const coordinates: number[] = [],
     uv: number[] = [],
@@ -621,10 +622,11 @@ function contactMap() {
   return map;
 }
 export function buildSeating(
-  id: Environment,
+  location: Environment,
   image: HTMLImageElement,
   actor: Group,
 ) {
+  const id = physicalSet(location);
   const group = new Group();
   group.name = "Seating-" + id;
   const { geometry, feet } = seatGeometry(id);

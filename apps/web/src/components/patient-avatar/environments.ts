@@ -1,17 +1,13 @@
 import { useSyncExternalStore } from "react";
 
-export const environments = [
-  "office",
-  "grove",
-  "bench",
-  "oak",
-  "meadow",
-] as const;
-export type Environment = (typeof environments)[number];
+import { environments, type Environment } from "./locations";
+export { environments, type Environment };
+
 export type Backdrop = {
   id: Environment;
   image: HTMLImageElement;
   seat: HTMLImageElement;
+  guide?: HTMLImageElement;
 };
 export { asSceneUrl } from "./assets";
 

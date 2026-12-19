@@ -95,11 +95,20 @@ export async function mountPatientScene(
       // Keep the exact sampled pose through pause and scrubbing without
       // running a second clock. An ended or detached clip goes neutral.
       const state = speech?.pose();
-      speaker.pose(state?.time ?? 0, state?.motion);
+      speaker.pose(state?.time ?? 0, state?.motion, set.accompanied);
       pan = approach(pan, targetX);
       tilt = approach(tilt, targetY);
-      framePatient(camera, speaker.root, view, aspect, pan, tilt);
+      framePatient(
+        camera,
+        speaker.root,
+        view,
+        aspect,
+        pan,
+        tilt,
+        set.accompanied,
+      );
       renderer.render(scene, camera);
+      set.foreground(renderer, camera, state?.time ?? 0);
       if (!presented) {
         presented = true;
         onFirstFrame();
@@ -190,7 +199,7 @@ export async function mountPatientScene(
       },
       setFraming(next) {
         view = speaker.seated ? next : "close";
-        set.focus(view === "wide" ? 0 : view === "medium" ? 0.6 : 1.23);
+        set.focus(view);
         recenter();
       },
       setNarration(next) {

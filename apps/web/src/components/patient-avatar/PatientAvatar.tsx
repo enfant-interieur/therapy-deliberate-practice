@@ -23,8 +23,17 @@ export function AvatarStage({ speaking }: { speaking: boolean }) {
   const { t } = useTranslation();
   const [framing, setFraming] = useState<Framing>("wide");
   const toggleGroup = useId();
-  const { picker, view, canvas, attempt, retry, narration, analysis, bars } =
-    usePatientStage(framing);
+  const {
+    picker,
+    activeFraming,
+    view,
+    canvas,
+    attempt,
+    retry,
+    narration,
+    analysis,
+    bars,
+  } = usePatientStage(framing);
   const { backdrop } = picker;
   const [stage, setStage] = useState<HTMLDivElement | null>(null);
   const { isFullscreen, isSupported, toggle } = useFullscreen(stage);
@@ -43,7 +52,7 @@ export function AvatarStage({ speaking }: { speaking: boolean }) {
         className="patient-avatar-frame"
         data-avatar-view={view}
         data-environment={backdrop?.id}
-        data-framing={framing}
+        data-framing={activeFraming}
         data-analysis={
           view === "ready" && narration?.source ? analysis : undefined
         }

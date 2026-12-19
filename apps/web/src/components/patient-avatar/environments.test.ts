@@ -172,7 +172,15 @@ it.each(environments)(
     for (const aspect of [1.05, 1.22, 16 / 9, 1.79])
       for (const view of framings) {
         for (const side of [-1, 1]) {
-          framePatient(camera, actor, view, aspect, side * 0.038, side * 0.015);
+          framePatient(
+            camera,
+            actor,
+            view,
+            aspect,
+            side * 0.038,
+            side * 0.015,
+            id === "ritual",
+          );
           camera.updateMatrixWorld();
           for (const p of view === "wide" ? [...shoes, crown] : [crown]) {
             const q = p.clone().project(camera);

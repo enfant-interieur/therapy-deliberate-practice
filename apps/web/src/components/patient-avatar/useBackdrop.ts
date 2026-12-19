@@ -8,7 +8,7 @@ import {
 } from "./environments";
 type Still = { id: Environment; image: HTMLImageElement; seat?: undefined };
 
-export function useBackdrop(still: boolean) {
+export function useBackdrop(still: boolean, dialogue = false) {
   const preference = useEnvironment();
   const [backdrop, setBackdrop] = useState<Backdrop | Still>();
   const [request, setRequest] = useState(() => ({
@@ -21,17 +21,23 @@ export function useBackdrop(still: boolean) {
     matchRef.current = match;
   }, [match]);
 
-  // Commit a location only once BOTH layers have decoded, or the matching
+  // Commit a location only once all its layers have decoded, or the matching
   // still has arrived. Superseded requests cannot change the room or palette.
+  const listener = !still && (request.id === "ritual" || dialogue);
+  const reuse =
+    backdrop?.id === request.id && backdrop?.seat ? backdrop : undefined;
   const current =
-    backdrop?.id === request.id && Boolean(backdrop?.seat) !== still;
+    backdrop?.id === request.id &&
+    (still
+      ? !backdrop.seat
+      : !!backdrop.seat && Boolean(backdrop.guide) === listener);
   useEffect(() => {
     setFailed(undefined);
     if (current) return;
     const id = request.id;
     let active = true;
     const loads: HTMLImageElement[] = [];
-    function load(type: "room" | "seat" | "still") {
+    function load(type: "room" | "seat" | "still" | "guide") {
       const img = new Image();
       img.alt = "";
       img.decoding = "async";
@@ -64,9 +70,11 @@ export function useBackdrop(still: boolean) {
         if (!active) return;
         const next = still
           ? { id, image: await load("still") }
-          : await Promise.all([load("room"), load("seat")]).then(
-              ([image, seat]) => ({ id, image, seat }),
-            );
+          : await Promise.all([
+              reuse?.image ?? load("room"),
+              reuse?.seat ?? load("seat"),
+              listener ? load("guide") : undefined,
+            ]).then(([image, seat, guide]) => ({ id, image, seat, guide }));
         if (!active) return;
         cancel();
         setBackdrop(next);
@@ -74,10 +82,11 @@ export function useBackdrop(still: boolean) {
       })
       .catch(fail);
     return cancel;
-  }, [request, current, still]);
+  }, [request, current, still, listener, reuse]);
   return {
     backdrop,
     requested: request.id,
+    loading: !failed && !current,
     failed,
     choose: (id: Environment) => setRequest({ id }),
   };

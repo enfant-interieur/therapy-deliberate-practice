@@ -24,8 +24,12 @@ export function usePatientStage(framing: Framing) {
   const { audio, source, bankSource, cue, language } = narration ?? {};
   const view = reduced ? "portrait" : state;
   const animate = view === "ready" || view === "loading";
-  const picker = useBackdrop(!animate);
+  const picker = useBackdrop(!animate, framing === "dialogue");
   const { backdrop } = picker;
+  const activeFraming =
+    framing === "dialogue" && !(backdrop?.seat && backdrop.guide)
+      ? "wide"
+      : framing;
   const latest = useRef<{ framing: Framing; environment?: Backdrop }>({
     framing,
   });
@@ -33,11 +37,11 @@ export function usePatientStage(framing: Framing) {
     const environment = backdrop?.seat ? backdrop : undefined;
     if (environment && latest.current.environment !== environment)
       scene.current?.setEnvironment(environment);
-    latest.current = { framing, environment };
-  }, [backdrop, framing]);
+    latest.current = { framing: activeFraming, environment };
+  }, [backdrop, activeFraming]);
   useEffect(() => {
-    scene.current?.setFraming(framing);
-  }, [framing]);
+    scene.current?.setFraming(activeFraming);
+  }, [activeFraming]);
 
   useEffect(() => {
     const element = canvas.current;
@@ -126,6 +130,7 @@ export function usePatientStage(framing: Framing) {
   return {
     canvas,
     picker,
+    activeFraming,
     view,
     attempt,
     narration,

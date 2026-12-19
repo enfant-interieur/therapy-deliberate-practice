@@ -9,8 +9,12 @@ import {
   SRGBColorSpace,
   Texture,
   type Group,
+  type WebGLRenderer,
+  type PerspectiveCamera,
 } from "three";
 import type { Backdrop, Environment } from "./environments";
+import type { Framing } from "./camera";
+import { createListener } from "./listenerFocus";
 import { buildSeating } from "./seating";
 import optics from "./optics.json";
 export { default as lens } from "./optics.json";
@@ -54,6 +58,7 @@ export function sceneryDepth(id: Environment, u: number, v: number) {
         10 - 7.66 * foreground,
       );
     }
+    case "ritual":
     case "grove": {
       const trunk = band(u, 0.48, 0.16) * smooth(0.6, 0.36, v);
       const drum =
@@ -137,7 +142,7 @@ type Lighting = {
   depth: number;
   shift: number;
 };
-const lighting: Record<Environment, Lighting> = {
+export const lighting: Record<Environment, Lighting> = {
   office: {
     sky: 0xfff7ec,
     bounce: 0xeee3db,
@@ -161,6 +166,18 @@ const lighting: Record<Environment, Lighting> = {
     scale: 0.956,
     depth: -0.244,
     shift: 0,
+  },
+  ritual: {
+    sky: 0xfff8e6,
+    bounce: 0xc2d7bd,
+    key: 0xffdfa9,
+    rim: 0xffbd68,
+    brightness: 2.67,
+    strength: 1.14,
+    edge: 1.65,
+    scale: 0.956,
+    depth: -0.244,
+    shift: 0.049,
   },
   bench: {
     sky: 0xeaf4ff,
@@ -271,14 +288,39 @@ export function createSet(scene: Scene, actor: Group) {
        #include <colorspace_fragment>
      }`,
   });
+  let shot: Framing = "wide";
+  let listener: ReturnType<typeof createListener> | undefined;
   let furniture: ReturnType<typeof buildSeating> | undefined;
   let mesh: Mesh<BufferGeometry, ShaderMaterial> | undefined;
   let texture: Texture | undefined;
   return {
-    focus(value: number) {
-      material.uniforms.focus.value = value;
+    focus(view: Framing) {
+      shot = view;
+      material.uniforms.focus.value =
+        view === "wide"
+          ? 0
+          : view === "medium"
+            ? 0.6
+            : view === "dialogue"
+              ? 0.34
+              : 1.23;
     },
-    change({ id, image, seat }: Backdrop) {
+    get accompanied() {
+      return !!listener;
+    },
+    foreground(
+      renderer: WebGLRenderer,
+      camera: PerspectiveCamera,
+      time: number,
+    ) {
+      listener?.render(renderer, camera, time, shot);
+    },
+    change({ id, image, seat, guide }: Backdrop) {
+      if (texture?.image === image && Boolean(listener) === Boolean(guide))
+        return;
+      if (id === "ritual" && !guide) throw Error("listener_image_missing");
+      listener?.dispose();
+      listener = guide ? createListener(guide, id !== "ritual") : undefined;
       if (texture?.image === image) return;
       const profile = lighting[id];
       placeSpeaker(actor, id);
@@ -313,6 +355,7 @@ export function createSet(scene: Scene, actor: Group) {
     },
     dispose() {
       texture?.dispose();
+      listener?.dispose();
       furniture?.dispose();
       key.shadow.dispose();
       mesh?.geometry.dispose();
