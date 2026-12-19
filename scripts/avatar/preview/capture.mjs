@@ -60,6 +60,7 @@ export async function capturePreview(browser, output) {
     await shot("dialogue");
     const play = page.locator(".patient-play");
     const voice = page.locator("audio");
+    const initialSource = await voice.getAttribute("src");
     await play.click();
     await expect
       .poll(() => voice.evaluate((a) => a.currentTime))
@@ -111,6 +112,46 @@ export async function capturePreview(browser, output) {
     });
     await expect(frame).toHaveAttribute("data-character", "rafael");
     await expect(voice).toHaveJSProperty("currentTime", paused);
+    await expect(voice).toHaveAttribute("src", initialSource);
+    const load = page.locator(".preview-load");
+    if (await load.count()) {
+      // The held line can be resumed even after changing actors and language.
+      // Load the new example now, then exercise all remaining voices at rest.
+      await load.click();
+      const quote = page.locator(".preview-line p");
+      await expect(quote).toHaveAttribute("data-speaker", "rafael");
+      await expect(quote).toHaveAttribute("lang", "fr");
+      await expect(voice).toHaveJSProperty("paused", true);
+      const urls = new Set();
+      for (const lang of ["fr", "en"]) {
+        if (lang === "en") await page.locator(".preview-menu button").click();
+        for (const id of [
+          "rafael",
+          "nadia",
+          "kenji",
+          "malik",
+          "elise",
+          "violet",
+        ]) {
+          await selectPerson(id);
+          await expect(quote).toHaveAttribute("data-speaker", id);
+          await expect(quote).toHaveAttribute("lang", lang);
+          await expect(voice).toHaveJSProperty("currentTime", 0);
+          await expect
+            .poll(() => voice.evaluate((a) => a.duration))
+            .toBeGreaterThan(5);
+          await expect(frame).toHaveAttribute("data-analysis", "synced", {
+            timeout: 10000,
+          });
+          urls.add(await voice.getAttribute("src"));
+        }
+      }
+      expect(urls.size).toBe(12);
+      await expect(voice).toHaveAttribute("src", initialSource);
+      console.log(
+        "12 distinct English and French examples decoded with matching transcript and character",
+      );
+    }
     expect(errors).toEqual([]);
     expect(requests).toEqual([]);
     console.log(

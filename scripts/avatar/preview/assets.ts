@@ -24,8 +24,8 @@ export function asset(name: string, type: string) {
   urls.set(name, result);
   return result;
 }
-export const sample = () =>
-  new Blob([bytes("narration.wav")], { type: "audio/wav" });
+export const sample = (filename: string) =>
+  new Blob([bytes(filename)], { type: "audio/wav" });
 export function asSceneUrl(
   id: Environment,
   kind: SceneAsset,

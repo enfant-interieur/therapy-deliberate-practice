@@ -146,7 +146,7 @@ try {
       };
       return { list: environments, characters };
     });
-    if (["--poses", "--take", "--tour"].includes(places[0])) {
+    if (["--poses", "--take", "--tour", "--cast"].includes(places[0])) {
       if (places[1])
         await page.evaluate((person) => window.selectPerson(person), places[1]);
       const { captureMotion } = await import("./capture-motion.mjs");

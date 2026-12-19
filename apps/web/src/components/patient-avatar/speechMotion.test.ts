@@ -119,6 +119,33 @@ it("tracks media state, including replays and stalls, and releases the bank blob
   expect(getPatientBlob(source)).toBeUndefined();
 });
 
+it("survives outgoing media events while a reused player loads the next prompt", async () => {
+  const source = await prompt();
+  const audio = player(source);
+  Object.assign(audio, {
+    currentSrc: "blob:previous",
+    duration: NaN,
+    readyState: 0,
+  });
+  const decode = vi.fn(async () => buffer);
+  installDecoder(decode);
+  const states = vi.fn();
+  const track = followNarration(audio, source, vi.fn(), vi.fn(), {
+    onState: states,
+  });
+  audio.dispatchEvent(new Event("emptied"));
+  audio.dispatchEvent(new Event("durationchange"));
+  expect(track.active()).toBe(false);
+  expect(decode).not.toHaveBeenCalled();
+  Object.assign(audio, { currentSrc: source, duration: 2, readyState: 4 });
+  audio.dispatchEvent(new Event("loadedmetadata"));
+  audio.dispatchEvent(new Event("canplay"));
+  await vi.waitFor(() => expect(states).toHaveBeenLastCalledWith("synced"));
+  expect(decode).toHaveBeenCalledOnce();
+  expect(track.pose().energy).toBeGreaterThan(0.9);
+  track.dispose();
+});
+
 it.each(["source change", "opt out", "timeout", "error"])(
   "drops a late result after %s",
   async (reason) => {

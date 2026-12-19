@@ -4,7 +4,7 @@ import { useFullscreen } from "../minigames/hooks/useFullscreen";
 import { PatientPlayback } from "./PatientPlayback";
 import { usePatientStage } from "./usePatientStage";
 import { framings, type Framing } from "./camera";
-import { characterName } from "./cast";
+import { characterName, type Character } from "./cast";
 import { CharacterPicker } from "./CharacterPicker";
 import { ScenePicker } from "./ScenePicker";
 import "./PatientStage.css";
@@ -21,7 +21,13 @@ function PatientStill({ image }: { image: HTMLImageElement }) {
   return <div ref={host} className="patient-still" aria-hidden="true" />;
 }
 
-export function AvatarStage({ speaking }: { speaking: boolean }) {
+export function AvatarStage({
+  speaking,
+  onCharacterChange,
+}: {
+  speaking: boolean;
+  onCharacterChange?: (character: Character) => void;
+}) {
   const { t } = useTranslation();
   // Hold the current single shot while a foreground partner is loading.
   const [{ framing, single }, setShot] = useState<{
@@ -41,6 +47,12 @@ export function AvatarStage({ speaking }: { speaking: boolean }) {
     analysis,
     bars,
   } = usePatientStage(framing, single);
+  const character = cast.current;
+  // Report only successful swaps. The preview can offer a matching
+  // example while practice keeps the recorded patient line.
+  useEffect(() => {
+    onCharacterChange?.(character);
+  }, [character, onCharacterChange]);
   const { backdrop } = picker;
   const still = view === "portrait" || view === "unavailable";
   const hasImage = view === "ready" || (backdrop && !backdrop.seat);

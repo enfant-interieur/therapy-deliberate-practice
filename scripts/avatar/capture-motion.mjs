@@ -2,6 +2,16 @@
 // complete frames even when a screenshot takes longer than one frame.
 import { resolve } from "node:path";
 import { line } from "./demo-line.mjs";
+import { excerpts } from "./demo-cast.mjs";
+import { characterName } from "../../apps/web/src/components/patient-avatar/cast.ts";
+const locations = {
+  office: "Consulting room",
+  grove: "Cedar grove",
+  bench: "Lakeside bench",
+  meadow: "Alpine meadow",
+  oak: "Under the oak",
+  ritual: "Forest gathering",
+};
 
 // The tour includes two seconds of establishing footage before the voice
 // and three two-second cutaways at the end. The uninterrupted take is the
@@ -9,8 +19,27 @@ import { line } from "./demo-line.mjs";
 export async function captureMotion(page, output, mode, person = "violet") {
   const poses = mode === "--poses",
     tour = mode === "--tour";
+  const excerpt = mode === "--cast" ? excerpts[person] : null;
+  if (mode === "--cast" && !excerpt)
+    throw Error("Unknown cast excerpt " + person);
   const info = await page.evaluate(
-    async ({ line, poses, person }) => {
+    async ({ line, poses, person, title }) => {
+      let credit;
+      if (title) {
+        credit = document.createElement("div");
+        credit.style.cssText =
+          "position:fixed;inset:auto auto 0 0;box-sizing:border-box;padding:155px 0 61px 76px;width:590px;pointer-events:none;color:#fffbf4;text-shadow:0 2px 8px #0d0602b3;background:radial-gradient(ellipse at left bottom,#170d09c4 0%,#1b0d074a 47%,transparent 73%)";
+        const location = document.createElement("div");
+        location.style.cssText =
+          "font:600 14px/1.3 -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:.21em;text-transform:uppercase;color:#ffdfb2;margin-bottom:8px";
+        location.textContent = title.place;
+        const name = document.createElement("div");
+        name.style.cssText =
+          "font:normal 52px/1 Georgia,serif;letter-spacing:-.02em";
+        name.textContent = title.name;
+        credit.append(location, name);
+        document.body.appendChild(credit);
+      }
       const { rate, shapes, articulation, measureFrames, gazeTime } =
         await import("/capture.js");
       let speech, duration;
@@ -28,7 +57,9 @@ export async function captureMotion(page, output, mode, person = "violet") {
       }
       let pending;
       window.scene.setNarration({
-        active: () => Boolean(pending),
+        // Manual invalidations below supply each exact frame. A slow PNG
+        // encoder should never trigger real-time resolution reduction.
+        active: () => false,
         pose: () => {
           if (!pending) return { time: 0 };
           const pose = pending;
@@ -50,6 +81,14 @@ export async function captureMotion(page, output, mode, person = "violet") {
           : voiced
             ? speech?.(time)
             : undefined;
+        if (credit)
+          credit.style.opacity = String(
+            Math.min(
+              1,
+              Math.max(0, (title.cut - time) / 0.23),
+              0.65 + time * 2,
+            ),
+          );
         pending = { frame, time, motion };
         window.scene.invalidate();
       };
@@ -59,7 +98,18 @@ export async function captureMotion(page, output, mode, person = "violet") {
         glances: [1.87, 2.3, 4.9].map((t) => gazeTime(t, person)),
       };
     },
-    { line, poses, person },
+    {
+      line: excerpt?.text ?? line,
+      poses,
+      person,
+      title: excerpt
+        ? {
+            name: characterName[person],
+            place: locations[excerpt.room],
+            cut: excerpt.cut,
+          }
+        : null,
+    },
   );
   const fps = 24;
   const tests = [
@@ -76,23 +126,25 @@ export async function captureMotion(page, output, mode, person = "violet") {
     const { time, shape } = poses
       ? tests[i]
       : { time: (i < lead ? i : i - lead) / fps };
-    const next = poses
-      ? "office-close"
-      : !tour
-        ? "office-dialogue"
-        : i < lead
-          ? "office-wide"
-          : i >= end
-            ? ["bench-wide", "oak-wide", "meadow-wide"][
-                Math.floor((i - end) / (2 * fps))
-              ]
-            : time < 1.7
-              ? "office-dialogue"
-              : time < 5.2
-                ? "office-close"
-                : time < 7.08
-                  ? "grove-medium"
-                  : "ritual-wide";
+    const next = excerpt
+      ? excerpt.room + "-" + (time < excerpt.cut ? "wide" : excerpt.view)
+      : poses
+        ? "office-close"
+        : !tour
+          ? "office-dialogue"
+          : i < lead
+            ? "office-wide"
+            : i >= end
+              ? ["bench-wide", "oak-wide", "meadow-wide"][
+                  Math.floor((i - end) / (2 * fps))
+                ]
+              : time < 1.7
+                ? "office-dialogue"
+                : time < 5.2
+                  ? "office-close"
+                  : time < 7.08
+                    ? "grove-medium"
+                    : "ritual-wide";
     if (next !== shot) {
       await page.evaluate((parts) => window.display(...parts), next.split("-"));
       shot = next;
@@ -115,7 +167,7 @@ export async function captureMotion(page, output, mode, person = "violet") {
     if (poses)
       await page.screenshot({
         path: resolve(output, "pose" + frame + ".png"),
-        clip: { x: 505, y: 35, width: 608, height: 633 },
+        clip: { x: 534, y: 2, width: 608, height: 625 },
       });
     else
       await page.screenshot({

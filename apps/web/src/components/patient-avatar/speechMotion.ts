@@ -181,6 +181,10 @@ export function followNarration(
     audio.readyState >= 3;
   function update(event: Event) {
     if (disposed) return;
+    // A reused element can dispatch the outgoing clip's 'emptied' and
+    // 'durationchange' events after React has written the new src. Wait for
+    // matching metadata instead of cancelling the incoming analysis.
+    if (audio.getAttribute("src") === source && !matches()) return;
     if (!matches() || event.type === "error") {
       if (matches()) fail();
       job.abort();

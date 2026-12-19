@@ -1,22 +1,34 @@
 // Produce one private, offline review file. No server, session, account,
 // microphone permission or connection to the practice API is needed.
-import { readFile, readdir, writeFile } from "node:fs/promises";
+import { readFile, readdir, writeFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "vite";
 import { characters } from "../../../apps/web/src/components/patient-avatar/cast.ts";
 import { line } from "../demo-line.mjs";
+import { examples } from "../demo-cast.mjs";
 import assert from "node:assert/strict";
 
 const [wav, dest] = process.argv.slice(2);
-assert(wav && dest, "Expected example speech WAV and output HTML paths");
+assert(
+  wav && dest,
+  "Expected a WAV file or bilingual cast folder and output HTML path",
+);
 const dir = fileURLToPath(new URL("./", import.meta.url));
 const web = join(dir, "../../../apps/web");
 const assets = join(web, "public/avatars");
 const files = Object.create(null);
 const put = async (path, key) =>
   (files[key] = (await readFile(path)).toString("base64"));
-await put(wav, "narration.wav");
+const castAudio = (await stat(wav)).isDirectory();
+if (castAudio) {
+  for (const id of characters)
+    for (const lang of ["en", "fr"]) {
+      const name = id + "-" + lang + ".wav";
+      assert(examples[id][lang]?.length);
+      await put(join(wav, name), name);
+    }
+} else await put(wav, "narration.wav");
 await put(join(web, "public/brand/studio-mark.svg"), "studio-mark.svg");
 for (const person of characters) {
   const id = "patient-" + person + ".glb";
@@ -30,7 +42,11 @@ for (const file of await readdir(join(assets, "scenes"))) {
 }
 assert.equal(
   Object.keys(files).length,
-  2 + characters.length * 2 + 18 + characters.length * 6,
+  1 +
+    (castAudio ? characters.length * 2 : 1) +
+    characters.length * 2 +
+    18 +
+    characters.length * 6,
 );
 const compiled = join(web, "dist/assets");
 const base = (await readdir(compiled)).find((file) =>
@@ -46,6 +62,7 @@ const [bundle] = await build({
   define: {
     "process.env.NODE_ENV": JSON.stringify("production"),
     EXAMPLE_LINE: JSON.stringify(line),
+    EXAMPLE_CAST: JSON.stringify(castAudio ? examples : null),
   },
   plugins: [
     {
