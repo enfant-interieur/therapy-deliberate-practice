@@ -87,6 +87,22 @@ it("reduces pixel cost only after sustained delays and restores detail one step 
   expect(quality.scale).toBe(1);
 });
 
+it("recovers from repeated long frames without penalizing an isolated stall or a new clip", () => {
+  const quality = adaptiveResolution();
+  const sample = (times: number[]) => times.forEach((t) => quality.observe(t));
+  sample([0, 33, 950, 985, 1018, 1400, 1850]);
+  expect(quality.scale).toBe(1);
+  quality.reset();
+  sample([2900, 3300, 3700]);
+  expect(quality.scale).toBe(1);
+  quality.observe(4100);
+  expect(quality.scale).toBe(0.5);
+  sample([4510, 4920, 5330]);
+  expect(quality.scale).toBe(0.4);
+  for (let i = 1; i <= 140; i++) quality.observe(5330 + i * 33.4);
+  expect(quality.scale).toBe(0.5);
+});
+
 it.each(["en", "fr"])(
   "keeps a low voiced nasal distinct from a lip seal in %s",
   async (language) => {

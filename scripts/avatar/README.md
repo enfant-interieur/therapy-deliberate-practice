@@ -37,6 +37,13 @@ A slow or failed replacement keeps the previous person or setting. A
 lost graphics context offers a matching still and retry. Reduced motion
 uses a still for each person and place without loading 3D models.
 
+The outgoing character retains its materials until the replacement submits
+its first frame. This lets Three.js reuse shader programs during a switch.
+The renderer skips idle frames and caps speech animation at 30 fps. Under
+sustained load it lowers the drawing resolution, with two additional steps
+for very slow devices. Pausing restores the full drawing resolution. The
+audio clock continues independently throughout.
+
 The renderer uses metres, Y up and a camera looking down negative Z.
 `optics.json` holds the five physical sets’ lens, horizon, floor and seat
 measurements. One character uses 15 primitives and at most 68,000 triangles

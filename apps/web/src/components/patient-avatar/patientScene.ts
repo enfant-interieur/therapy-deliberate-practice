@@ -33,6 +33,10 @@ export async function mountPatientScene(
   signal.throwIfAborted();
   const sun = new Sunlight();
   let speaker = await loadSpeaker(data, signal, sun);
+  // Keep the last rendered rig until its replacement has submitted a frame.
+  // Three releases a program when its last material is disposed. Dropping the
+  // previous rig first would recompile the shared skin and cloth on every swap.
+  let displayed: typeof speaker | undefined;
   const actor = new Group();
   actor.add(speaker.root);
   let revision = 0;
@@ -78,7 +82,10 @@ export async function mountPatientScene(
     renderer.setDrawingBufferSize(
       width,
       height,
-      Math.max(renderScale * scale, Math.min(1, scale, 800 / width)),
+      Math.max(
+        renderScale * scale,
+        Math.min(1, scale, (renderScale < 0.64 ? 420 : 800) / width),
+      ),
     );
     dirty = false;
     return true;
@@ -117,6 +124,10 @@ export async function mountPatientScene(
       );
       renderer.render(scene, camera);
       set.foreground(renderer, camera, state?.time ?? 0);
+      if (displayed !== speaker) {
+        displayed?.dispose();
+        displayed = speaker;
+      }
       if (!presented) {
         presented = true;
         onFirstFrame();
@@ -160,6 +171,7 @@ export async function mountPatientScene(
     canvas.removeEventListener("pointermove", pointer);
     canvas.removeEventListener("pointerleave", recenter);
     signal.removeEventListener("abort", dispose);
+    if (displayed !== speaker) displayed?.dispose();
     speaker.dispose();
     set.dispose();
     sun.dispose();
@@ -218,7 +230,8 @@ export async function mountPatientScene(
         actor.remove(previous.root);
         actor.add(next.root);
         speaker = next;
-        previous.dispose();
+        // A second change can supersede an unseen rig while offscreen.
+        if (previous !== displayed) previous.dispose();
         renderer.shadowMap.needsUpdate = true;
         invalidate();
       },

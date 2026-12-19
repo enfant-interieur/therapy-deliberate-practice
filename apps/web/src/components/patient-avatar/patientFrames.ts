@@ -49,16 +49,17 @@ export function patientFrames(
 // Consider only uninterrupted playback. Never resize the layout or redraw
 // hidden frames. A stall should neither blur a fast device nor trigger churn.
 export function adaptiveResolution() {
-  const scales = [1, 0.8, 0.64];
+  const scales = [1, 0.8, 0.64, 0.5, 0.4];
   let index = 0;
   let previous: number | undefined;
   let count = 0,
     slow = 0,
+    severe = 0,
     stable = 0;
   let lastChange = -Infinity;
   function reset() {
     previous = undefined;
-    count = slow = stable = 0;
+    count = slow = severe = stable = 0;
   }
   return {
     reset,
@@ -67,23 +68,27 @@ export function adaptiveResolution() {
     },
     observe(now: number) {
       const elapsed = now - (previous ?? now);
-      if (elapsed <= 0 || elapsed > 250) {
-        reset();
-        previous = now;
-        return false;
-      }
       previous = now;
-      count++;
-      if (elapsed > 44) slow++;
-      stable = elapsed < 40 ? stable + 1 : 0;
-      if (count === 12 && slow >= 8 && index < scales.length - 1) index++;
+      // Repeated long frames on software rasterizers are real load. Ignore a
+      // single stall, but don't wait for twelve frames if each takes 100+ ms.
+      severe = elapsed >= 100 ? severe + 1 : 0;
+      if (elapsed <= 0 || elapsed > 250) {
+        count = slow = stable = 0;
+      } else {
+        count++;
+        if (elapsed > (index < 2 ? 44 : 64)) slow++;
+        stable = elapsed < 40 ? stable + 1 : 0;
+      }
+      if (severe >= 3 && index < scales.length - 1)
+        index = Math.max(index + 1, 3);
+      else if (count === 12 && slow >= 8 && index < scales.length - 1) index++;
       else if (stable >= 90 && now - lastChange >= 4500 && index > 0) index--;
       else {
         if (count === 12) count = slow = 0;
         return false;
       }
       lastChange = now;
-      count = slow = stable = 0;
+      count = slow = severe = stable = 0;
       return true;
     },
   };
