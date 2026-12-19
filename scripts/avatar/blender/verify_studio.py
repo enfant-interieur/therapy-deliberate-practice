@@ -1,4 +1,5 @@
 """Open the exported project with Blender in background mode before running."""
+from contextlib import contextmanager, nullcontext
 from pathlib import Path
 import sys
 import bpy
@@ -6,6 +7,31 @@ import bmesh
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 from bpy_extras.object_utils import world_to_camera_view
+
+
+@contextmanager
+def unoccupied(layer):
+    # The actor and furniture share a compression mark under the hips.
+    # Use the full empty-seat plate for the location swatch, keeping
+    # the foreground listener and the scene's actual lens and depth of field.
+    def texture(suffix):
+        item = next(o for o in layer.objects if o.name.endswith(' | ' + suffix))
+        return next(n for n in item.active_material.node_tree.nodes if n.type == 'TEX_IMAGE')
+    background = texture('Landscape')
+    original, plate = background.image, texture('Upholstery').image
+    assert tuple(plate.size) == tuple(original.size), 'Use the lossless plates for empty seats'
+    skip = [o for o in layer.objects if not o.hide_render and
+            ('part' in o or o.name.endswith((' | Upholstery', ' | Contact', ' | Grass')))]
+    try:
+        for obj in skip:
+            obj.hide_render = True
+        background.image = plate
+        yield
+    finally:
+        background.image = original
+        for obj in skip:
+            obj.hide_render = False
+
 
 def solid(obj):
     # Test the packed geometry before relying on projected silhouettes.
@@ -157,7 +183,8 @@ if '--' in sys.argv:
         n, camera, time = fields
         scene = scene_list[int(n)-1]
         bpy.context.window.scene = scene
-        layer = next(layer for layer in scene.view_layers if layer['character_id'] == patient)
+        empty = patient == 'empty'
+        layer = next(layer for layer in scene.view_layers if layer['character_id'] == (actors[0] if empty else patient))
         bpy.context.window.view_layer = layer
         for entry in scene.view_layers:
             entry.use = entry == layer
@@ -168,4 +195,5 @@ if '--' in sys.argv:
             scene.render.resolution_percentage = 50
         scene.cycles.use_denoising = True
         scene.render.filepath = str(folder / (target + '.png'))
-        bpy.ops.render.render(write_still=True, scene=scene.name, layer=layer.name)
+        with unoccupied(layer) if empty else nullcontext():
+            bpy.ops.render.render(write_still=True, scene=scene.name, layer=layer.name)

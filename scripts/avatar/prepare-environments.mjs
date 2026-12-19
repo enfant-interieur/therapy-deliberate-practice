@@ -5,10 +5,10 @@ import { mkdir, stat } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import assert from "node:assert/strict";
 import optics from "../../apps/web/src/components/patient-avatar/optics.json" with { type: "json" };
-const [tools, sources, output, rendered] = process.argv.slice(2);
+const [tools, sources, output] = process.argv.slice(2);
 assert(
   tools && sources && output,
-  "Expected tools, source PNGs, public directory and optionally rendered stills.",
+  "Expected tools, source PNGs and public scene directory.",
 );
 const sharp = createRequire(resolve(tools, "package.json"))("sharp");
 await mkdir(output, { recursive: true });
@@ -32,13 +32,6 @@ for (const [id, rect] of Object.entries(optics.seating)) {
   await write(clean, id, 83, 512);
   await write(shot.clone().extract(rect), id + "-seat", 88, 288);
   await write(shot.resize(224), id + "-small", 74, 16);
-  if (rendered)
-    await write(
-      sharp(join(rendered, id + ".png")).resize(1280),
-      id + "-still",
-      85,
-      384,
-    );
 }
 
 // The two-person view reuses the cedar landscape and seat. The listener
@@ -52,8 +45,11 @@ for (const [name, file] of [
   );
   await write(sharp(ref).resize(768), name, 85, 288);
 }
-if (rendered) {
-  const ritual = sharp(join(rendered, "ritual.png"));
-  await write(ritual.clone().resize(224), "ritual-small", 74, 16);
-  await write(ritual.resize(1280), "ritual-still", 85, 384);
-}
+// Each swatch describes only the place. Keep the chosen character out
+// of this selector, including in the two-person grove.
+await write(
+  sharp(join(sources, "empty-3-wide-1.png")).resize(224),
+  "ritual-small",
+  74,
+  16,
+);
