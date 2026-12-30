@@ -33,14 +33,17 @@ export function usePatientStage(
   const phraseEnds = narration?.rehearsal?.phraseEnds;
   const { audio, source, bankSource, cue, language } = narration ?? {};
   const view = reduced ? "portrait" : state;
-  const animate = view === "ready" || view === "loading";
+  // The prepared waveform and speech belong to the player, independent
+  // of the canvas. A lost WebGL context can be replaced during playback.
+  const analyzeVoice = !reduced;
   const { initial, picker, cast } = usePatientCast(
     scene,
     view,
     framing === "dialogue",
   );
   const { backdrop } = picker;
-  const currentWave = animate && wave?.source === source ? wave : undefined;
+  const currentWave =
+    analyzeVoice && wave?.source === source ? wave : undefined;
   const canDirect = Boolean(currentWave?.cuts.length);
   const cuts =
     framing === "cinema" && canDirect ? currentWave?.cuts : undefined;
@@ -119,9 +122,9 @@ export function usePatientStage(
   // change or full-screen resize never restarts the decoder or the voice.
   useEffect(() => {
     const player = audio?.current;
-    if (!player || !source || !animate) return;
-    let current = true;
     setWave(undefined);
+    if (!player || !source || !analyzeVoice) return;
+    let current = true;
     setAnalysis("analyzing");
     void import("./speechMotion")
       .then(({ followNarration }) => {
@@ -156,7 +159,7 @@ export function usePatientStage(
       speech.current = null;
       scene.current?.setNarration();
     };
-  }, [animate, audio, source, bankSource, cue, language, phraseEnds]);
+  }, [analyzeVoice, audio, source, bankSource, cue, language, phraseEnds]);
 
   return {
     canvas,

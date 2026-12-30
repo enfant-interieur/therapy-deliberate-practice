@@ -650,6 +650,14 @@ test("the 3D view recovers its camera and paused player after a lost graphics co
   page,
 }) => {
   const requests = await installPractice(page);
+  await page.addInitScript(() => {
+    const decode = OfflineAudioContext.prototype.decodeAudioData;
+    OfflineAudioContext.prototype.decodeAudioData = function (...args) {
+      const state = document.documentElement.dataset;
+      state.analysisCount = String(Number(state.analysisCount ?? 0) + 1);
+      return decode.apply(this, args);
+    };
+  });
   await page.goto("/practice/voice-task?session=demo");
   await page.getByRole("radio", { name: /^Type/ }).check();
   const draft = page.getByLabel("Written response", { exact: true });
@@ -666,7 +674,12 @@ test("the 3D view recovers its camera and paused player after a lost graphics co
     el.currentTime = 3;
     el.playbackRate = 1.25;
   });
+  await expect(frame).toHaveAttribute("data-analysis", "synced");
   await exerciseSceneRecovery(page);
+  await expect(page.locator("html")).toHaveAttribute(
+    "data-analysis-count",
+    "1",
+  );
   await expect(draft).toHaveValue("Keep my response.");
   expect(requests.downloads).toBe(1);
 });
