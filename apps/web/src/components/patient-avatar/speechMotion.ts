@@ -165,7 +165,7 @@ export function followNarration(
         if (!track || performance.now() >= deadline) return fail();
       }
       energy = envelope(track.levels);
-      motion = sampleTrack(track);
+      motion = sampleTrack(track, audio.duration);
       const bars = new Array<number>(52).fill(0);
       for (let i = 0; i < track.levels.length; i++) {
         const j = Math.floor((i * bars.length) / track.levels.length);

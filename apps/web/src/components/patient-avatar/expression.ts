@@ -35,12 +35,19 @@ function smooth(t: number) {
 
 // Deterministic fixations, a quick lid sweep and a slower release. The
 // head follows a saccade, then settles after eye contact is re-established.
-function gaze(time: number, person: Character) {
+function gaze(time: number, person: Character, rests?: readonly number[]) {
   const { look: rate, reflect } = cadence[person];
   const t = (time * rate) % 23.6;
   let blink = 0;
   for (const peak of [1.87, 5.16, 9.84, 12.6, 12.98, 16.52, 21.05]) {
-    const offset = t - peak;
+    // Move a nearby single blink into a real speech pause. Keep paired
+    // blinks together and leave the eye movement itself on its own clock.
+    const when = time * rate - t + peak;
+    const rest =
+      peak === 12.6 || peak === 12.98
+        ? undefined
+        : rests?.find((at) => Math.abs(at * rate - when) < 0.39);
+    const offset = rest === undefined ? t - peak : (time - rest) * rate;
     blink = Math.max(
       blink,
       smooth(
@@ -66,12 +73,23 @@ export function expression(
   portrait = false,
   person: Character = "violet",
 ) {
-  const { lips, emphasis = 0, lift = 0, phrase = 0 } = motion ?? {};
+  const { lips, gesture, phrase = 0 } = motion ?? {};
+  // Restore eye contact a beat before the head follows. The torso relaxes
+  // more slowly. Never fade a final phoneme to finish a body movement.
+  const remaining = gesture?.remaining ?? Infinity;
+  const body = smooth((remaining - 0.04) / 0.72);
+  const head = smooth((remaining - 0.05) / 0.48);
+  const eyes = smooth((remaining - 0.36) / 0.19);
+  const emphasis = (motion?.emphasis ?? 0) * head;
+  const lift = (motion?.lift ?? 0) * head;
   const style = cadence[person];
   const cycle = time * style.breathing;
-  const { blink, left, right } = gaze(time, person);
+  const look = gaze(time, person, gesture?.rests);
+  const left = look.left * eyes,
+    right = look.right * eyes;
+  const blink = look.blink * smooth((remaining - 0.05) / 0.22);
   const follow = gaze(Math.max(0, time - 0.165), person);
-  const ease = smooth(time / 0.35);
+  const ease = smooth(time / 0.35) * body;
   const sway = Math.sin(cycle * 1.13) * ease * style.sway;
   // Sway can exceed 1 on more animated heads. Brow shape keys are
   // one-sided in the editable rig, including during silent holds.
@@ -79,12 +97,14 @@ export function expression(
   const breath = Math.sin(cycle * 1.52) * ease;
   // A breath takes several seconds. Hand pressure and the lean relax
   // between phrases independently of the mouth and the blink cycle.
-  const inhale =
-    (0.5 - 0.5 * Math.cos(cycle * 1.45 + 0.5 * Math.sin(cycle * 0.65))) * ease;
+  const base =
+    0.5 - 0.5 * Math.cos(cycle * 1.45 + 0.5 * Math.sin(cycle * 0.65));
+  const inhale = (base + (1 - base) * (gesture?.breath ?? 0)) * ease;
   const posture: Record<string, number> = {
     breathIn: inhale * (1 - 0.36 * phrase),
     leanForward:
       smooth(time / 0.88) *
+      body *
       (0.62 * phrase +
         0.17 * (1 - Math.cos(1.13 * cycle + 0.73 * Math.sin(cycle * 0.47)))),
     handPress: ease * (0.65 * phrase + 0.28 * lift + 0.07 * inhale),
@@ -147,15 +167,15 @@ export function expression(
         0.05 * lips.I +
         0.083 * lips.U
       : 0,
-    pitch: 0.009 * breath + 0.025 * follow.left + nod,
+    pitch: 0.009 * breath + 0.025 * follow.left * head + nod,
     yaw:
       (portrait ? 0 : 0.018) +
       0.022 * sway +
-      0.058 * (follow.right - follow.left),
+      0.058 * (follow.right - follow.left) * head,
     roll:
       0.013 * Math.sin(cycle * 0.89) * ease * style.sway +
       0.028 * lift -
-      0.021 * follow.right,
+      0.021 * follow.right * head,
     posture,
   };
 }

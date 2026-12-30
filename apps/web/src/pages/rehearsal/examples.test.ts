@@ -5,6 +5,8 @@ import {
   type Character,
 } from "../../components/patient-avatar/cast";
 import { loadRehearsalClip } from "../../components/patient-avatar/assets";
+import { sampleTrack } from "../../components/patient-avatar/articulation";
+import { expression } from "../../components/patient-avatar/expression";
 import { cameraCuts } from "../../components/patient-avatar/cinema";
 import { readRecordedMotion } from "../../components/patient-avatar/recordedMotion";
 import { recordedPhrases } from "./recordedPhrases";
@@ -55,6 +57,18 @@ it.each(characters)(
       const duration = marks[marks.length - 1];
       const motion = readRecordedMotion(await bytes.arrayBuffer(), duration);
       expect(motion?.poses.some((value) => value > 0.3)).toBe(true);
+      // The last playing frame must already agree with the idle rig when
+      // the media element dispatches "ended". Check every localized take.
+      const at = sampleTrack(motion!, duration);
+      const last = duration - 1 / 30;
+      const pose = expression(last, at(last), true, person);
+      const still = expression(0, undefined, true, person);
+      expect(at(last)?.gesture?.rests.length).toBeGreaterThan(0);
+      expect(Math.hypot(pose.pitch, pose.roll, pose.yaw)).toBeCloseTo(0, 5);
+      for (const [key, value] of Object.entries(still.posture))
+        expect(pose.posture[key]).toBeCloseTo(value, 5);
+      for (const [key, value] of Object.entries(still.weights))
+        expect(pose.weights[key]).toBeCloseTo(value, 5);
       const aligned = phraseTiming(prompt.line, lang, duration, motion!.levels);
       expect(aligned.length).toBe(marks.length);
       aligned.forEach((phrase, index) =>

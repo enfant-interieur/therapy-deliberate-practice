@@ -1,4 +1,5 @@
 import { bandCount, acousticScores, melSpectrum } from "./speechFeatures";
+import { speechGestures, type Gesture } from "./speechGestures";
 import { speechHints, type Cue, type Hint } from "./speechHints";
 
 export const rate = 16000;
@@ -46,6 +47,7 @@ export type Articulation = {
   emphasis: number;
   lift: number;
   phrase: number;
+  gesture?: Gesture;
 };
 export type Timeline = (time: number) => Articulation | undefined;
 export type Samples = Pick<
@@ -386,9 +388,17 @@ export async function buildTrack(
   return valid() ? { levels, poses } : undefined;
 }
 
-export function sampleTrack({ levels, poses }: Track): Timeline {
+export function sampleTrack(
+  { levels, poses }: Track,
+  mediaDuration = levels.length * step,
+): Timeline {
+  // Some encoders add a silent tail. Settle before either clock runs out.
+  const gesture = speechGestures(
+    levels,
+    Math.min(mediaDuration, levels.length * step),
+  );
   return (time) => {
-    if (!(time >= 0 && time < levels.length * step)) return;
+    if (!(time >= 0 && time < mediaDuration)) return;
     const at = time / step - 0.5,
       center = Math.round(at);
     const lips = empty();
@@ -431,7 +441,13 @@ export function sampleTrack({ levels, poses }: Track): Timeline {
       phrase +=
         ((levels[center + j - 9] ?? 0) * (56 - Math.abs(j))) / (56 * 56);
     }
-    return { lips, emphasis, lift: Math.max(0, emphasis - prior), phrase };
+    return {
+      lips,
+      emphasis,
+      lift: Math.max(0, emphasis - prior),
+      phrase,
+      gesture: gesture(time),
+    };
   };
 }
 

@@ -103,15 +103,23 @@ The runtime in `apps/web/src/components/patient-avatar` uses Three.js,
 WebGL 2 and local Meshopt glTF. All production assets are under
 `apps/web/public/avatars`. Only the requested patient loads after opt-in.
 A slow or failed replacement keeps the previous person or setting. A
-lost graphics context offers a matching still and retry. Reduced motion
+lost graphics context offers a matching still and retry. The player keeps
+its prepared speech and camera cues through the retry. Reduced motion
 uses a still for each person and place without loading 3D models.
+
+In the public rehearsal, an opening shot that takes more than 350 ms to
+prepare can display the same matched still at low download priority.
+Browsers reporting Data Saver skip this extra request. The voice remains
+available while the model loads.
 
 The outgoing character retains its materials until the replacement submits
 its first frame. This lets Three.js reuse shader programs during a switch.
 The renderer skips idle frames and caps speech animation at 30 fps. Under
 sustained load it lowers the drawing resolution, with two additional steps
-for very slow devices. Pausing restores the full drawing resolution. The
-audio clock continues independently throughout.
+for very slow devices. Pointer movement uses elapsed time, so a slower
+display completes the same small camera move in fewer frames. The last
+paused frame returns to full resolution once the camera settles. The audio
+clock continues independently throughout.
 
 The renderer uses metres, Y up and a camera looking down negative Z.
 `optics.json` holds the five physical sets’ lens, horizon, floor and seat
@@ -146,8 +154,13 @@ grid at 16 kHz. Every other frame supplies 32 mel bands to a 41,151-parameter
 temporal classifier with signed 8-bit convolution weights. English and French
 pronunciation cues, acoustic energy and the predicted speech shapes drive
 coarticulation, lip closure and expressive timing. Each person has independent
-blink, glance, breath, nod and posture timing. These movements make no
-inference about clinical state. Direct playback, missing cues, decode errors,
+blink, glance, breath, nod and posture timing. A quiet interval between
+voiced phrases can cue a breath or bring a nearby blink into the pause.
+The eyes return to the listener before the head comes to rest. The body
+settles on the same clock as the recording, leaving the final consonants
+intact. These movements make no inference about clinical state.
+
+Direct playback, missing cues, decode errors,
 analysis exceeding five seconds, clips over 6 MiB or longer than 120 seconds
 leave the native player available.
 
