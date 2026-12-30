@@ -12,7 +12,7 @@ import assert from "node:assert/strict";
 const [wav, dest] = process.argv.slice(2);
 assert(
   wav && dest,
-  "Expected a WAV file or bilingual cast folder and output HTML path",
+  "Expected --rehearsal, a WAV file or a bilingual cast folder, then an output HTML path",
 );
 const dir = fileURLToPath(new URL("./", import.meta.url));
 const web = join(dir, "../../../apps/web");
@@ -20,13 +20,17 @@ const assets = join(web, "public/avatars");
 const files = Object.create(null);
 const put = async (path, key) =>
   (files[key] = (await readFile(path)).toString("base64"));
-const castAudio = (await stat(wav)).isDirectory();
+const rehearsal = wav === "--rehearsal";
+const castAudio = rehearsal || (await stat(wav)).isDirectory();
 if (castAudio) {
   for (const id of characters)
     for (const lang of ["en", "fr"]) {
-      const name = id + "-" + lang + ".wav";
+      const name = id + "-" + lang + (rehearsal ? ".mp3" : ".wav");
       assert(examples[id][lang]?.length);
-      await put(join(wav, name), name);
+      await put(
+        join(rehearsal ? join(web, "public/rehearsal") : wav, name),
+        name,
+      );
     }
 } else await put(wav, "narration.wav");
 await put(join(web, "public/brand/studio-mark.svg"), "studio-mark.svg");
@@ -69,7 +73,12 @@ const [bundle] = await build({
       name: "preview-media",
       enforce: "pre",
       resolveId(path, importer) {
-        if (path === "./assets" && importer?.includes("/patient-avatar/"))
+        if (
+          (path === "./assets" && importer?.includes("/patient-avatar/")) ||
+          (rehearsal &&
+            path === "../../components/patient-avatar/assets" &&
+            importer?.endsWith("/useRehearsalVoice.ts"))
+        )
           return join(dir, "assets.ts");
         if (path === "./speechWorker.ts?worker")
           return this.resolve("./speechWorker.ts?worker&inline", importer);
@@ -78,7 +87,7 @@ const [bundle] = await build({
   ],
   build: {
     lib: {
-      entry: join(dir, "main.tsx"),
+      entry: join(dir, rehearsal ? "rehearsal.tsx" : "main.tsx"),
       name: "StudioPreview",
       formats: ["iife"],
     },
@@ -102,7 +111,7 @@ const html = `<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob:; worker-src blob:; media-src blob:; img-src data: blob:; connect-src blob:; base-uri 'none'; form-action 'none'">
-<title>Therapy Studio · Scene preview</title>
+<title>Therapy Studio · ${rehearsal ? "3D rehearsal" : "Scene preview"}</title>
 <style>${css}\n${styles.join("\n")}</style>
 </head><body>
 <div id="root"><noscript>Open this file in a browser with JavaScript enabled.</noscript></div>

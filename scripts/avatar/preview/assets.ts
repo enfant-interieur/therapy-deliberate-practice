@@ -42,3 +42,13 @@ export async function loadPatientModel(
   signal.throwIfAborted();
   return bytes("patient-" + id + ".glb").buffer;
 }
+
+export async function loadRehearsalClip(
+  signal: AbortSignal,
+  id: Character,
+  language: "en" | "fr",
+) {
+  signal.throwIfAborted();
+  const name = id + "-" + language + ".mp3";
+  return new Blob([bytes(name)], { type: "audio/mpeg" });
+}

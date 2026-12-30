@@ -14,6 +14,8 @@ The connection dialog explains the available options for transcription and feedb
 
 The library offers a shortcut to your most recent unfinished exercise. The practice page honours a valid position saved in this browser. With no local position, it uses completed prompt identities to select the first unfinished prompt, including when you practised out of order.
 
+The same [rehearsal is available as a single offline HTML file](scripts/avatar/README.md#standalone-rehearsal). The file includes all twelve synthetic voices and the scenes. Open it locally to practise without a connection.
+
 ## What is in this repository
 
 ```text

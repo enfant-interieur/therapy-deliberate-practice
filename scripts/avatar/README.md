@@ -223,6 +223,30 @@ node scripts/avatar/measure-references.mjs "$ART/landmarks" "$WORK/fits" \
   {,seated-}{violet,malik,elise,kenji,nadia,rafael}
 ```
 
+## Standalone rehearsal
+
+After building the web application, make a self-contained rehearsal
+using the same bilingual prompts, controls, visuals and reply editor as
+`/rehearsal`. Use an output folder outside the source tree.
+
+```bash
+mkdir -p "$WORK/rehearsal"
+node scripts/avatar/preview/build.mjs --rehearsal \
+  "$WORK/rehearsal/Therapy-Studio-Rehearsal.html"
+node scripts/avatar/preview/check-rehearsal.mjs "$WORK/rehearsal"
+```
+
+Open the resulting HTML file in a browser with JavaScript enabled. The
+file embeds the assets for all six people and places and all twelve voices.
+The application only decodes the selected model, scene and story. There
+is no server, sign-in, microphone or connection to an exercise bank.
+Closing or reloading the file clears the responses.
+
+The check opens the local file on desktop Chromium, mobile WebKit and a
+narrow reduced-motion layout. It blocks HTTP requests on all three. It
+also simulates offline mode in Chromium. WebKit's offline flag blocks local
+files and blob URLs as well, so that check uses the request block alone.
+
 ## Check practice, the offline preview and the films
 
 The practice fixture uses local production files, a mock account and artificial
