@@ -1,4 +1,75 @@
 {
+  "rehearsal3d": {
+    "entry": "Essayer la 3D",
+    "title": "S’entraîner avec {{name}}",
+    "back": "Retour à la bibliothèque",
+    "kicker": "Exercice en 3D",
+    "privacy": "Sans compte, sans micro et sans crédits.",
+    "description": "Changez de personne pour écouter une autre histoire.",
+    "jump": "À vous",
+    "listen": "Revenir à la scène",
+    "choose": "Choisir une personne et son histoire",
+    "voices": "Personnage fictif · Voix de synthèse",
+    "retry": "Réessayer la lecture",
+    "noAudio": "La lecture a échoué. Le texte reste disponible.",
+    "cue": "{{name}} · Récit",
+    "goal": "Votre objectif",
+    "reply": "Que répondriez-vous ?",
+    "hint": "Écrivez une ou deux phrases ou répondez à voix haute.",
+    "private": "Vos réponses restent sur cette page et s’effacent quand vous la quittez.",
+    "compare": "Comparer avec un exemple",
+    "example": "Une réponse possible",
+    "addFirst": "Écrire ma première réponse",
+    "again": "Essayer une autre formulation",
+    "second": "Deuxième réponse",
+    "first": "Première réponse",
+    "edit": "Modifier la première réponse",
+    "review": "Comparer les deux réponses",
+    "reviewTitle": "Qu’est-ce qui a changé ?",
+    "reviewHint": "Lisez les deux versions à voix haute. Laquelle laisse le plus de place à {{name}} pour répondre ?",
+    "revise": "Continuer à écrire",
+    "focus": "Écouter la personne",
+    "showText": "Afficher le texte",
+    "hideText": "Masquer le texte",
+    "stories": {
+      "violet": {
+        "line": "J’en demande peut-être trop. J’ai l’impression de passer mon temps à essayer de faire plaisir à tout le monde. Mais je n’y arrive jamais. Parfois, j’ai juste envie d’un peu de calme.",
+        "goal": "Reflétez l’effort que demande le fait de plaire à tout le monde.",
+        "example": "Vous faites tant d’efforts pour faire plaisir aux autres et vous avez encore l’impression que ce n’est pas assez. Vous aimeriez souffler un peu.",
+        "question": "Avez-vous laissé une place au besoin de calme autant qu’à la pression ressentie ?"
+      },
+      "malik": {
+        "line": "Ma fille m’a demandé pourquoi je ne me reposais jamais. Je n’ai pas su quoi lui répondre. J’avais tout l’après-midi pour moi, et je suis quand même retourné travailler.",
+        "goal": "Revenez au moment où la question a été posée.",
+        "example": "La question de votre fille vous a pris de court. Qu’est-ce qui vous a traversé l’esprit à ce moment-là ?",
+        "question": "Avez-vous laissé Malik expliquer ce qu’il en pense avant de proposer une solution ?"
+      },
+      "elise": {
+        "line": "Certains matins, je prépare encore du thé pour deux. Je pose les deux tasses sur la table. Et pendant une seconde, j’oublie que je suis toute seule.",
+        "goal": "Accueillez le geste familier du quotidien.",
+        "example": "Sur le moment, préparer du thé pour deux reste tout naturel. Et puis vous voyez les deux tasses.",
+        "question": "Avez-vous pu rester avec cette image sans présumer de la personne qui manque ?"
+      },
+      "kenji": {
+        "line": "J’avais écrit le message. Je n’arrivais pas à l’envoyer. Chaque fois que je le relisais, je me demandais comment il allait le prendre. Alors j’ai tout effacé.",
+        "goal": "Reflétez l’hésitation avant la suppression du message.",
+        "example": "À chaque relecture, vous imaginiez une autre façon de comprendre vos mots. Difficile alors d’appuyer sur « Envoyer ».",
+        "question": "Avez-vous accueilli le doute sans décider à sa place de ce qu’il aurait dû écrire ?"
+      },
+      "nadia": {
+        "line": "Hier, j’ai rangé mon téléphone et je suis restée ici pendant une heure. Au début, ça m’a fait du bien. Puis je me suis demandé si mon absence se remarquerait.",
+        "goal": "Faites une place à deux ressentis à la fois.",
+        "example": "Le calme vous a d’abord fait du bien. Puis vous vous êtes demandé si votre absence se remarquerait.",
+        "question": "Votre réponse laisse-t-elle une place au soulagement et au doute ?"
+      },
+      "rafael": {
+        "line": "J’aimerais parler de mon frère aujourd’hui. Ça fait un moment que je repousse cette conversation. Avant, on s’appelait tous les dimanches. Je ne sais même plus quand on s’est parlé pour la dernière fois.",
+        "goal": "Accueillez l’envie de parler de son frère.",
+        "example": "Vous aviez envie de m’en parler depuis quelque temps. Par où aimeriez-vous commencer ?",
+        "question": "Avez-vous laissé Rafael choisir comment raconter ces appels du dimanche ?"
+      }
+    }
+  },
   "scene": {
     "location": "Décor",
     "framing": "Cadrage",

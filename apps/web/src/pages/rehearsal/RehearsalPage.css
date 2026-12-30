@@ -1,0 +1,246 @@
+.rehearsal {
+  --quiet: var(--studio-secondary-text);
+  color: var(--studio-paper);
+}
+.rehearsal :where(h1, h2, textarea, .rehearsal-notes) {
+  scroll-margin-block: 9rem 2rem;
+}
+.rehearsal-heading,
+.rehearsal-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+}
+.rehearsal-heading {
+  margin-bottom: 1.25rem;
+}
+.rehearsal-heading h1 {
+  font-size: clamp(2rem, 3.7vw, 3.3rem);
+  margin-top: 0.35rem;
+}
+.rehearsal-heading h1:focus {
+  outline: none;
+}
+.rehearsal-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--studio-accent);
+  min-height: 44px;
+  font-size: 0.9rem;
+  font-weight: 550;
+  text-underline-offset: 0.21em;
+}
+.rehearsal-link:hover {
+  text-decoration: underline;
+}
+.rehearsal-layout {
+  display: grid;
+  gap: clamp(1rem, 2.4vw, 2rem);
+  align-items: start;
+  grid-template-columns: minmax(0, 1.63fr) minmax(20rem, 1fr);
+}
+.rehearsal-layout > * {
+  min-width: 0;
+}
+.rehearsal-layout .patient-avatar-card > .rehearsal-tools {
+  margin: 0 0.2rem 0.82rem;
+}
+.rehearsal-tools p,
+.rehearsal-fine {
+  font-size: 0.88rem;
+  color: var(--quiet);
+  line-height: 1.5;
+}
+.rehearsal-notes {
+  background: var(--studio-surface);
+  border: 1px solid var(--studio-line);
+  border-radius: 1.5rem;
+  padding: clamp(1rem, 2vw, 1.65rem);
+  overflow-wrap: anywhere;
+}
+.rehearsal-cue {
+  border-bottom: 1px solid var(--studio-line);
+  padding-bottom: 1.32rem;
+}
+.rehearsal-cue blockquote {
+  font:
+    normal clamp(1.28rem, 1.69vw, 1.53rem)/1.4 Georgia,
+    serif;
+  margin-top: 0.4rem;
+  text-wrap: pretty;
+}
+.rehearsal-focus {
+  margin: 1.35rem 0;
+}
+.rehearsal-focus > p:last-child {
+  margin-top: 0.5rem;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+.rehearsal-reply :is(h2, label, dt) {
+  display: block;
+  font-weight: 620;
+  line-height: 1.4;
+}
+.rehearsal-reply textarea {
+  width: 100%;
+  min-height: 7.1rem;
+  margin: 0.7rem 0 0.3rem;
+  color: var(--studio-paper);
+  background: var(--studio-canvas);
+  border: 1px solid var(--studio-control-edge);
+  border-radius: 1rem;
+  padding: 0.9rem 1rem;
+  font-size: 1rem;
+  line-height: 1.5;
+  resize: vertical;
+}
+.rehearsal-reply textarea::placeholder {
+  color: var(--studio-muted);
+}
+.rehearsal-reply .studio-primary {
+  margin-top: 1rem;
+  width: 100%;
+}
+.rehearsal-reply .studio-primary:disabled {
+  opacity: 0.55;
+}
+.rehearsal-notes > .rehearsal-fine {
+  margin-top: 1rem;
+  text-align: center;
+}
+.rehearsal-comparison dd,
+.rehearsal-example {
+  background: var(--studio-raised);
+  border-radius: 1rem;
+  padding: 1rem;
+}
+.rehearsal-comparison dd {
+  white-space: pre-wrap;
+  margin: 0.45rem 0 1rem;
+}
+.rehearsal-comparison dt,
+.rehearsal-example h2 {
+  color: var(--studio-accent);
+  font-size: 0.91rem;
+}
+.rehearsal-example {
+  margin-bottom: 1.25rem;
+}
+.rehearsal-example summary {
+  cursor: pointer;
+  font-weight: 600;
+  margin: 0.5rem 0 -0.5rem;
+  padding: 0.65rem 0;
+  min-height: 44px;
+}
+.rehearsal-example details p {
+  white-space: pre-wrap;
+  margin-top: 0.6rem;
+}
+.rehearsal-example blockquote {
+  margin: 0.6rem 0 0.75rem;
+  font:
+    normal 1.21rem/1.5 Georgia,
+    serif;
+}
+.rehearsal-example p,
+.rehearsal-comparison p {
+  color: var(--quiet);
+  font-size: 0.96rem;
+}
+.rehearsal-comparison dl,
+.rehearsal-comparison button {
+  margin-top: 1.25rem;
+}
+.rehearsal-jump {
+  display: none;
+}
+@media (max-width: 930px) {
+  .rehearsal-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rehearsal-jump {
+    display: inline-flex;
+  }
+  .rehearsal-layout .patient-avatar-card > .rehearsal-tools {
+    margin-block: -0.25rem 0.5rem;
+  }
+  .rehearsal-layout .patient-avatar-card > .rehearsal-tools p {
+    flex: 1 1 9rem;
+  }
+  .rehearsal :where(h1, h2, textarea, .rehearsal-notes) {
+    scroll-margin-top: 1.5rem;
+  }
+}
+@media (max-width: 580px) {
+  .studio-main:has(.rehearsal) {
+    padding-top: 0.65rem;
+  }
+  .rehearsal-heading {
+    margin-bottom: 0.65rem;
+    flex-direction: column;
+    align-items: start;
+  }
+  .rehearsal-heading a {
+    order: -1;
+  }
+  .rehearsal-heading h1 {
+    margin-top: 0.15rem;
+  }
+  .rehearsal-heading .studio-eyebrow {
+    display: none;
+  }
+}
+/* Put the single player beside its image. A mobile learner can listen
+   without scrolling past every appearance and lighting option. */
+.rehearsal .patient-stage > .patient-playback {
+  width: min(100%, 68rem);
+  margin: 0.7rem auto 0;
+}
+.rehearsal .patient-stage:not([data-compact]) > .patient-playback {
+  border-bottom: 1px solid var(--studio-line);
+  padding-bottom: 0.65rem;
+  display: grid;
+  column-gap: 1rem;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr);
+}
+.rehearsal .patient-transport,
+.rehearsal .patient-listening {
+  margin: 0;
+}
+.rehearsal .patient-voice-mode {
+  font-size: 0.8rem;
+}
+.rehearsal .patient-stage:not([data-compact]) .patient-voice-mode {
+  grid-column: 1/-1;
+  margin-top: 0.4rem;
+}
+.rehearsal .patient-stage[data-expanded="true"] > .patient-playback {
+  flex: none;
+  padding-inline: 1rem;
+  padding-block: 0.55rem;
+  margin-top: 0;
+}
+.rehearsal .patient-stage[data-expanded="true"] .patient-stage-tools {
+  grid-template-columns: minmax(0, 1fr);
+}
+.rehearsal .patient-stage[data-compact] .patient-stage-tools {
+  display: none;
+}
+@container (min-width:670px) {
+  .rehearsal
+    .patient-stage:not([data-compact])
+    > .patient-playback:has(.patient-transport) {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+@container (max-width:669px) {
+  .rehearsal .patient-listening {
+    margin-top: 0.42rem;
+  }
+}

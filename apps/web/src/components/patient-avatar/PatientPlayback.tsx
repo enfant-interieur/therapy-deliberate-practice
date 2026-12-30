@@ -235,6 +235,21 @@ function Timeline({
   );
 }
 
+function playbackStatus({
+  audioMode,
+  source,
+  failed,
+  autoPlay,
+  rehearsal,
+}: Narration) {
+  if (!audioMode && autoPlay) return "practice.voice.automatic";
+  if (audioMode && !source) {
+    if (!failed) return "practice.voice.preparing";
+    return rehearsal ? "rehearsal3d.noAudio" : "practice.voice.unavailable";
+  }
+  return rehearsal ? "rehearsal3d.voices" : "practice.generatedVoiceDisclosure";
+}
+
 export function PatientPlayback({
   narration,
   bars,
@@ -243,50 +258,48 @@ export function PatientPlayback({
   bars: number[] | null;
 }) {
   const { t } = useTranslation();
-  const { source, autoPlay, failed, locked, audioMode, switchMode } = narration;
+  const { source, failed, locked, audioMode, switchMode, rehearsal } =
+    narration;
   return (
     <div className="patient-playback">
       {audioMode && source && (
         <Timeline key={source} narration={narration} bars={bars} />
       )}
       <div className="patient-voice-mode">
-        <p role="status">
-          {audioMode
-            ? source
-              ? t("practice.generatedVoiceDisclosure")
-              : t(
-                  failed
-                    ? "practice.voice.unavailable"
-                    : "practice.voice.preparing",
-                )
-            : t(
-                autoPlay
-                  ? "practice.voice.automatic"
-                  : "practice.generatedVoiceDisclosure",
-              )}
-        </p>
-        <button
-          type="button"
-          disabled={locked}
-          className={audioMode ? "patient-text-mode" : "patient-audio-mode"}
-          onClick={() => switchMode(audioMode ? "standard" : "real_time")}
-        >
-          {!audioMode && (
-            <svg
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              aria-hidden="true"
-              stroke="currentColor"
-              strokeWidth="2.4"
-              strokeLinecap="round"
-            >
-              <path d="M3 10v4M7.5 6v12M12 3v18M16.5 7v10M21 9v6" />
-            </svg>
-          )}
-          {t(audioMode ? "practice.voice.text" : "practice.voice.audio")}
-        </button>
+        <p role="status">{t(playbackStatus(narration))}</p>
+        {failed && rehearsal && (
+          <button
+            type="button"
+            className="studio-secondary"
+            onClick={rehearsal.retrySource}
+          >
+            {t("rehearsal3d.retry")}
+          </button>
+        )}
+        {switchMode && (
+          <button
+            type="button"
+            disabled={locked}
+            className={audioMode ? "patient-text-mode" : "patient-audio-mode"}
+            onClick={() => switchMode(audioMode ? "standard" : "real_time")}
+          >
+            {!audioMode && (
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                aria-hidden="true"
+                stroke="currentColor"
+                strokeWidth="2.4"
+                strokeLinecap="round"
+              >
+                <path d="M3 10v4M7.5 6v12M12 3v18M16.5 7v10M21 9v6" />
+              </svg>
+            )}
+            {t(audioMode ? "practice.voice.text" : "practice.voice.audio")}
+          </button>
+        )}
       </div>
     </div>
   );

@@ -66,6 +66,10 @@ export function AvatarStage({
   const [stage, setStage] = useState<HTMLDivElement | null>(null);
   const { expanded, windowed, compact, toggle, toggleControls, failed } =
     useStageScreen(stage);
+  const playback = narration && (
+    <PatientPlayback narration={narration} bars={bars} />
+  );
+  const rehearsal = !!narration?.rehearsal;
   const controlsLabel = t(
     compact ? "scene.showControls" : "scene.hideControls",
   );
@@ -185,6 +189,7 @@ export function AvatarStage({
           </button>
         )}
       </div>
+      {rehearsal && playback}
       <div className="patient-camera">
         <div className="patient-avatar-caption">
           <span role="status">{status}</span>
@@ -220,9 +225,13 @@ export function AvatarStage({
         )}
       </div>
       {failed && <p role="status">{t("scene.expandError")}</p>}
-      <CharacterPicker cast={cast} disabled={view === "loading"} />
+      <CharacterPicker
+        cast={cast}
+        disabled={view === "loading"}
+        story={rehearsal}
+      />
       <div className="patient-stage-tools">
-        {narration && <PatientPlayback narration={narration} bars={bars} />}
+        {!rehearsal && playback}
         <ScenePicker {...picker} />
       </div>
     </div>

@@ -17,8 +17,10 @@ export type Narration = {
   autoPlay: boolean;
   locked: boolean;
   failed: boolean;
-  switchMode: (mode: "standard" | "real_time") => void;
-};
+} & (
+  | { switchMode: (mode: "standard" | "real_time") => void; rehearsal?: never }
+  | { switchMode?: never; rehearsal: { retrySource: () => void } }
+);
 
 export const NarrationContext = createContext<Narration | null>(null);
 

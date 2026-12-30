@@ -1,4 +1,75 @@
 {
+  "rehearsal3d": {
+    "entry": "Try 3D practice",
+    "title": "Practice with {{name}}",
+    "back": "Back to library",
+    "kicker": "3D rehearsal",
+    "privacy": "No account, microphone or credits needed.",
+    "description": "Choose a patient to hear a different story.",
+    "jump": "Your turn",
+    "listen": "Back to the patient",
+    "choose": "Choose a patient and a new story",
+    "voices": "Fictional patient · AI-generated voice",
+    "retry": "Retry audio",
+    "noAudio": "The recording couldn’t play. You can still read the prompt.",
+    "cue": "{{name}}’s words",
+    "goal": "Your focus",
+    "reply": "How would you respond?",
+    "hint": "Write a line or two, or say it out loud.",
+    "private": "Your writing stays on this page and clears when you leave.",
+    "compare": "Compare with an example",
+    "example": "One possible response",
+    "addFirst": "Write my first response",
+    "again": "Try a second version",
+    "second": "Second response",
+    "first": "First response",
+    "edit": "Edit your first response",
+    "review": "Compare your responses",
+    "reviewTitle": "What changed?",
+    "reviewHint": "Read both versions aloud. Which one leaves more room for {{name}} to respond?",
+    "revise": "Keep editing",
+    "focus": "Listen to the patient",
+    "showText": "Show prompt",
+    "hideText": "Hide prompt",
+    "stories": {
+      "violet": {
+        "line": "Maybe I'm asking too much. I feel like I'm constantly trying to make everyone happy. But I never seem to get it right. Sometimes, I just want to be quiet for a while.",
+        "goal": "Reflect the effort of trying to please everyone.",
+        "example": "You’re working so hard to keep everyone happy, and it still feels like you’re falling short. You’d like a moment of quiet.",
+        "question": "Did you leave space for the wish for quiet, as well as the pressure?"
+      },
+      "malik": {
+        "line": "My daughter asked me why I never rest. I didn't know what to say. I mean, I had the whole afternoon to myself, and I still went back to work.",
+        "goal": "Stay with the moment the question landed.",
+        "example": "Your daughter’s question caught you off guard. What went through your mind when she asked?",
+        "question": "Did you invite Malik’s own explanation before offering a solution?"
+      },
+      "elise": {
+        "line": "Some mornings, I still make enough tea for two. I take both cups to the table. And for a second, I forget that I'm the only one there.",
+        "goal": "Notice the small, familiar gesture.",
+        "example": "For that first moment, making tea for two still feels ordinary. Then you see both cups.",
+        "question": "Did you stay with the two cups without assuming who’s missing?"
+      },
+      "kenji": {
+        "line": "I wrote the message. I just couldn't send it. Every time I looked at it, I thought of another way he might take it. So I deleted the whole thing.",
+        "goal": "Reflect the hesitation before the message disappeared.",
+        "example": "Each time you read it, there was another way it might be taken. It was hard to press send.",
+        "question": "Did you capture the uncertainty without deciding what he should have written?"
+      },
+      "nadia": {
+        "line": "Yesterday I put my phone away and sat here for an hour. It felt good at first. Then I started wondering if anyone would even notice I was gone.",
+        "goal": "Make room for two feelings at once.",
+        "example": "The quiet felt good at first. Then you wondered if anyone would miss you.",
+        "question": "Did your response make space for both the relief and the doubt?"
+      },
+      "rafael": {
+        "line": "I think I'd like to talk about my brother today. I've been putting it off. We used to call each other every Sunday, and now I can't remember the last time we spoke.",
+        "goal": "Acknowledge the invitation to talk.",
+        "example": "You’ve been wanting to bring him up. Where would you like to start?",
+        "question": "Did you let Rafael choose how to tell the story of those Sunday calls?"
+      }
+    }
+  },
   "scene": {
     "location": "Setting",
     "framing": "Camera",

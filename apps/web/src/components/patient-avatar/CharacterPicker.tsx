@@ -9,7 +9,9 @@ type Choice = ReturnType<typeof usePatientCast>["cast"];
 export function CharacterPicker({
   cast,
   disabled,
+  story = false,
 }: {
+  story?: boolean;
   cast: Choice;
   disabled: boolean;
 }) {
@@ -18,7 +20,9 @@ export function CharacterPicker({
   const { current, pending, failed, choose } = cast;
   return (
     <fieldset className="patient-characters" disabled={disabled}>
-      <legend className="sr-only">{t("scene.appearance")}</legend>
+      <legend className="sr-only">
+        {t(story ? "rehearsal3d.choose" : "scene.appearance")}
+      </legend>
       <div className="patient-portraits">
         {characters.map((id) => (
           <label

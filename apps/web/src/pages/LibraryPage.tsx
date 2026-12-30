@@ -130,7 +130,7 @@ export const LibraryPage = ({
             <p className="mt-5 max-w-xl text-base text-slate-300">
               {t("studio.library.body")}
             </p>
-            <div className="mt-6 flex flex-wrap gap-3">
+            <div className="library-intro-actions mt-6 flex flex-wrap gap-3">
               <button
                 type="button"
                 className="studio-primary"
@@ -138,6 +138,25 @@ export const LibraryPage = ({
               >
                 {t("library.searchLabel")}
               </button>
+              <Link
+                className="studio-secondary gap-2"
+                to="/rehearsal"
+                state={{ libraryReturnTo }}
+              >
+                <svg
+                  aria-hidden="true"
+                  width="18"
+                  height="18"
+                  viewBox="0 0 20 20"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinejoin="round"
+                >
+                  <path d="M10 1.5 18 6v8l-8 4.5L2 14V6ZM2 6l8 4.5L18 6m-8 4.5v8" />
+                </svg>
+                {t("rehearsal3d.entry")}
+              </Link>
               <GuidedSample
                 tasks={isError ? [] : data}
                 libraryReturnTo={libraryReturnTo}

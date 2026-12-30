@@ -1,5 +1,5 @@
 import { useEnvironment } from "./patient-avatar/environments";
-import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { NavLink, Outlet, useLocation, useMatch, useNavigate } from "react-router-dom";
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { preload } from "react-dom";
 import { useTranslation } from "react-i18next";
@@ -56,6 +56,7 @@ export const AppShell = () => {
   });
   const navigate = useNavigate();
   const location = useLocation();
+  const isRehearsal = useMatch("/rehearsal");
   if (
     isAuthenticated &&
     location.pathname === "/credits" &&
@@ -93,6 +94,7 @@ export const AppShell = () => {
       (!isAuthPage &&
         !isOpenAiSettingsLink &&
         location.pathname !== "/help/local-suite" &&
+        !isRehearsal &&
         !location.pathname.startsWith("/admin") &&
         !isAppShellHidden &&
         dismissedSetupId !== setupDismissalId &&

@@ -4,6 +4,8 @@ Therapy Deliberate Practice Studio helps psychotherapy trainees practise specifi
 
 ## Starting and resuming practice
 
+Choose **Try 3D practice** from the library for a short rehearsal without an account. Select a fictional patient, listen to their story in English or French and try a response aloud or in writing. You can hide the prompt, reveal an example and compare two versions of your response. Written drafts clear when you leave the rehearsal. This activity uses no microphone, grading service or credits.
+
 Choose an exercise from the library or try its suggestion in your interface language. When you start from an exercise, its name stays visible through account creation and setup. The confirmation link carries the public exercise path so you can open it in another browser and sign in there. Private session information stays out of that link. You can also create an account first and choose an exercise after signing in.
 
 The connection dialog explains the available options for transcription and feedback. You can browse and draft a response before connecting. On smaller screens the prompt and response come before the reference material. Use the shortcuts to move between the prompt, criteria and your response.
@@ -124,7 +126,7 @@ Real Time Mode generates or reuses patient audio and stores it in R2.
 The [3D practice view](scripts/avatar/README.md) offers six seated patients,
 six settings and four camera angles. Changing the character keeps the
 assigned voice, playback position and draft. Speech timing is computed
-locally in the browser. The offline preview uses separate synthetic examples.
+locally in the browser. The public rehearsal and offline preview share their own short synthetic examples.
 
 The Worker uses the `deliberate_practice_audio` R2 binding declared in `apps/worker/wrangler.jsonc`. Set `R2_BUCKET` to the bound bucket name. The Worker does not need S3-compatible R2 access keys.
 

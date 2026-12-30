@@ -28,6 +28,36 @@ In short landscape views only the picture, transport and voice disclosure
 remain visible. The controls button restores appearance, framing, playback
 options and settings. Escape or the exit button returns to the draft.
 
+## Public rehearsal
+
+**Try 3D practice** in the library opens `/rehearsal` without setup or sign-in.
+Here each character selects a different story. Changing language or patient
+stops the old audio. The prompt, first draft, example and revision travel
+together for that character and language until the learner leaves. The
+route uses one native player. The text, response editor and comparison
+remain usable if the recording fails. A retry loads only the selected clip.
+This route neither records a microphone nor starts a graded exercise.
+
+The English and French lines in `demo-cast.mjs` match the synthetic WAV
+files in the art archive's `examples` directory. To rebuild the twelve MP3
+files, set `EXAMPLES` to that directory and run this from the project root.
+
+```sh
+for name in violet malik elise kenji nadia rafael; do
+  for lang in en fr; do
+    ffmpeg -y -i "$EXAMPLES/$name-$lang.wav" -map_metadata -1 \
+      -codec:a libmp3lame -ar 24000 -ac 1 -b:a 80k \
+      "apps/web/public/rehearsal/$name-$lang.mp3"
+  done
+done
+```
+
+Each file must fit in 160 KiB. The recordings and translated prompts are
+paired by character ID and language. Keep the localized story text in
+`rehearsal3d.stories` aligned with the original speech. Use
+`apps/web/tests/rehearsal.spec.ts` to verify navigation, playback,
+failure recovery, draft isolation and the mobile layout.
+
 ## Geometry and light
 
 The runtime in `apps/web/src/components/patient-avatar` uses Three.js,

@@ -1,4 +1,4 @@
-// Original synthetic examples for the local reviewer and film export.
+// Original synthetic examples for the public rehearsal, local reviewer and film export.
 // The practice website continues to use the assigned patient bank.
 import { line } from "./demo-line.mjs";
 export const examples = {

@@ -90,8 +90,15 @@
     font-size: 0.93rem;
     line-height: 1.45;
   }
-  .studio-hero-intro:has(.practice-start-content) .studio-hero-copy button {
-    margin-top: 0.9rem;
+  .studio-hero-copy .library-intro-actions {
+    margin-top: 1rem;
+    gap: 0.5rem;
+  }
+  .studio-hero-copy .library-intro-actions :is(button, a) {
+    margin: 0;
+    padding-inline: 0.64rem;
+    flex: 1 0 auto;
+    font-size: 0.84rem;
   }
   .practice-start:has(.practice-start-content) .studio-library-art {
     height: clamp(120px, 36vw, 180px);

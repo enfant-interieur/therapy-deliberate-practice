@@ -15,16 +15,45 @@ export async function loadPatientModel(
   id: Character = "violet",
 ) {
   if (!isCharacter(id)) throw new Error("avatar_unknown_character");
+  return readAsset("/avatars/patient-" + id + ".glb", signal, 2 * 1024 * 1024);
+}
+
+export async function loadRehearsalClip(
+  signal: AbortSignal,
+  id: Character,
+  language: "en" | "fr",
+) {
+  if (!isCharacter(id) || (language !== "en" && language !== "fr"))
+    throw new Error("unknown_rehearsal");
+  const bytes = await readAsset(
+    "/rehearsal/" + id + "-" + language + ".mp3",
+    signal,
+    160 * 1024,
+    true,
+  );
+  return new Blob([bytes], { type: "audio/mpeg" });
+}
+
+async function readAsset(
+  path: string,
+  signal: AbortSignal,
+  limit: number,
+  recording = false,
+) {
   signal.throwIfAborted();
-  const response = await fetch("/avatars/patient-" + id + ".glb", {
+  const response = await fetch(path, {
     signal,
     redirect: "error",
     mode: "same-origin",
+    ...(recording ? { credentials: "omit" as const } : {}),
   });
-  const limit = 2 * 1024 * 1024;
   if (
     !response.ok ||
     !response.body ||
+    (recording &&
+      !/^audio\/(?:mpeg|mp3)\b/i.test(
+        response.headers.get("Content-Type") ?? "",
+      )) ||
     Number(response.headers.get("Content-Length")) > limit
   ) {
     await response.body?.cancel().catch(() => undefined);
