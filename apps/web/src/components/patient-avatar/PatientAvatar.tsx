@@ -1,5 +1,7 @@
 import { useEffect, useRef, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { asSceneUrl } from "./assets";
+import type { Environment } from "./locations";
 import { useStageScreen } from "./useStageScreen";
 import { PatientPlayback } from "./PatientPlayback";
 import { usePatientStage } from "./usePatientStage";
@@ -20,6 +22,44 @@ function PatientStill({ image }: { image: HTMLImageElement }) {
     };
   }, [image]);
   return <div ref={host} className="patient-still" aria-hidden="true" />;
+}
+
+// The rehearsal opens directly on a full-body shot. If preparation takes a
+// while, show the matching frame without blocking the model, voice or player.
+function OpeningFrame({
+  place,
+  person,
+}: {
+  place: Environment;
+  person: Character;
+}) {
+  const [visible, setVisible] = useState(false);
+  const [decoded, setDecoded] = useState(false);
+  useEffect(() => {
+    const net = (
+      navigator as Navigator & { connection?: { saveData?: boolean } }
+    ).connection;
+    if (net?.saveData) return;
+    const timer = window.setTimeout(() => setVisible(true), 350);
+    return () => window.clearTimeout(timer);
+  }, []);
+  if (!visible) return null;
+  return (
+    <div
+      className="patient-still patient-opening"
+      aria-hidden="true"
+      data-place={place}
+    >
+      <img
+        src={asSceneUrl(place, "still", person)}
+        alt=""
+        decoding="async"
+        fetchPriority="low"
+        style={{ visibility: decoded ? "visible" : "hidden" }}
+        onLoad={() => setDecoded(true)}
+      />
+    </div>
+  );
 }
 
 export function AvatarStage({
@@ -128,6 +168,13 @@ export function AvatarStage({
                 ? t("scene.chooseAnother")
                 : t("practice.avatar.loading")}
             </span>
+          )}
+          {rehearsal && view === "loading" && !hasImage && !picker.failed && (
+            <OpeningFrame
+              key={character + ":" + picker.requested}
+              place={picker.requested}
+              person={character}
+            />
           )}
           {!still && (
             <canvas

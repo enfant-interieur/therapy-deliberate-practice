@@ -56,6 +56,14 @@ test("a guest can hear the selected story, change shots and compare private repl
   await page.addInitScript(() => {
     Object.defineProperty(window, "OfflineAudioContext", { value: undefined });
   });
+  let releaseModel!: () => void;
+  const hold = new Promise<void>((resolve) => {
+    releaseModel = resolve;
+  });
+  await page.route("**/avatars/patient-violet.glb", async (route) => {
+    await hold;
+    await route.continue();
+  });
   await page.goto("/?q=reflect");
   const link = page.getByRole("link", { name: "Try 3D practice" });
   await expect(link).toBeVisible();
@@ -65,12 +73,25 @@ test("a guest can hear the selected story, change shots and compare private repl
   await page.keyboard.press("Enter");
   const scene = frame(page),
     voice = recording(page);
+  const opening = scene.locator(".patient-opening img");
+  try {
+    await expect(opening).toBeVisible();
+    await expect(opening).toHaveAttribute(
+      "src",
+      "/avatars/scenes/office-still.webp",
+    );
+    await expect(scene).toHaveAttribute("data-avatar-view", "loading");
+    await paused(page);
+  } finally {
+    releaseModel();
+  }
   await expect(scene).toHaveAttribute("data-avatar-view", "ready", {
     timeout: 24000,
   });
   await expect(scene).toHaveAttribute("data-analysis", "synced", {
     timeout: 14000,
   });
+  await expect(opening).toHaveCount(0);
   await expect(
     page.getByRole("heading", { name: "Practice with Violet" }),
   ).toBeFocused();

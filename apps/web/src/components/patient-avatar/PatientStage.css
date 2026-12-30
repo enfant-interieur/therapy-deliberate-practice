@@ -62,6 +62,10 @@
   object-fit: cover;
   object-position: 73% center;
 }
+.patient-opening {
+  pointer-events: none;
+}
+.patient-opening[data-place="ritual"] img,
 .patient-avatar-frame[data-environment="ritual"] .patient-still img {
   object-position: 45% center;
 }
