@@ -114,3 +114,38 @@ export function framePatient(
     h,
   );
 }
+
+// Match the original 24% move per 30 Hz frame, including on a slow GPU.
+// The first step after an idle period must be gentle, and the last step must
+// reach the target exactly so the frame scheduler can go back to sleep.
+export function cameraFollow() {
+  let pan = 0,
+    tilt = 0,
+    horizontal = 0,
+    vertical = 0;
+  let previous: number | undefined;
+  const moving = () => pan !== horizontal || tilt !== vertical;
+  const ease = (from: number, to: number, remaining: number) => {
+    const delta = (from - to) * remaining;
+    return Math.abs(delta) < 0.0003 ? to : to + delta;
+  };
+  return {
+    moving,
+    aim(x: number, y: number) {
+      horizontal = Math.max(-0.038, Math.min(0.038, x * 0.076));
+      vertical = Math.max(-0.015, Math.min(0.015, y * 0.03));
+      if (!moving()) previous = undefined;
+    },
+    advance(now: number) {
+      if (moving()) {
+        const frames =
+          previous === undefined ? 1 : Math.max(0, (now - previous) * 0.03);
+        const remaining = 0.76 ** frames;
+        pan = ease(pan, horizontal, remaining);
+        tilt = ease(tilt, vertical, remaining);
+        previous = moving() ? now : undefined;
+      }
+      return { pan, tilt };
+    },
+  };
+}

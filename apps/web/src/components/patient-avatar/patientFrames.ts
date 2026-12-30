@@ -46,7 +46,7 @@ export function patientFrames(
   };
 }
 
-// Consider only uninterrupted playback. Never resize the layout or redraw
+// Consider uninterrupted playback or camera movement. Never resize the layout or redraw
 // hidden frames. A stall should neither blur a fast device nor trigger churn.
 export function adaptiveResolution() {
   const scales = [1, 0.8, 0.64, 0.5, 0.4];

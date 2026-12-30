@@ -11,7 +11,7 @@ import type { Backdrop } from "./environments";
 import type { NarrationTrack } from "./speechMotion";
 import { adaptiveResolution, patientFrames } from "./patientFrames";
 import { createSet } from "./scenery";
-import { framePatient, type Framing } from "./camera";
+import { cameraFollow, framePatient, type Framing } from "./camera";
 import { shotAt, type Cut } from "./cinema";
 import { loadSpeaker } from "./speaker";
 
@@ -60,13 +60,9 @@ export async function mountPatientScene(
     dirty = true,
     disposed = false;
   let speech: NarrationTrack | undefined;
-  let pan = 0,
-    tilt = 0,
-    targetX = 0,
-    targetY = 0;
+  const follow = cameraFollow();
   const fine = window.matchMedia("(pointer: fine) and (hover: hover)");
-  const active = () =>
-    Boolean(speech?.active()) || pan !== targetX || tilt !== targetY;
+  const active = () => Boolean(speech?.active()) || follow.moving();
   const allowed = () =>
     visible && hasEnvironment && !disposed && !document.hidden;
   const frames = patientFrames(allowed, active, paint);
@@ -93,17 +89,14 @@ export async function mountPatientScene(
     dirty = false;
     return true;
   }
-  const approach = (value: number, target: number) =>
-    Math.abs(target - value) < 0.0003
-      ? target
-      : value + (target - value) * 0.24;
   function paint(now: number) {
     try {
-      const playing = speech?.active();
-      if (!playing) quality.reset();
+      const { pan, tilt } = follow.advance(now);
+      const moving = active();
+      if (!moving) quality.reset();
       else quality.observe(now);
-      // Never leave the last paused image at playback resolution.
-      const scale = playing ? quality.scale : 1;
+      // Settle on a full-detail image after a pause or a camera move.
+      const scale = moving ? quality.scale : 1;
       if (renderScale !== scale) {
         renderScale = scale;
         dirty = true;
@@ -113,8 +106,6 @@ export async function mountPatientScene(
       // running a second clock. An ended or detached clip goes neutral.
       const state = speech?.pose();
       speaker.pose(state?.time ?? 0, state?.motion, set.accompanied);
-      pan = approach(pan, targetX);
-      tilt = approach(tilt, targetY);
       const time = state?.cameraTime ?? state?.time ?? 0;
       const cut = shotAt(edit, time);
       const shot = cut?.view ?? view;
@@ -155,12 +146,11 @@ export async function mountPatientScene(
     if (!rect.width || !rect.height) return;
     const x = (event.clientX - rect.left) / rect.width - 0.5;
     const y = 0.5 - (event.clientY - rect.top) / rect.height;
-    targetX = Math.max(-0.038, Math.min(0.038, x * 0.076));
-    targetY = Math.max(-0.015, Math.min(0.015, y * 0.03));
-    frames.request();
+    follow.aim(x, y);
+    if (follow.moving()) frames.request();
   }
   function recenter() {
-    targetX = targetY = 0;
+    follow.aim(0, 0);
     frames.request();
   }
   function invalidate() {
