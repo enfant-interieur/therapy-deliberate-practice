@@ -3,6 +3,7 @@ import { useMediaQuery } from "../../hooks/useMediaQuery";
 import type { PatientScene } from "./patientScene";
 import type { Backdrop } from "./environments";
 import type { Framing } from "./camera";
+import { cameraCuts, type CameraMode, type Cut } from "./cinema";
 import { usePatientCast } from "./usePatientCast";
 import type { NarrationTrack, SpeechState } from "./speechMotion";
 import { useNarration } from "./narration";
@@ -10,7 +11,7 @@ import { useNarration } from "./narration";
 import { loadPatientModel } from "./assets";
 
 export function usePatientStage(
-  framing: Framing,
+  framing: CameraMode,
   single: Exclude<Framing, "dialogue">,
 ) {
   const reduced = useMediaQuery("(prefers-reduced-motion: reduce)");
@@ -26,9 +27,10 @@ export function usePatientStage(
     source: string;
     bars: number[];
     levels: Float32Array;
+    cuts: Cut[];
   }>();
   const narration = useNarration();
-  const rehearsal = Boolean(narration?.rehearsal);
+  const phraseEnds = narration?.rehearsal?.phraseEnds;
   const { audio, source, bankSource, cue, language } = narration ?? {};
   const view = reduced ? "portrait" : state;
   const animate = view === "ready" || view === "loading";
@@ -38,22 +40,32 @@ export function usePatientStage(
     framing === "dialogue",
   );
   const { backdrop } = picker;
-  const activeFraming =
-    framing === "dialogue" && !(backdrop?.seat && backdrop.guide)
-      ? single
-      : framing;
-  const latest = useRef<{ framing: Framing; environment?: Backdrop }>({
-    framing,
+  const currentWave = animate && wave?.source === source ? wave : undefined;
+  const canDirect = Boolean(currentWave?.cuts.length);
+  const cuts =
+    framing === "cinema" && canDirect ? currentWave?.cuts : undefined;
+  const activeFraming: Framing =
+    framing === "cinema"
+      ? "wide"
+      : framing === "dialogue" && !(backdrop?.seat && backdrop.guide)
+        ? single
+        : framing;
+  const latest = useRef<{
+    framing: Framing;
+    environment?: Backdrop;
+    cuts?: Cut[];
+  }>({
+    framing: activeFraming,
   });
   useEffect(() => {
     const environment = backdrop?.seat ? backdrop : undefined;
     if (environment && latest.current.environment !== environment)
       scene.current?.setEnvironment(environment);
-    latest.current = { framing: activeFraming, environment };
-  }, [backdrop, activeFraming]);
+    latest.current = { framing: activeFraming, environment, cuts };
+  }, [backdrop, activeFraming, cuts]);
   useEffect(() => {
-    scene.current?.setFraming(activeFraming);
-  }, [activeFraming]);
+    scene.current?.setFraming(activeFraming, cuts);
+  }, [activeFraming, cuts]);
 
   useEffect(() => {
     const element = canvas.current;
@@ -90,8 +102,8 @@ export function usePatientStage(
           return;
         }
         scene.current = stage;
-        const { environment, framing } = latest.current;
-        stage.setFraming(framing);
+        const { environment, framing, cuts } = latest.current;
+        stage.setFraming(framing, cuts);
         if (environment) stage.setEnvironment(environment);
         stage.setNarration(speech.current ?? undefined);
       })
@@ -118,11 +130,17 @@ export function usePatientStage(
           player,
           source,
           () => scene.current?.invalidate(),
-          (bars, levels) => setWave({ source, bars, levels }),
+          (bars, levels) =>
+            setWave({
+              source,
+              bars,
+              levels,
+              cuts: cameraCuts(levels, phraseEnds),
+            }),
           {
             cue: cue && language ? { text: cue, language } : undefined,
             bankSource,
-            rehearsal,
+            rehearsal: Boolean(phraseEnds),
             onState: setAnalysis,
           },
         );
@@ -138,18 +156,19 @@ export function usePatientStage(
       speech.current = null;
       scene.current?.setNarration();
     };
-  }, [animate, audio, source, bankSource, cue, language, rehearsal]);
+  }, [animate, audio, source, bankSource, cue, language, phraseEnds]);
 
   return {
     canvas,
     picker,
     cast,
-    activeFraming,
+    activeFraming: cuts ? "cinema" : activeFraming,
+    canDirect,
     view,
     attempt,
     narration,
     analysis,
-    wave: animate && wave && wave.source === source ? wave : null,
+    wave: currentWave,
     retry: () => {
       setState("loading");
       setAttempt((n) => n + 1);

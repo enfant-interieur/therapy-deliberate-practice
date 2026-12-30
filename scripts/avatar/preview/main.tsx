@@ -92,6 +92,7 @@ function Preview() {
             source: mode ? source : null,
             language: clip.lang,
             cue: clip.line,
+            textVisible: true,
             autoPlay: false,
             locked: false,
             failed: false,

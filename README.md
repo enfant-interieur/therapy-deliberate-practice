@@ -124,7 +124,8 @@ The application uses Better Auth with D1 in Workers and SQLite in development. N
 
 Real Time Mode generates or reuses patient audio and stores it in R2.
 The [3D practice view](scripts/avatar/README.md) offers six seated patients,
-six settings and four camera angles. Changing the character keeps the
+six settings and four manual camera angles. For recordings with clear pauses,
+**Cinema** can move closer during the story. Changing the character keeps the
 assigned voice, playback position and draft. Speech timing is computed
 locally in the browser. The public rehearsal and offline preview share their own short synthetic examples.
 

@@ -80,6 +80,8 @@
     "medium": "Plan moyen",
     "close": "Gros plan",
     "dialogue": "Dialogue",
+    "cinema": "Cinéma",
+    "cinemaHelp": "Commencer en plan large et se rapprocher pendant les pauses du récit.",
     "dialogueFailed": "Impossible de charger le cadrage du dialogue.",
     "chooseAnother": "Choisissez un autre décor ou réessayez.",
     "places": {

@@ -5,6 +5,7 @@ import {
   type Character,
 } from "../../components/patient-avatar/cast";
 import { loadRehearsalClip } from "../../components/patient-avatar/assets";
+import { cameraCuts } from "../../components/patient-avatar/cinema";
 import { readRecordedMotion } from "../../components/patient-avatar/recordedMotion";
 import { recordedPhrases } from "./recordedPhrases";
 import { phraseTiming } from "../../components/patient-avatar/phraseTiming";
@@ -59,6 +60,13 @@ it.each(characters)(
       aligned.forEach((phrase, index) =>
         expect(Math.abs(phrase.end - marks[index])).toBeLessThan(0.025),
       );
+      const camera = cameraCuts(motion!.levels, marks);
+      expect(camera[0]).toEqual({ start: 0, view: "wide" });
+      expect(camera.at(-1)?.view).toBe("close");
+      for (const cut of camera.slice(1))
+        expect(marks.some((time) => Math.abs(time - cut.start) < 0.025)).toBe(
+          true,
+        );
       expect(phrases.length).toBeGreaterThanOrEqual(3);
       expect(phrases.map((phrase) => phrase.text).join(" ")).toBe(prompt.line);
       clips.push(clip);

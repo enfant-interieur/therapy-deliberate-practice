@@ -615,3 +615,60 @@ body:has(.patient-stage[data-windowed]) {
     flex-basis: 45dvh;
   }
 }
+
+/* Reserve the same height for manual and timed camera choices. */
+@container (max-width: 580px) {
+  .patient-framings[data-cinema] {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) 1.18fr 1.1fr;
+    gap: 0.08rem;
+  }
+  .patient-framings[data-cinema] label {
+    min-width: 0;
+  }
+  .patient-framings[data-cinema] span {
+    font-size: clamp(0.72rem, 3.5cqi, 0.82rem);
+    padding-inline: 0.05rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
+@container (max-width: 270px) {
+  .patient-framings[data-cinema] {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .patient-framings[data-cinema] label {
+    grid-column: span 2;
+  }
+  .patient-framings[data-cinema] label:nth-last-child(-n + 2) {
+    grid-column: span 3;
+  }
+}
+
+/* In portrait the controls can be taller than the space below the shot.
+   Keep the stage in sight while choosing a speaker, angle or location.
+   The scene releases at the end of its own controls, before the response. */
+@media (max-width: 820px) and (min-height: 580px) and (orientation: portrait) {
+  .patient-stage[data-expanded="false"] > .patient-avatar-frame {
+    position: sticky;
+    top: max(0.5rem, env(safe-area-inset-top));
+    z-index: 3;
+    box-shadow:
+      0 0 0 0.52rem var(--studio-surface),
+      0 0.75rem 1rem -0.5rem #0009;
+  }
+  .patient-stage[data-expanded="false"]
+    > :not(.patient-avatar-frame)
+    :is(input, select, button) {
+    scroll-margin-block-start: calc(57cqi + 1.5rem);
+    scroll-margin-block-end: 1rem;
+  }
+  @container (max-width:430px) {
+    .patient-stage[data-expanded="false"]
+      > :not(.patient-avatar-frame)
+      :is(input, select, button) {
+      scroll-margin-block-start: calc(82cqi + 1.5rem);
+    }
+  }
+}

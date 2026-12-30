@@ -332,3 +332,58 @@ test("a phrase stops inside its pause, normal playback takes over, and hiding th
   expect(models).toEqual([]);
   expect(writes).toEqual([]);
 });
+
+test("Cinema follows a paused phone seek, leaves manual framing available and keeps the shot in view", async ({
+  browser,
+}) => {
+  test.slow();
+  const context = await browser.newContext({
+    hasTouch: true,
+    viewport: { width: 360, height: 716 },
+    locale: "fr-FR",
+  });
+  const page = await context.newPage();
+  try {
+    const { models, clips, writes } = await openBrowser(page);
+    await page.goto("/rehearsal");
+    const scene = frame(page);
+    const canvas = scene.locator("canvas");
+    const voice = recording(page);
+    const cinema = page.getByRole("radio", { name: "Cinéma", exact: true });
+    await expect(cinema).toBeVisible({ timeout: 24000 });
+    await expect(scene).toHaveAttribute("data-framing", "wide");
+    await page.getByRole("button", { name: "Écouter phrase par phrase" }).tap();
+    await cinema.tap();
+    await expect(cinema).toBeChecked();
+    await expect(canvas).toHaveAttribute("data-shot", "wide");
+    await page.locator(".listening-speed select").selectOption("1.25");
+    const seek = async (seconds: number, shot: string) => {
+      await voice.evaluate((a: HTMLAudioElement, at) => {
+        a.currentTime = at;
+      }, seconds);
+      await expect(canvas).toHaveAttribute("data-shot", shot);
+      await expect(voice).toHaveJSProperty("seeking", false);
+      await expect(voice).toHaveJSProperty("playbackRate", 1.25);
+      await paused(page);
+    };
+    await seek(3.6, "medium");
+    await seek(8.5, "close");
+    await seek(2.5, "medium");
+    await page.getByRole("radio", { name: "Gros plan", exact: true }).tap();
+    await expect(canvas).toHaveAttribute("data-shot", "close");
+    await expect(voice).toHaveJSProperty("currentTime", 2.5);
+    await page.getByRole("radio", { name: "Banc", exact: true }).tap();
+    await expect(scene).toHaveAttribute("data-environment", "bench");
+    await expect(scene).toBeInViewport({ ratio: 0.95 });
+    await expect(voice).toHaveJSProperty("currentTime", 2.5);
+    await cinema.tap();
+    await expect(canvas).toHaveAttribute("data-shot", "medium");
+    await seek(0, "wide");
+    await fit(page);
+    expect(clips).toEqual(["/rehearsal/violet-fr.mp3"]);
+    expect(models).toEqual(["/avatars/patient-violet.glb"]);
+    expect(writes).toEqual([]);
+  } finally {
+    await context.close();
+  }
+});

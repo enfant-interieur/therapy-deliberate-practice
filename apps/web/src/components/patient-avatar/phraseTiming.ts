@@ -28,11 +28,9 @@ function sentences(text: string, language: string) {
   return lines.map((line) => line.trim());
 }
 
-// The speech worker already returns 10 ms volume samples. Estimate relative
-// sentence durations from spoken characters and then look for real breaks.
-// No reliable matching pause means no cut, even if it leaves less to replay.
-function pauseMarks(lines: string[], levels: Float32Array, duration: number) {
-  if (Math.abs(duration - levels.length / 100) > 0.18) return [];
+// One frame is 10 ms. Omit leading and trailing silence. Both the
+// phrase player and camera sample precisely the same quiet intervals.
+export function speechPauses(levels: Float32Array) {
   const pauses: { position: number; width: number; voiced: number }[] = [];
   let voiced = 0;
   for (let i = 0; i < levels.length;) {
@@ -43,11 +41,19 @@ function pauseMarks(lines: string[], levels: Float32Array, duration: number) {
     }
     const start = i;
     while (i < levels.length && levels[i] <= 0.065) i++;
-    if (i === start) return []; // Non-finite reading.
+    if (i === start) return { pauses: [], voiced: 0 }; // Non-finite reading.
     if (start && i < levels.length && i - start >= 12) {
       pauses.push({ position: (start + i) / 200, width: i - start, voiced });
     }
   }
+  return { pauses, voiced };
+}
+
+// Estimate relative sentence durations from spoken characters and then
+// look for real breaks. Withhold replay if a pause cannot be matched.
+function pauseMarks(lines: string[], levels: Float32Array, duration: number) {
+  if (Math.abs(duration - levels.length / 100) > 0.18) return [];
+  const { pauses, voiced } = speechPauses(levels);
   if (voiced < 30 * lines.length || pauses.length < lines.length - 1) return [];
   const weights = lines.map(
     (line) => line.match(/[\p{L}\p{N}]/gu)?.length ?? 0,

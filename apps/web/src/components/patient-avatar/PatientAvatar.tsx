@@ -4,6 +4,7 @@ import { useStageScreen } from "./useStageScreen";
 import { PatientPlayback } from "./PatientPlayback";
 import { usePatientStage } from "./usePatientStage";
 import { framings, type Framing } from "./camera";
+import type { CameraMode } from "./cinema";
 import { characterName, type Character } from "./cast";
 import { CharacterPicker } from "./CharacterPicker";
 import { ScenePicker } from "./ScenePicker";
@@ -31,7 +32,7 @@ export function AvatarStage({
   const { t } = useTranslation();
   // Hold the current single shot while a foreground partner is loading.
   const [{ framing, single }, setShot] = useState<{
-    framing: Framing;
+    framing: CameraMode;
     single: Exclude<Framing, "dialogue">;
   }>({ framing: "wide", single: "wide" });
   const toggleGroup = useId();
@@ -39,6 +40,7 @@ export function AvatarStage({
     picker,
     cast,
     activeFraming,
+    canDirect,
     view,
     canvas,
     attempt,
@@ -47,6 +49,11 @@ export function AvatarStage({
     analysis,
     wave,
   } = usePatientStage(framing, single);
+  const modes: readonly CameraMode[] = canDirect
+    ? [...framings, "cinema"]
+    : framings;
+  const selected =
+    picker.failed || framing === "cinema" ? activeFraming : framing;
   const character = cast.current;
   // Report only successful swaps. The preview can offer a matching
   // example while practice keeps the recorded patient line.
@@ -204,19 +211,33 @@ export function AvatarStage({
           )}
         </div>
         {view === "ready" && (
-          <fieldset className="patient-framings">
+          <fieldset
+            className="patient-framings"
+            data-cinema={canDirect || undefined}
+          >
             <legend className="sr-only">{t("scene.framing")}</legend>
-            {framings.map((key) => (
-              <label key={key}>
+            {modes.map((key) => (
+              <label
+                key={key}
+                title={key === "cinema" ? t("scene.cinemaHelp") : undefined}
+              >
                 <input
                   type="radio"
                   name={toggleGroup}
                   value={key}
-                  checked={(picker.failed ? activeFraming : framing) === key}
+                  checked={selected === key}
+                  aria-description={
+                    key === "cinema" ? t("scene.cinemaHelp") : undefined
+                  }
                   onChange={() => {
                     setShot({
                       framing: key,
-                      single: key === "dialogue" ? single : key,
+                      single:
+                        key === "dialogue"
+                          ? single
+                          : key === "cinema"
+                            ? "wide"
+                            : key,
                     });
                     if (key === "dialogue" && picker.dialogueFailed && backdrop)
                       picker.choose(backdrop.id);

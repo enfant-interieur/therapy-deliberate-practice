@@ -80,6 +80,8 @@
     "medium": "Seated",
     "close": "Close-up",
     "dialogue": "Dialogue",
+    "cinema": "Cinema",
+    "cinemaHelp": "Start with the full scene and move closer during pauses in the recording.",
     "dialogueFailed": "Couldn’t load the dialogue view.",
     "chooseAnother": "Choose a setting below or try again.",
     "places": {

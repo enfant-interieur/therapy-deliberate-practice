@@ -12,11 +12,12 @@ import type { NarrationTrack } from "./speechMotion";
 import { adaptiveResolution, patientFrames } from "./patientFrames";
 import { createSet } from "./scenery";
 import { framePatient, type Framing } from "./camera";
+import { shotAt, type Cut } from "./cinema";
 import { loadSpeaker } from "./speaker";
 
 export type PatientScene = {
   replaceSpeaker: (data: ArrayBuffer, signal: AbortSignal) => Promise<void>;
-  setFraming: (view: Framing) => void;
+  setFraming: (view: Framing, cuts?: readonly Cut[]) => void;
   setEnvironment: (next: Backdrop) => void;
   setNarration: (next?: NarrationTrack) => void;
   invalidate: () => void;
@@ -48,6 +49,8 @@ export async function mountPatientScene(
   let renderScale = 1;
   let view: Framing = speaker.seated ? "wide" : "close";
   scene.add(actor);
+  let edit: readonly Cut[] = [];
+  let lastShot: Framing | undefined;
   const quality = adaptiveResolution();
   let renderer: WebGLRenderer;
   let bounds: ResizeObserver | undefined;
@@ -112,15 +115,24 @@ export async function mountPatientScene(
       speaker.pose(state?.time ?? 0, state?.motion, set.accompanied);
       pan = approach(pan, targetX);
       tilt = approach(tilt, targetY);
+      const time = state?.cameraTime ?? state?.time ?? 0;
+      const cut = shotAt(edit, time);
+      const shot = cut?.view ?? view;
+      if (lastShot !== shot) {
+        set.focus(shot);
+        canvas.dataset.shot = shot;
+        lastShot = shot;
+      }
       framePatient(
         camera,
         actor,
-        view,
+        shot,
         aspect,
         pan,
         tilt,
         set.accompanied,
-        state?.cameraTime ?? state?.time,
+        time - (cut?.start ?? 0),
+        !!cut,
       );
       renderer.render(scene, camera);
       set.foreground(renderer, camera, state?.time ?? 0);
@@ -248,9 +260,9 @@ export async function mountPatientScene(
           onFailure(error);
         }
       },
-      setFraming(next) {
+      setFraming(next, cuts) {
         view = speaker.seated ? next : "close";
-        set.focus(view);
+        edit = speaker.seated && cuts ? cuts : [];
         recenter();
       },
       setNarration(next) {

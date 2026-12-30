@@ -14,6 +14,15 @@ and colour preference in local storage where available.
 | Close-up | Eye contact and articulation |
 | Dialogue | Over the listener’s shoulder, with a gentle push toward the patient |
 
+**Cinema** is available when a recording has enough space between phrases.
+It opens wide, then cuts to the seated view or a close-up in a pause. Each
+cut holds for at least 1.85 seconds of recording time. The move into the
+closer shots uses a real camera translation with the eyes held in place by
+lens shift. Scrubbing returns to the same shot and camera position. Choosing
+a fixed angle switches off Cinema. Camera selection does not request more
+assets or change the audio. In portrait on phones, the picture stays above
+the controls until the response section comes into view.
+
 Office, Forest, Shaman, Bench, Oak and Meadow each support all four shots.
 Forest and Shaman share the same cedar grove. In the Shaman setting a
 second adult with a drum sits in the foreground. The other settings add a

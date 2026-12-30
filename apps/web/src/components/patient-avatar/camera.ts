@@ -85,6 +85,7 @@ export function framePatient(
   tilt: number,
   accompanied = false,
   time = 0,
+  directed = false,
 ) {
   const { w, h, centerX, centerY } = cameraGate(
     view,
@@ -92,7 +93,10 @@ export function framePatient(
     actor.position.x,
     accompanied,
   );
-  const slide = dialogueDolly(view === "dialogue" ? time : 0, actor);
+  // The establishing frame protects the feet. After an edit the dolly
+  // starts at rest, with the same optical centre as the fixed camera.
+  const move = view === "dialogue" || (directed && view !== "wide");
+  const slide = dialogueDolly(move ? time : 0, actor);
   camera.position.set(
     left + pan + slide.dx,
     eye + tilt + slide.dy,
