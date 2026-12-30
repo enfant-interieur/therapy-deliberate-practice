@@ -9,19 +9,25 @@ import { sampleTrack } from "../../components/patient-avatar/articulation";
 import { expression } from "../../components/patient-avatar/expression";
 import { cameraCuts } from "../../components/patient-avatar/cinema";
 import { readRecordedMotion } from "../../components/patient-avatar/recordedMotion";
-import { recordedPhrases } from "./recordedPhrases";
+import { recordedPhrases, followUpPhrases } from "./recordedPhrases";
 import { phraseTiming } from "../../components/patient-avatar/phraseTiming";
 import en from "../../locales/en/common.json";
 import fr from "../../locales/fr/common.json";
 
 afterEach(() => vi.unstubAllGlobals());
 
-it.each(characters)(
-  "provides two bounded recordings and two complete prompts for %s",
-  async (person) => {
+it.each(
+  characters.flatMap((person) =>
+    (["opening", "followUp"] as const).map((part) => ({ person, part })),
+  ),
+)(
+  "provides a matching recording, speech and camera cues in both languages for $person $part",
+  async ({ person, part }) => {
+    const next = part === "followUp";
     const clips = [];
     for (const lang of ["en", "fr"] as const) {
-      const path = "/rehearsal/" + person + "-" + lang + ".mp3";
+      const path =
+        "/rehearsal/" + person + "-" + lang + (next ? "-2.mp3" : ".mp3");
       const clip = readFileSync(
         new URL("../../../public" + path, import.meta.url),
       );
@@ -34,7 +40,7 @@ it.each(characters)(
         );
       vi.stubGlobal("fetch", request);
       const signal = new AbortController().signal;
-      const bytes = await loadRehearsalClip(signal, person, lang);
+      const bytes = await loadRehearsalClip(signal, person, lang, part);
       expect(request).toHaveBeenCalledExactlyOnceWith(path, {
         signal,
         mode: "same-origin",
@@ -43,11 +49,13 @@ it.each(characters)(
       });
       expect(bytes.type).toBe("audio/mpeg");
       expect(bytes.size).toBe(clip.length);
-      const prompt = (lang === "fr" ? fr : en).rehearsal3d.stories[person];
+      const prompt = (lang === "fr" ? fr : en).rehearsal3d[
+        next ? "followUps" : "stories"
+      ][person];
       expect(
         Object.values(prompt).every((text) => text.trim().length > 20),
       ).toBe(true);
-      const marks = recordedPhrases[person][lang];
+      const marks = (next ? followUpPhrases : recordedPhrases)[person][lang];
       const phrases = phraseTiming(
         prompt.line,
         lang,
@@ -98,6 +106,9 @@ it("rejects invalid choices, wrong content types and oversized recordings", asyn
   ).rejects.toThrow();
   await expect(
     loadRehearsalClip(signal, "malik", "other" as "en"),
+  ).rejects.toThrow();
+  await expect(
+    loadRehearsalClip(signal, "malik", "fr", "other" as "opening"),
   ).rejects.toThrow();
   expect(request).not.toHaveBeenCalled();
   for (const response of [

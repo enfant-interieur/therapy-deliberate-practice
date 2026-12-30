@@ -4,7 +4,7 @@ Therapy Deliberate Practice Studio helps psychotherapy trainees practise specifi
 
 ## Starting and resuming practice
 
-Choose **Try 3D practice** from the library for a short rehearsal without an account. Select a fictional patient, listen to their story in English or French and try a response aloud or in writing. You can hide the prompt, reveal an example and compare two versions of your response. Written drafts clear when you leave the rehearsal. This activity uses no microphone, grading service or credits.
+Choose **Try 3D practice** from the library for a short rehearsal without an account. Select a fictional patient, listen to their story in English or French and try a response aloud or in writing. You can hide the prompt, reveal an example and compare two versions of your response. Choose **Follow-up** for the next part of the story. It is scripted in advance and has its own response space. Written drafts clear when you leave the rehearsal. This activity uses no microphone, grading service or credits.
 
 Choose an exercise from the library or try its suggestion in your interface language. When you start from an exercise, its name stays visible through account creation and setup. The confirmation link carries the public exercise path so you can open it in another browser and sign in there. Private session information stays out of that link. You can also create an account first and choose an exercise after signing in.
 
@@ -14,7 +14,7 @@ The connection dialog explains the available options for transcription and feedb
 
 The library offers a shortcut to your most recent unfinished exercise. The practice page honours a valid position saved in this browser. With no local position, it uses completed prompt identities to select the first unfinished prompt, including when you practised out of order.
 
-The same [rehearsal is available as a single offline HTML file](scripts/avatar/README.md#standalone-rehearsal). The file includes all twelve synthetic voices and the scenes. Open it locally to practise without a connection.
+The same [rehearsal is available as a single offline HTML file](scripts/avatar/README.md#standalone-rehearsal). The file includes all 24 recordings and the six settings. Open it locally to practise without a connection.
 
 ## What is in this repository
 

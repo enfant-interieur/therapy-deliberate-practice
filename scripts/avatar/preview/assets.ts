@@ -4,6 +4,10 @@ import {
   type SceneAsset,
 } from "../../../apps/web/src/components/patient-avatar/locations";
 
+import {
+  rehearsalFile,
+  type StoryPart,
+} from "../../../apps/web/src/components/patient-avatar/rehearsalFile";
 import type { Character } from "../../../apps/web/src/components/patient-avatar/cast";
 // This module replaces the network adapter only in the standalone preview.
 const files: Record<string, string> = JSON.parse(
@@ -47,8 +51,9 @@ export async function loadRehearsalClip(
   signal: AbortSignal,
   id: Character,
   language: "en" | "fr",
+  part: StoryPart = "opening",
 ) {
   signal.throwIfAborted();
-  const name = id + "-" + language + ".mp3";
+  const name = rehearsalFile(id, language, part);
   return new Blob([bytes(name)], { type: "audio/mpeg" });
 }

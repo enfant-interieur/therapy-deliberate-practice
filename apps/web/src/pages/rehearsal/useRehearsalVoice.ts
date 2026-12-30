@@ -1,24 +1,62 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { loadRehearsalClip } from "../../components/patient-avatar/assets";
+import {
+  rehearsalFile,
+  type StoryPart,
+} from "../../components/patient-avatar/rehearsalFile";
 import type { Character } from "../../components/patient-avatar/cast";
-import { revokeBlobUrl, toBlobUrl } from "../../patientAudio/cache";
+import {
+  getBlobUrlForAudio,
+  revokeBlobUrl,
+  toBlobUrl,
+} from "../../patientAudio/cache";
 
-// An example belongs to a specific speaker and language. Changing the room,
-// camera or response never refetches it. No exercise bank or provider is used.
-export function useRehearsalVoice(person: Character, language: "en" | "fr") {
+export function useRehearsalVoice(
+  person: Character,
+  language: "en" | "fr",
+  part: StoryPart,
+) {
   const audio = useRef<HTMLAudioElement>(null);
+  const visit = useId();
+  const loaded = useRef(new Set<string>());
   const [retry, setRetry] = useState(0);
-  const [playing, setPlaying] = useState<string>();
-  // A quick A → B → A must never reuse the first A's revoked object URL.
+  // Separate the stored asset from its playback attempt. An A → B → A
+  // switch reuses the bytes but starts a new, paused player.
   const key = useMemo(
-    () => ({ path: "rehearsal/" + person + "/" + language + "/" + retry }),
-    [person, language, retry],
+    () => ({
+      path: "rehearsal/" + visit + "/" + rehearsalFile(person, language, part),
+      retry,
+    }),
+    [visit, person, language, part, retry],
   );
+  const [playing, setPlaying] = useState<typeof key>();
   const [clip, setClip] = useState<{ key: typeof key; url?: string }>();
   const source = clip?.key === key ? (clip.url ?? null) : null;
   const failed = clip?.key === key && !clip.url;
 
+  // WebKit can request another byte range after a player is detached.
+  // Keep only selected synthetic clips for this visit (at most 24 × 160 KiB).
   useEffect(() => {
+    const paths = loaded.current;
+    return () => {
+      paths.forEach(revokeBlobUrl);
+      paths.clear();
+    };
+  }, []);
+
+  useEffect(() => {
+    const cached = getBlobUrlForAudio(key.path);
+    if (cached) {
+      setClip({ key, url: cached });
+      return;
+    }
     const controller = new AbortController();
     const { signal } = controller;
     const fail = () => {
@@ -28,39 +66,52 @@ export function useRehearsalVoice(person: Character, language: "en" | "fr") {
     };
     const timeout = window.setTimeout(fail, 10000);
     void Promise.resolve()
-      .then(() => loadRehearsalClip(signal, person, language))
+      .then(() => loadRehearsalClip(signal, person, language, part))
       .then((blob) => {
-        if (!signal.aborted) setClip({ key, url: toBlobUrl(key.path, blob) });
+        if (signal.aborted) return;
+        const url = toBlobUrl(key.path, blob);
+        loaded.current.add(key.path);
+        setClip({ key, url });
       })
       .catch(fail)
       .finally(() => clearTimeout(timeout));
     return () => {
       clearTimeout(timeout);
       controller.abort();
-      revokeBlobUrl(key.path);
     };
-  }, [key, person, language]);
+  }, [key, person, language, part]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const element = audio.current;
     if (!element || !source) return;
-    return () => element.pause();
+    return () => {
+      element.pause();
+      element.removeAttribute("src");
+      element.load();
+    };
   }, [source]);
 
+  const stop = () =>
+    setPlaying((current) => (current === key ? undefined : current));
   return {
     audio,
     source,
     failed,
-    speaking: !!source && playing === source,
-    retrySource: () => setRetry((value) => value + 1),
+    speaking: !!source && playing === key,
+    retrySource: () => {
+      revokeBlobUrl(key.path);
+      loaded.current.delete(key.path);
+      setRetry((value) => value + 1);
+    },
     player: {
       ref: audio,
       src: source ?? undefined,
-      onPlaying: () => setPlaying(source ?? undefined),
-      onPause: () => setPlaying(undefined),
-      onEnded: () => setPlaying(undefined),
-      onWaiting: () => setPlaying(undefined),
-      onError: () => setClip({ key }),
+      onPlaying: () => setPlaying(key),
+      onPause: stop,
+      onEnded: stop,
+      onWaiting: stop,
+      onError: () =>
+        setClip((current) => (current?.key === key ? { key } : current)),
     },
   };
 }

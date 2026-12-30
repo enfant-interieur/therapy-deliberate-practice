@@ -244,3 +244,101 @@
     margin-top: 0.42rem;
   }
 }
+
+/* Leave the voice controls directly under the picture, even on a phone. */
+.rehearsal-parts {
+  display: inline-flex;
+  gap: 0.25rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.rehearsal-parts label {
+  position: relative;
+  cursor: pointer;
+}
+.rehearsal-parts input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.rehearsal-parts label > span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-height: 44px;
+  padding: 0.3rem 0.66rem;
+  border: 1px solid transparent;
+  border-radius: 2rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--quiet);
+}
+.rehearsal-parts span span {
+  display: grid;
+  place-items: center;
+  width: 1.24rem;
+  aspect-ratio: 1;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+}
+.rehearsal-parts label:hover > span {
+  color: var(--studio-paper);
+}
+.rehearsal-parts input:checked + span {
+  border-color: var(--studio-accent);
+  color: var(--studio-accent);
+  background: var(--studio-canvas);
+}
+.rehearsal-parts input:checked + span span {
+  color: var(--studio-canvas);
+  background: var(--studio-accent);
+  border-color: transparent;
+}
+.rehearsal-parts input:focus-visible + span {
+  outline: 2px solid var(--studio-paper);
+  outline-offset: 2px;
+}
+.rehearsal-description {
+  flex: 1 1 10rem;
+  text-align: end;
+}
+.rehearsal-continue {
+  margin-top: 1.1rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--studio-line);
+}
+.rehearsal-continue p {
+  line-height: 1.44;
+}
+@media (max-width: 930px) {
+  .rehearsal .rehearsal-description {
+    display: none;
+  }
+  .rehearsal-tools:has(.rehearsal-parts) {
+    gap: 0.3rem;
+  }
+}
+@media (max-width: 410px) {
+  .rehearsal-parts label > span {
+    font-size: 0.815rem;
+    padding: 0.2rem 0.48rem;
+  }
+  .rehearsal-parts span span {
+    display: none;
+  }
+}
+@media (forced-colors: active) {
+  .rehearsal-parts input:checked + span {
+    border: 2px solid Highlight;
+    text-decoration: underline;
+  }
+}

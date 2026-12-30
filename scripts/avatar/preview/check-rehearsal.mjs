@@ -89,6 +89,28 @@ for (const [name, engine, options] of profiles) {
     });
     const response = "Sample local response";
     await draft.fill(response);
+    const part = (id) =>
+      page.locator('.rehearsal-parts input[value="' + id + '"]');
+    const openingLine = await page.locator("#rehearsal-line").textContent();
+    await activate(part("followUp"));
+    await expect(draft).toHaveValue("");
+    await expect(page.locator("#rehearsal-line")).not.toHaveText(openingLine);
+    await expect(audio).toHaveCount(1);
+    if (!still) {
+      await expect(frame).toHaveAttribute("data-analysis", "synced");
+      await expect(frame).toHaveAttribute("data-framing", "cinema");
+    }
+    await activate(page.locator(".patient-play"));
+    await expect
+      .poll(() => audio.evaluate((el) => el.currentTime))
+      .toBeGreaterThan(0.2);
+    await draft.fill("Another local response");
+    await activate(part("opening"));
+    await expect(audio).toHaveJSProperty("paused", true);
+    await expect(draft).toHaveValue(response);
+    await activate(part("followUp"));
+    await expect(draft).toHaveValue("Another local response");
+    await activate(part("opening"));
     await activate(language);
     await expect(draft).toHaveValue("");
     await activate(language);

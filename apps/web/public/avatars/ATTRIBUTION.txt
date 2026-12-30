@@ -27,8 +27,7 @@ training targets. The application ships the compact fitted profile.
 The original voice and recognition models stay outside the web bundle.
 Training sources and measurements accompany the art archive.
 
-The public rehearsal pairs each character with two prerecorded fictional
-stories, one in English and one in French. The twelve /rehearsal MP3 clips
-are encoded from the project's synthetic Kokoro examples. Each MP3 carries
+Each character has a fictional opening and a scripted follow-up in English
+and French. The 24 MP3s in /rehearsal use synthetic Kokoro voices. Each carries
 the corresponding precomputed mouth motion in its ID3 metadata. Source
 lines, rebuild instructions and credit details are in scripts/avatar.

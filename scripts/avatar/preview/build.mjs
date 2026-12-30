@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { build } from "vite";
 import { characters } from "../../../apps/web/src/components/patient-avatar/cast.ts";
 import { line } from "../demo-line.mjs";
-import { examples } from "../demo-cast.mjs";
+import { examples, followUps } from "../demo-cast.mjs";
 import assert from "node:assert/strict";
 
 const [wav, dest] = process.argv.slice(2);
@@ -27,6 +27,11 @@ if (castAudio) {
     for (const lang of ["en", "fr"]) {
       const name = id + "-" + lang + (rehearsal ? ".mp3" : ".wav");
       assert(examples[id][lang]?.length);
+      if (rehearsal) {
+        const next = id + "-" + lang + "-2.mp3";
+        assert(followUps[id][lang]?.length);
+        await put(join(web, "public/rehearsal", next), next);
+      }
       await put(
         join(rehearsal ? join(web, "public/rehearsal") : wav, name),
         name,
@@ -47,7 +52,7 @@ for (const file of await readdir(join(assets, "scenes"))) {
 assert.equal(
   Object.keys(files).length,
   1 +
-    (castAudio ? characters.length * 2 : 1) +
+    (castAudio ? characters.length * (rehearsal ? 4 : 2) : 1) +
     characters.length * 2 +
     18 +
     characters.length * 6,

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { examples } from "./demo-cast.mjs";
+import { examples, followUps } from "./demo-cast.mjs";
 import {
   buildTrack,
   measureFrames,
@@ -13,10 +13,16 @@ import {
   motionOwner,
   readRecordedMotion,
 } from "../../apps/web/src/components/patient-avatar/recordedMotion.ts";
-import { recordedPhrases } from "../../apps/web/src/pages/rehearsal/recordedPhrases.ts";
+import {
+  recordedPhrases,
+  followUpPhrases,
+} from "../../apps/web/src/pages/rehearsal/recordedPhrases.ts";
 import { phraseTiming } from "../../apps/web/src/components/patient-avatar/phraseTiming.ts";
 
-const root = process.argv[2] ?? "apps/web/public/rehearsal";
+const args = process.argv.slice(2);
+const second = args.includes("--follow-up");
+const root =
+  args.find((arg) => arg !== "--follow-up") ?? "apps/web/public/rehearsal";
 // ID3v2.4 stores the length of each frame and the total body in four
 // seven-bit digits. Seven-bit quantization also avoids false MPEG syncs.
 const size = (n) =>
@@ -60,10 +66,16 @@ for (const language of ["en", "fr"]) {
   const strings = JSON.parse(
     readFileSync("apps/web/src/locales/" + language + "/common.json", "utf8"),
   );
-  for (const [name, lines] of Object.entries(examples)) {
+  for (const [name, lines] of Object.entries(second ? followUps : examples)) {
     const text = lines[language];
-    assert.equal(strings.rehearsal3d.stories[name].line, text);
-    const file = join(root, name + "-" + language + ".mp3");
+    assert.equal(
+      strings.rehearsal3d[second ? "followUps" : "stories"][name].line,
+      text,
+    );
+    const file = join(
+      root,
+      name + "-" + language + (second ? "-2.mp3" : ".mp3"),
+    );
     const samples = execFileSync(
       "ffmpeg",
       [
@@ -109,7 +121,7 @@ for (const language of ["en", "fr"]) {
       );
     }
     const phrases = phraseTiming(text, language, duration, restored.levels);
-    const marks = recordedPhrases[name][language];
+    const marks = (second ? followUpPhrases : recordedPhrases)[name][language];
     assert.equal(phrases.length, marks.length);
     phrases.forEach(({ end }, i) =>
       assert.ok(Math.abs(end - marks[i]) < 0.025),

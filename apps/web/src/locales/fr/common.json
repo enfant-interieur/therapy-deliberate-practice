@@ -31,6 +31,51 @@
     "focus": "Écouter la personne",
     "showText": "Afficher le texte",
     "hideText": "Masquer le texte",
+    "part": "Partie de la conversation",
+    "opening": "Début",
+    "followUp": "Suite",
+    "followUpCue": "{{name}} poursuit",
+    "scripted": "La suite est écrite à l’avance. Elle reste la même quelle que soit votre réponse.",
+    "continue": "Poursuivre avec {{name}}",
+    "returnOpening": "Revenir au début",
+    "followUps": {
+      "violet": {
+        "line": "Hier soir, j’ai failli dire non pour le dîner. Puis j’ai vu le regard de ma mère. Et je me suis entendue dire oui, avant même qu’elle ouvre la bouche.",
+        "goal": "Revenez au moment où Violet a changé de réponse.",
+        "example": "Vous étiez sur le point de dire non. Qu’est-ce qui s’est passé pour vous quand vous avez vu le regard de votre mère ?",
+        "question": "Avez-vous laissé Violet dire ce que ce regard signifiait pour elle ?"
+      },
+      "malik": {
+        "line": "J’allais lui dire que si je travaille autant, c’est pour elle. Mais elle était là, un paquet de cartes à la main. Elle voulait juste faire une partie avec moi.",
+        "goal": "Relevez ce que Malik a vu dans les mains de sa fille.",
+        "example": "Vous alliez lui expliquer tout ce que vous faites pour elle. Et là, vous avez vu les cartes dans sa main. Qu’avez-vous ressenti ?",
+        "question": "Avez-vous laissé Malik décrire cet instant avant de proposer une solution ?"
+      },
+      "elise": {
+        "line": "Parfois, je range l’autre tasse. Ce matin, je l’ai laissée là jusqu’à ce que le thé soit froid. Je n’arrivais pas à l’enlever.",
+        "goal": "Relevez ce qui était différent ce matin.",
+        "example": "Certains jours, vous rangez l’autre tasse. Ce matin, même une fois le thé froid, c’était difficile de l’enlever.",
+        "question": "Votre réponse permet-elle à Élise de reconnaître ce qui a changé ce matin ?"
+      },
+      "kenji": {
+        "line": "Le plus drôle, c’est que je savais exactement ce que je voulais dire. Tu me manques. Juste ces trois mots. Et pourtant, ça me paraissait trop.",
+        "goal": "Faites une place aux mots que Kenji vient de prononcer.",
+        "example": "Vous venez de dire ces trois mots ici. Qu’est-ce que ça vous fait de les entendre à voix haute ?",
+        "question": "Votre réponse reconnaît-elle le chemin parcouru pour dire ces trois mots ici ?"
+      },
+      "nadia": {
+        "line": "Je n’attendais pas une dizaine de messages. J’en espérais un de ma sœur. Même une photo de son chien, ça m’aurait suffi.",
+        "goal": "Cherchez à comprendre ce que ce message aurait eu de particulier.",
+        "example": "C’est de votre sœur que vous attendiez des nouvelles. Qu’est-ce que ça aurait représenté pour vous de recevoir cette photo ?",
+        "question": "Nadia peut-elle dire avec ses propres mots ce que cette photo aurait représenté ?"
+      },
+      "rafael": {
+        "line": "On ne parlait jamais de choses importantes. Il me racontait ce qu’il préparait pour le déjeuner. Je crois que c’est ça qui me manque, connaître ces petits détails.",
+        "goal": "Reflétez ce que ces petits détails lui apportaient.",
+        "example": "Savoir ce qu’il cuisinait, c’était avoir une petite place dans sa journée. Est-ce que c’est un peu ça qui vous manque ?",
+        "question": "Rafael pouvait-il rectifier votre impression si elle ne lui correspondait pas ?"
+      }
+    },
     "stories": {
       "violet": {
         "line": "J’en demande peut-être trop. J’ai l’impression de passer mon temps à essayer de faire plaisir à tout le monde. Mais je n’y arrive jamais. Parfois, j’ai juste envie d’un peu de calme.",

@@ -31,6 +31,51 @@
     "focus": "Listen to the patient",
     "showText": "Show prompt",
     "hideText": "Hide prompt",
+    "part": "Part of the conversation",
+    "opening": "Opening",
+    "followUp": "Follow-up",
+    "followUpCue": "{{name}} continues",
+    "scripted": "This part is scripted. It plays the same way whatever you say or write.",
+    "continue": "Continue with {{name}}",
+    "returnOpening": "Return to the opening",
+    "followUps": {
+      "violet": {
+        "line": "Last night, I almost said no to dinner. Then I saw the look on my mother's face. And I heard myself say yes, before she'd even said a word.",
+        "goal": "Stay with the instant Violet changed her answer.",
+        "example": "You were so close to saying no. What happened for you in that moment when you saw her face?",
+        "question": "Did you let Violet tell you what the look meant to her?"
+      },
+      "malik": {
+        "line": "I was about to tell her I work so hard for her. But she was standing there with a deck of cards. She just wanted me to play a game.",
+        "goal": "Notice what Malik saw in his daughter’s hands.",
+        "example": "You were about to explain how much you do for her. Then you saw those cards in her hand. What was that like?",
+        "question": "Did you give him room to describe the moment before suggesting what to do next?"
+      },
+      "elise": {
+        "line": "Sometimes I put the other cup away. This morning, I left it there until the tea went cold. I couldn't quite bring myself to move it.",
+        "goal": "Let the difference between this morning and other mornings come through.",
+        "example": "Some days you put the other cup away. Today, even when the tea went cold, it was hard to move it.",
+        "question": "Could Élise hear what was different today in your response?"
+      },
+      "kenji": {
+        "line": "The funny thing is, I knew exactly what I wanted to say. I miss you. Just those three words. And somehow that felt like too much.",
+        "goal": "Make room for the words Kenji just said aloud.",
+        "example": "You just said those three words here. What’s it like to hear yourself say them out loud?",
+        "question": "Did you acknowledge what it took to say those three words here?"
+      },
+      "nadia": {
+        "line": "I wasn't waiting for a dozen messages. I was hoping for one from my sister. Even a photo of her dog would have been enough.",
+        "goal": "Pick up on what made this one message matter.",
+        "example": "It was your sister you wanted to hear from. What would it have meant to get that photo from her?",
+        "question": "Did your question leave Nadia free to explain what the photo would mean?"
+      },
+      "rafael": {
+        "line": "We never talked about anything important. He'd tell me what he was making for lunch. I think that's the part I miss, knowing little things like that.",
+        "goal": "Reflect what the everyday details gave him.",
+        "example": "Knowing what he was cooking gave you a little place in his day. Is that part of what you miss?",
+        "question": "Did you offer your understanding in a way Rafael could correct?"
+      }
+    },
     "stories": {
       "violet": {
         "line": "Maybe I'm asking too much. I feel like I'm constantly trying to make everyone happy. But I never seem to get it right. Sometimes, I just want to be quiet for a while.",

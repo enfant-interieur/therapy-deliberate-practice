@@ -408,3 +408,134 @@ test("Cinema follows a paused phone seek, leaves manual framing available and ke
     await context.close();
   }
 });
+
+test("the next conversation turn keeps the camera and model and isolates drafts and playback", async ({
+  page,
+}) => {
+  test.slow();
+  const { clips, models, writes } = await openBrowser(page);
+  await page.addInitScript(() => {
+    const make = URL.createObjectURL.bind(URL);
+    const drop = URL.revokeObjectURL.bind(URL);
+    const audio = new Set<string>();
+    URL.createObjectURL = (blob) => {
+      const url = make(blob);
+      if (blob instanceof Blob && blob.type === "audio/mpeg") {
+        audio.add(url);
+        document.documentElement.dataset.activeClips = String(audio.size);
+      }
+      return url;
+    };
+    URL.revokeObjectURL = (url) => {
+      if (audio.delete(url))
+        document.documentElement.dataset.activeClips = String(audio.size);
+      drop(url);
+    };
+  });
+  await page.goto("/rehearsal");
+  const scene = frame(page);
+  await expect(scene).toHaveAttribute("data-analysis", "synced", {
+    timeout: 24000,
+  });
+  const shot = scene.locator("canvas");
+  await shot.evaluate((el) => {
+    el.dataset.saved = "same";
+  });
+  const option = (name: string) =>
+    page.getByRole("radio", { name, exact: true });
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  const text = page.locator("#rehearsal-line");
+  const draft = page.locator(".rehearsal-reply textarea");
+  await option("Seated").check();
+  await option("Bench").check();
+  await expect(scene).toHaveAttribute("data-environment", "bench");
+  await draft.fill("Opening response");
+  await button("Hide prompt").click();
+  await button("Play patient audio").click();
+  await expect(recording(page)).toHaveJSProperty("paused", false);
+  const opening = await recording(page).elementHandle();
+  await option("Opening").press("ArrowRight");
+  await expect(option("Follow-up")).toBeChecked();
+  await expect(text).toBeHidden();
+  await expect(draft).toHaveValue("");
+  await expect(shot).toHaveAttribute("data-saved", "same");
+  await expect(scene).toHaveAttribute("data-framing", "medium");
+  await expect(scene).toHaveAttribute("data-environment", "bench");
+  await expect(scene).toHaveAttribute("data-analysis", "synced");
+  await paused(page);
+  expect(await opening?.evaluate((el) => (el as HTMLAudioElement).paused)).toBe(
+    true,
+  );
+  expect(clips).toEqual([
+    "/rehearsal/violet-en.mp3",
+    "/rehearsal/violet-en-2.mp3",
+  ]);
+  await button("Show prompt").click();
+  await expect(text).toContainText("Last night, I almost said no");
+  await draft.fill("Next response");
+  await button("Return to the opening").click();
+  await expect(draft).toHaveValue("Opening response");
+  await button("Continue with Violet").click();
+  await expect(draft).toHaveValue("Next response");
+  await expect(
+    page.getByRole("heading", { name: "Practice with Violet" }),
+  ).toBeFocused();
+  await expect(recording(page)).toHaveCount(1);
+  await expect(recording(page)).toHaveJSProperty("currentTime", 0);
+  expect(clips).toHaveLength(2);
+  await expect(page.locator("html")).toHaveAttribute("data-active-clips", "2");
+  await page.getByRole("link", { name: "Back to library" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-active-clips", "0");
+  expect(models).toEqual(["/avatars/patient-violet.glb"]);
+  expect(writes).toEqual([]);
+});
+
+test("follow-up text stays usable through a failed clip and a return to the original language", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 668 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const { clips, models, writes } = await openBrowser(page);
+  await page.route(
+    "**/rehearsal/violet-en-2.mp3",
+    (route) => route.fulfill({ status: 503 }),
+    { times: 1 },
+  );
+  await page.goto("/rehearsal");
+  const field = page.locator(".rehearsal-reply textarea");
+  await field.fill("One");
+  await page.getByRole("radio", { name: "Follow-up" }).check();
+  await expect(page.locator("#rehearsal-line")).toContainText("I saw the look");
+  await expect(page.getByRole("button", { name: "Retry audio" })).toBeVisible();
+  await expect(recording(page)).toHaveCount(0);
+  await field.fill("Follow-up draft");
+  await page.getByRole("button", { name: "Retry audio" }).click();
+  await paused(page);
+  await expect(field).toHaveValue("Follow-up draft");
+  await fit(page);
+  const changeLanguage = async (value: "en" | "fr") => {
+    await page.getByRole("button", { name: "Menu", exact: true }).click();
+    await page.getByRole("dialog").getByRole("combobox").selectOption(value);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  };
+  await changeLanguage("fr");
+  await expect(page.locator("#rehearsal-line")).toContainText("J’en demande");
+  await page.getByRole("radio", { name: "Suite", exact: true }).check();
+  await expect(page.locator("#rehearsal-line")).toContainText("Hier soir");
+  await paused(page);
+  await expect(field).toHaveValue("");
+  await fit(page);
+  expect(clips.at(-1)).toBe("/rehearsal/violet-fr-2.mp3");
+  await changeLanguage("en");
+  await expect(field).toHaveValue("Follow-up draft");
+  await page.getByRole("radio", { name: "Opening" }).check();
+  await expect(field).toHaveValue("One");
+  await page.reload();
+  await expect(field).toHaveValue("");
+  await page.getByRole("radio", { name: "Follow-up" }).check();
+  await expect(field).toHaveValue("");
+  expect(models).toEqual([]);
+  expect(writes).toEqual([]);
+});

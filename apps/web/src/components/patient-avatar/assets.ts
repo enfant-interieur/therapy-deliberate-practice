@@ -1,3 +1,4 @@
+import { rehearsalFile, type StoryPart } from "./rehearsalFile";
 import { isCharacter, type Character } from "./cast";
 import { sceneFile, type Environment, type SceneAsset } from "./locations";
 
@@ -22,11 +23,10 @@ export async function loadRehearsalClip(
   signal: AbortSignal,
   id: Character,
   language: "en" | "fr",
+  part: StoryPart = "opening",
 ) {
-  if (!isCharacter(id) || (language !== "en" && language !== "fr"))
-    throw new Error("unknown_rehearsal");
   const bytes = await readAsset(
-    "/rehearsal/" + id + "-" + language + ".mp3",
+    "/rehearsal/" + rehearsalFile(id, language, part),
     signal,
     160 * 1024,
     true,

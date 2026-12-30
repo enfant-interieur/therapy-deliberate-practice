@@ -66,3 +66,31 @@ export const excerpts = {
     view: "close",
   },
 };
+
+// Fixed continuations. Never derived from a learner's draft.
+export const followUps = {
+  violet: {
+    en: "Last night, I almost said no to dinner. Then I saw the look on my mother's face. And I heard myself say yes, before she'd even said a word.",
+    fr: "Hier soir, j’ai failli dire non pour le dîner. Puis j’ai vu le regard de ma mère. Et je me suis entendue dire oui, avant même qu’elle ouvre la bouche.",
+  },
+  malik: {
+    en: "I was about to tell her I work so hard for her. But she was standing there with a deck of cards. She just wanted me to play a game.",
+    fr: "J’allais lui dire que si je travaille autant, c’est pour elle. Mais elle était là, un paquet de cartes à la main. Elle voulait juste faire une partie avec moi.",
+  },
+  elise: {
+    en: "Sometimes I put the other cup away. This morning, I left it there until the tea went cold. I couldn't quite bring myself to move it.",
+    fr: "Parfois, je range l’autre tasse. Ce matin, je l’ai laissée là jusqu’à ce que le thé soit froid. Je n’arrivais pas à l’enlever.",
+  },
+  kenji: {
+    en: "The funny thing is, I knew exactly what I wanted to say. I miss you. Just those three words. And somehow that felt like too much.",
+    fr: "Le plus drôle, c’est que je savais exactement ce que je voulais dire. Tu me manques. Juste ces trois mots. Et pourtant, ça me paraissait trop.",
+  },
+  nadia: {
+    en: "I wasn't waiting for a dozen messages. I was hoping for one from my sister. Even a photo of her dog would have been enough.",
+    fr: "Je n’attendais pas une dizaine de messages. J’en espérais un de ma sœur. Même une photo de son chien, ça m’aurait suffi.",
+  },
+  rafael: {
+    en: "We never talked about anything important. He'd tell me what he was making for lunch. I think that's the part I miss, knowing little things like that.",
+    fr: "On ne parlait jamais de choses importantes. Il me racontait ce qu’il préparait pour le déjeuner. Je crois que c’est ça qui me manque, connaître ces petits détails.",
+  },
+};

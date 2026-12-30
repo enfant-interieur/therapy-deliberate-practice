@@ -7,12 +7,12 @@ draft and attempt stay in place. A separate checkbox matches Studio colours
 to the selected setting. The scene remembers the character ID, setting ID
 and colour preference in local storage where available.
 
-| Shot | Composition |
-| --- | --- |
-| Full body | Head to planted shoes, including the seat and floor |
-| Seated | Face, torso and hands together |
-| Close-up | Eye contact and articulation |
-| Dialogue | Over the listener’s shoulder, with a gentle push toward the patient |
+| Shot      | Composition                                                         |
+| --------- | ------------------------------------------------------------------- |
+| Full body | Head to planted shoes, including the seat and floor                 |
+| Seated    | Face, torso and hands together                                      |
+| Close-up  | Eye contact and articulation                                        |
+| Dialogue  | Over the listener’s shoulder, with a gentle push toward the patient |
 
 **Cinema** is available when a recording has enough space between phrases.
 It opens wide, then cuts to the seated view or a close-up in a pause. Each
@@ -40,14 +40,32 @@ options and settings. Escape or the exit button returns to the draft.
 ## Public rehearsal
 
 **Try 3D practice** in the library opens `/rehearsal` without setup or sign-in.
-Here each character selects a different story. Changing language or patient
-stops the old audio. The prompt, first draft, example and revision travel
-together for that character and language until the learner leaves. The
-route uses one native player. The text, response editor and comparison
-remain usable if the recording fails. A retry loads only the selected clip.
-This route neither records a microphone nor starts a graded exercise.
+Each character has an opening and a scripted follow-up. The next line is
+the same for everyone. Each part has its own prompt, first draft, example
+and revision, held in memory separately by patient and language. Changing
+the patient, part or language stops playback. Returning to a visited line
+reuses the clip but starts paused at the beginning.
 
-The English and French lines in `demo-cast.mjs` match the synthetic WAV
+The single native player loads only selected recordings. Keeping their
+object URLs until the learner leaves also lets WebKit finish any pending
+range reads. A retry replaces only the failed clip. Drafts clear on exit
+or account change. No recording, evaluation or credit transaction occurs.
+
+The dialogue source archive includes the opening and follow-up WAVs and
+captions. From the repository root, choose a fresh output directory and
+set `DIALOGUE` to the extracted folder with `opening` and `follow-up`.
+The exporter applies the individual gains and two short pauses, encodes both
+sets of MP3s and verifies the animation metadata and sentence timing.
+
+```sh
+node scripts/avatar/encode-dialogue.mjs "$DIALOGUE" "$OUTPUT"
+```
+
+The follow-up names end in `-2.mp3`. To repack the second set of existing
+MP3s, run `node --import tsx scripts/avatar/pack-rehearsal.mjs --follow-up`.
+Recheck levels, cut positions and marks when replacing source audio.
+
+The English and French openings in `demo-cast.mjs` match the synthetic WAV
 files in the art archive's `examples` directory. To rebuild the twelve MP3
 files, set `EXAMPLES` to that directory and run this from the project root.
 
@@ -76,8 +94,8 @@ avoids a second decode and a worker at scene startup. If the tag is absent
 or invalid it falls back to the ordinary practice analyzer.
 
 Each file must fit in 160 KiB. The recordings and translated prompts are
-paired by character ID and language. Keep the localized story text in
-`rehearsal3d.stories` aligned with the original speech. Use
+paired by character ID, language and part. Keep `rehearsal3d.stories`
+and `rehearsal3d.followUps` aligned with the recorded speech. Use
 `apps/web/tests/rehearsal.spec.ts` to verify navigation, playback,
 failure recovery, draft isolation and the mobile layout.
 
@@ -89,7 +107,7 @@ only that phrase, or either arrow to play a neighbouring phrase. Play,
 seek, replay and skip back resume ordinary transport. Hiding the prompt
 also closes the captions.
 
-For the twelve examples, `recordedPhrases.ts` records the midpoints of the
+For the 24 recordings, `recordedPhrases.ts` records the midpoints of the
 sentence pauses and each file's duration in seconds. Update these when
 replacing a recording. They work in the still view. For regular practice,
 the same 10 ms energy profile used for animation supplies the pauses.
@@ -250,7 +268,7 @@ node scripts/avatar/preview/check-rehearsal.mjs "$WORK/rehearsal"
 ```
 
 Open the resulting HTML file in a browser with JavaScript enabled. The
-file embeds the assets for all six people and places and all twelve voices.
+file embeds the assets for all six people, six places and 24 recordings.
 The application only decodes the selected model, scene and story. There
 is no server, sign-in, microphone or connection to an exercise bank.
 Closing or reloading the file clears the responses.
@@ -313,13 +331,13 @@ Dialogue compositions use a continuous move. The embedded `Studio guide`
 explains the controls.
 
 | Patient | English scene | French scene | Setting |
-| --- | --- | --- | --- |
-| Violet | 13 | 14 | Office |
-| Malik | 15 | 16 | Meadow |
-| Élise | 17 | 18 | Forest |
-| Kenji | 19 | 20 | Oak |
-| Nadia | 21 | 22 | Bench |
-| Rafael | 23 | 24 | Shaman |
+| ------- | ------------- | ------------ | ------- |
+| Violet  | 13            | 14           | Office  |
+| Malik   | 15            | 16           | Meadow  |
+| Élise   | 17            | 18           | Forest  |
+| Kenji   | 19            | 20           | Oak     |
+| Nadia   | 21            | 22           | Bench   |
+| Rafael  | 23            | 24           | Shaman  |
 
 The exporter below takes the editable GLBs from `$WORK/blender`. It writes
 the set geometry, per-person animation and six floating-point environment

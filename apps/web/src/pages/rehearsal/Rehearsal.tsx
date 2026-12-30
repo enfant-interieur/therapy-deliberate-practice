@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { AvatarStage } from "../../components/patient-avatar/PatientAvatar";
 import { PatientInteraction } from "../../components/patient-avatar/PatientInteraction";
@@ -7,7 +7,8 @@ import {
   savedCharacter,
 } from "../../components/patient-avatar/cast";
 import { useRehearsalVoice } from "./useRehearsalVoice";
-import { recordedPhrases } from "./recordedPhrases";
+import type { StoryPart } from "../../components/patient-avatar/rehearsalFile";
+import { recordedPhrases, followUpPhrases } from "./recordedPhrases";
 import { RehearsalReply } from "./RehearsalReply";
 import "./RehearsalPage.css";
 
@@ -23,9 +24,18 @@ export function Rehearsal({
   const [person, setPerson] = useState(savedCharacter);
   const [show, setShow] = useState(true);
   const name = characterName[person];
-  const line = t("rehearsal3d.stories." + person + ".line");
+  const partsId = useId();
+  const [parts, setParts] = useState<Record<string, StoryPart>>({});
+  const storyKey = person + "-" + lang;
+  const part = parts[storyKey] ?? "opening";
+  const next = part === "followUp";
+  const setPart = (value: StoryPart) =>
+    setParts((current) => ({ ...current, [storyKey]: value }));
+  const story =
+    (next ? "rehearsal3d.followUps." : "rehearsal3d.stories.") + person;
+  const line = t(story + ".line");
   const { audio, player, source, speaking, retrySource, failed } =
-    useRehearsalVoice(person, lang);
+    useRehearsalVoice(person, lang, part);
   const title = useRef<HTMLHeadingElement>(null);
   const pane = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -60,7 +70,27 @@ export function Rehearsal({
           className="patient-avatar-card"
         >
           <div className="rehearsal-tools">
-            <p>{t("rehearsal3d.description")}</p>
+            <fieldset className="rehearsal-parts">
+              <legend className="sr-only">{t("rehearsal3d.part")}</legend>
+              {(["opening", "followUp"] as const).map((option, index) => (
+                <label key={option}>
+                  <input
+                    type="radio"
+                    name={partsId}
+                    value={option}
+                    checked={part === option}
+                    onChange={() => setPart(option)}
+                  />
+                  <span>
+                    <span aria-hidden="true">{index + 1}</span>
+                    {t("rehearsal3d." + option)}
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+            <p className="rehearsal-description">
+              {t("rehearsal3d.description")}
+            </p>
             <button
               type="button"
               className="rehearsal-link rehearsal-jump"
@@ -92,7 +122,9 @@ export function Rehearsal({
               textVisible: show,
               rehearsal: {
                 retrySource,
-                phraseEnds: recordedPhrases[person][lang],
+                phraseEnds: (next ? followUpPhrases : recordedPhrases)[person][
+                  lang
+                ],
               },
             }}
           >
@@ -108,7 +140,9 @@ export function Rehearsal({
           <div className="rehearsal-cue">
             <div className="rehearsal-tools">
               <h2 className="studio-eyebrow">
-                {t("rehearsal3d.cue", { name })}
+                {t(next ? "rehearsal3d.followUpCue" : "rehearsal3d.cue", {
+                  name,
+                })}
               </h2>
               <button
                 type="button"
@@ -124,7 +158,29 @@ export function Rehearsal({
               {line}
             </blockquote>
           </div>
-          <RehearsalReply key={sessionId} person={person} language={lang} />
+          <RehearsalReply
+            key={sessionId}
+            person={person}
+            language={lang}
+            part={part}
+          />
+          <div className="rehearsal-continue">
+            <button
+              className="rehearsal-link"
+              type="button"
+              onClick={() => {
+                setPart(next ? "opening" : "followUp");
+                jump(title.current);
+              }}
+            >
+              {next && <span aria-hidden="true">←</span>}
+              {t(next ? "rehearsal3d.returnOpening" : "rehearsal3d.continue", {
+                name,
+              })}
+              {!next && <span aria-hidden="true">→</span>}
+            </button>
+            <p className="rehearsal-fine">{t("rehearsal3d.scripted")}</p>
+          </div>
           <p className="rehearsal-fine">{t("rehearsal3d.privacy")}</p>
           <button
             className="rehearsal-link rehearsal-jump"

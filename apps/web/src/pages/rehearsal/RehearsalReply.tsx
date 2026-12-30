@@ -5,6 +5,8 @@ import {
   type Character,
 } from "../../components/patient-avatar/cast";
 
+import type { StoryPart } from "../../components/patient-avatar/rehearsalFile";
+
 interface Reply {
   first: string;
   second: string;
@@ -14,18 +16,22 @@ interface Reply {
 export function RehearsalReply({
   person,
   language,
+  part,
 }: {
   person: Character;
   language: "en" | "fr";
+  part: StoryPart;
 }) {
   const { t } = useTranslation();
   const name = characterName[person];
-  const story = "rehearsal3d.stories." + person;
+  const story =
+    (part === "opening" ? "rehearsal3d.stories." : "rehearsal3d.followUps.") +
+    person;
   const id = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   const answer = useRef<HTMLTextAreaElement>(null);
   const [drafts, setDrafts] = useState<Record<string, Reply>>({});
-  const key = person + "-" + language;
+  const key = person + "-" + language + "-" + part;
   const reply = drafts[key] ?? { first: "", second: "", step: "first" };
   const { step, first, second } = reply;
   function update(changes: Partial<Reply>) {
