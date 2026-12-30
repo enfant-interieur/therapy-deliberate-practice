@@ -12,8 +12,8 @@
     "nanoid": "^5.0.7",
     "openai": "^6.15.0",
     "zod": "^4.6.6",
-    "better-auth": "1.7.7",
-    "@better-auth/drizzle-adapter": "1.7.7",
+    "better-auth": "1.7.32",
+    "@better-auth/drizzle-adapter": "1.7.32",
     "bcryptjs": "3.0.3",
     "@noble/hashes": "2.4.0"
   },
