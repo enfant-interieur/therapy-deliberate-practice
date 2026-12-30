@@ -58,6 +58,22 @@ paired by character ID and language. Keep the localized story text in
 `apps/web/tests/rehearsal.spec.ts` to verify navigation, playback,
 failure recovery, draft isolation and the mobile layout.
 
+## Listen by phrase
+
+With the prompt visible, select **Listen by phrase** beside the speed
+control. The caption follows the regular player. Select the line to hear
+only that phrase, or either arrow to play a neighbouring phrase. Play,
+seek, replay and skip back resume ordinary transport. Hiding the prompt
+also closes the captions.
+
+For the twelve examples, `recordedPhrases.ts` records the midpoints of the
+sentence pauses and each file's duration in seconds. Update these when
+replacing a recording. They work in the still view. For regular practice,
+the same 10 ms energy profile used for animation supplies the pauses.
+These cuts are estimates. Prompts without a close match between sentences
+and pauses retain the normal controls. The page never requests a second
+clip, a transcript or a timing service for this feature.
+
 ## Geometry and light
 
 The runtime in `apps/web/src/components/patient-avatar` uses Three.js,

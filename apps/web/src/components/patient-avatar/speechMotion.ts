@@ -90,7 +90,7 @@ export function followNarration(
   audio: HTMLAudioElement,
   source: string,
   onChange: () => void,
-  onWave: (levels: number[]) => void,
+  onWave: (bars: number[], levels: Float32Array) => void,
   options?: {
     cue?: Cue;
     bankSource?: string;
@@ -161,7 +161,7 @@ export function followNarration(
         const j = Math.floor((i * bars.length) / track.levels.length);
         bars[j] = Math.max(bars[j], track.levels[i]);
       }
-      onWave(bars);
+      onWave(bars, track.levels);
       options?.onState?.("synced");
       onChange();
     } catch {

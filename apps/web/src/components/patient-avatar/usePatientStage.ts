@@ -22,7 +22,11 @@ export function usePatientStage(
     "loading",
   );
   const [analysis, setAnalysis] = useState<SpeechState>("analyzing");
-  const [wave, setWave] = useState<{ source: string; bars: number[] }>();
+  const [wave, setWave] = useState<{
+    source: string;
+    bars: number[];
+    levels: Float32Array;
+  }>();
   const narration = useNarration();
   const { audio, source, bankSource, cue, language } = narration ?? {};
   const view = reduced ? "portrait" : state;
@@ -113,7 +117,7 @@ export function usePatientStage(
           player,
           source,
           () => scene.current?.invalidate(),
-          (bars) => setWave({ source, bars }),
+          (bars, levels) => setWave({ source, bars, levels }),
           {
             cue: cue && language ? { text: cue, language } : undefined,
             bankSource,
@@ -143,7 +147,7 @@ export function usePatientStage(
     attempt,
     narration,
     analysis,
-    bars: animate && wave && wave.source === source ? wave.bars : null,
+    wave: animate && wave && wave.source === source ? wave : null,
     retry: () => {
       setState("loading");
       setAttempt((n) => n + 1);

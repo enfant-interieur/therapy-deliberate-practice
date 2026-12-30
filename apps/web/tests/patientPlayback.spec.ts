@@ -659,3 +659,57 @@ test("the 3D view recovers its camera and paused player after a lost graphics co
   await expect(draft).toHaveValue("Keep my response.");
   expect(requests.downloads).toBe(1);
 });
+
+test("phrase replay respects the hidden patient text and uses the existing exercise recording", async ({
+  page,
+}) => {
+  test.slow();
+  const audio = testAudio().subarray(0, 44 + 3 * 32000);
+  audio.copy(audio, 44 + 2 * 32000, 44, 44 + 32000);
+  audio.writeUInt32LE(audio.length - 8, 4);
+  audio.writeUInt32LE(audio.length - 44, 40);
+  const requests = await installPractice(page, {
+    audio,
+    text: "I feel lonely. I miss my dog.",
+  });
+  await page.goto("/practice/voice-task?session=demo");
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  await button("Audio").press("Enter");
+  await page.getByLabel("Auto-play patient audio").uncheck();
+  await button("Text").press("Enter");
+  await button("Show 3D patient").press("Enter");
+  await expect(page.locator(".patient-avatar-frame")).toHaveAttribute(
+    "data-avatar-view",
+    "ready",
+    { timeout: 15000 },
+  );
+  await button("Switch to audio").press("Enter");
+  const media = page.locator("audio[controls]");
+  await expect(page.locator(".patient-avatar-frame")).toHaveAttribute(
+    "data-analysis",
+    "synced",
+  );
+  await expect(media).toHaveJSProperty("paused", true);
+  const toggle = button("Listen by phrase");
+  await expect(toggle).toHaveCount(0);
+  await button("Show patient text").press("Enter");
+  await toggle.press("Enter");
+  await expect(page.locator(".patient-phrases")).toContainText(
+    "Timing is estimated",
+  );
+  await page.locator(".phrase-line").press("Enter");
+  await expect(media).toHaveJSProperty("paused", false);
+  await expect(media).toHaveJSProperty("paused", true);
+  expect(
+    await media.evaluate((a: HTMLAudioElement) => a.currentTime),
+  ).toBeCloseTo(1.465, 1);
+  await expect(page.locator(".phrase-caption [aria-hidden=false]")).toHaveText(
+    "I feel lonely.",
+  );
+  await button("Hide patient text").press("Enter");
+  await expect(toggle).toHaveCount(0);
+  await expect(page.locator(".phrase-caption")).toHaveCount(0);
+  await expect(page.locator("audio")).toHaveCount(1);
+  expect(requests.downloads).toBe(1);
+});

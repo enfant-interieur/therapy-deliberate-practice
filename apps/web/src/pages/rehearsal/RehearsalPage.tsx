@@ -9,6 +9,7 @@ import {
 } from "../../components/patient-avatar/cast";
 import { useAppSelector } from "../../store/hooks";
 import { useRehearsalVoice } from "./useRehearsalVoice";
+import { recordedPhrases } from "./recordedPhrases";
 import { RehearsalReply } from "./RehearsalReply";
 import "./RehearsalPage.css";
 
@@ -102,7 +103,11 @@ export default function RehearsalPage() {
               language: lang,
               cue: line,
               failed,
-              rehearsal: { retrySource },
+              textVisible: show,
+              rehearsal: {
+                retrySource,
+                phraseEnds: recordedPhrases[person][lang],
+              },
             }}
           >
             <AvatarStage speaking={speaking} onCharacterChange={setPerson} />

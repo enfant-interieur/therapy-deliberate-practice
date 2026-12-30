@@ -45,7 +45,7 @@ export function AvatarStage({
     retry,
     narration,
     analysis,
-    bars,
+    wave,
   } = usePatientStage(framing, single);
   const character = cast.current;
   // Report only successful swaps. The preview can offer a matching
@@ -67,7 +67,11 @@ export function AvatarStage({
   const { expanded, windowed, compact, toggle, toggleControls, failed } =
     useStageScreen(stage);
   const playback = narration && (
-    <PatientPlayback narration={narration} bars={bars} />
+    <PatientPlayback
+      narration={narration}
+      bars={wave?.bars ?? null}
+      levels={wave?.levels ?? null}
+    />
   );
   const rehearsal = !!narration?.rehearsal;
   const controlsLabel = t(

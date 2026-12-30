@@ -12,6 +12,7 @@ export type Narration = {
   source: string | null;
   bankSource?: string;
   cue?: string;
+  textVisible: boolean;
   language: string;
   audioMode: boolean;
   autoPlay: boolean;
@@ -19,7 +20,10 @@ export type Narration = {
   failed: boolean;
 } & (
   | { switchMode: (mode: "standard" | "real_time") => void; rehearsal?: never }
-  | { switchMode?: never; rehearsal: { retrySource: () => void } }
+  | {
+      switchMode?: never;
+      rehearsal: { retrySource: () => void; phraseEnds: readonly number[] };
+    }
 );
 
 export const NarrationContext = createContext<Narration | null>(null);

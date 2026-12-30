@@ -1,4 +1,10 @@
 {
+  "phrases": "Listen by phrase",
+  "short": "Phrases",
+  "playPhrase": "Play phrase {{current}} of {{total}}",
+  "previous": "Play previous phrase",
+  "next": "Play next phrase",
+  "estimated": "Timing is estimated from pauses in the voice.",
   "back": "Go back five seconds and play",
   "backShort": "5 s",
   "speed": "Speed",

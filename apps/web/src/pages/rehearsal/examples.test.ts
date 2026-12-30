@@ -5,6 +5,8 @@ import {
   type Character,
 } from "../../components/patient-avatar/cast";
 import { loadRehearsalClip } from "../../components/patient-avatar/assets";
+import { recordedPhrases } from "./recordedPhrases";
+import { phraseTiming } from "../../components/patient-avatar/phraseTiming";
 import en from "../../locales/en/common.json";
 import fr from "../../locales/fr/common.json";
 
@@ -41,6 +43,15 @@ it.each(characters)(
       expect(
         Object.values(prompt).every((text) => text.trim().length > 20),
       ).toBe(true);
+      const marks = recordedPhrases[person][lang];
+      const phrases = phraseTiming(
+        prompt.line,
+        lang,
+        marks[marks.length - 1],
+        marks,
+      );
+      expect(phrases.length).toBeGreaterThanOrEqual(3);
+      expect(phrases.map((phrase) => phrase.text).join(" ")).toBe(prompt.line);
       clips.push(clip);
     }
     expect(clips[0].equals(clips[1])).toBe(false);

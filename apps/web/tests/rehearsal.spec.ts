@@ -233,6 +233,10 @@ test("a phone can change speakers during a delayed voice download and expand a r
     await expect
       .poll(() => recording(page).evaluate((a: HTMLAudioElement) => a.duration))
       .toBeGreaterThan(5);
+    await page.getByRole("button", { name: "Écouter phrase par phrase" }).tap();
+    await expect(page.locator(".phrase-line")).toContainText(
+      "Écouter la phrase 1 sur 4",
+    );
     await fit(page);
     await page.setViewportSize({ width: 844, height: 390 });
     await page.locator(".patient-expand").tap();
@@ -241,6 +245,7 @@ test("a phone can change speakers during a delayed voice download and expand a r
       "true",
     );
     await expect(playing).toBeInViewport();
+    await expect(page.locator(".phrase-line")).toBeInViewport();
     await playing.tap();
     await expect
       .poll(() =>
@@ -262,4 +267,61 @@ test("a phone can change speakers during a delayed voice download and expand a r
   } finally {
     await context.close();
   }
+});
+
+test("a phrase stops inside its pause, normal playback takes over, and hiding the prompt hides captions", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const { clips, models, writes } = await openBrowser(page);
+  await page.goto("/rehearsal");
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  const toggle = button("Listen by phrase");
+  const audio = recording(page);
+  const time = () => audio.evaluate((a: HTMLAudioElement) => a.currentTime);
+  const caption = page.locator(".phrase-caption [aria-hidden=false]");
+  await toggle.press("Enter");
+  await expect(caption).toHaveText("Maybe I'm asking too much.");
+  await expect(button("Play previous phrase")).toBeDisabled();
+  await button("Play next phrase").press("Enter");
+  await expect(audio).toHaveJSProperty("paused", false);
+  await expect(caption).toContainText("constantly trying");
+  await page
+    .getByRole("combobox", { name: "Patient playback speed" })
+    .selectOption("1.5");
+  await paused(page);
+  expect(await time()).toBeCloseTo(5.295, 1);
+  await expect(caption).toContainText("constantly trying");
+  await button("Play previous phrase").press("Enter");
+  await expect(audio).toHaveJSProperty("paused", false);
+  await page.locator(".patient-seek").fill("1.9");
+  await expect.poll(time).toBeGreaterThan(2.35);
+  await expect(caption).toContainText("constantly trying");
+  await page.locator(".patient-play").click();
+  await paused(page);
+  const at = await time();
+  await button("Hide prompt").click();
+  await expect(toggle).toHaveCount(0);
+  await expect(page.locator(".phrase-caption")).toHaveCount(0);
+  await expect(page.locator("#rehearsal-line")).toBeHidden();
+  await button("Show prompt").click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await toggle.click();
+  await expect(caption).toContainText("constantly trying");
+  expect(await time()).toBe(at);
+  await expectNoSeriousAccessibilityViolations(page);
+  await character(page, "kenji").check();
+  await expect(page.locator("#rehearsal-line")).toContainText(
+    "I wrote the message",
+  );
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(caption).toHaveCount(0);
+  await paused(page);
+  expect(clips).toEqual([
+    "/rehearsal/violet-en.mp3",
+    "/rehearsal/kenji-en.mp3",
+  ]);
+  expect(models).toEqual([]);
+  expect(writes).toEqual([]);
 });

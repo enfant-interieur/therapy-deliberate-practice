@@ -3,8 +3,23 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import en from "./locales/en/common.json";
-import fr from "./locales/fr/common.json";
+import commonEn from "./locales/en/common.json";
+import commonFr from "./locales/fr/common.json";
+import listeningEn from "./locales/en/listening.json";
+import listeningFr from "./locales/fr/listening.json";
+import registrationEn from "./locales/en/registration.json";
+import registrationFr from "./locales/fr/registration.json";
+
+const en = {
+  common: commonEn,
+  listening: listeningEn,
+  registration: registrationEn,
+};
+const fr = {
+  common: commonFr,
+  listening: listeningFr,
+  registration: registrationFr,
+};
 
 const collectLocaleKeys = (value: unknown, prefix = ""): string[] => {
   if (Array.isArray(value)) {
@@ -108,19 +123,42 @@ const collectLiteralTranslationKeys = (relativePath: string) => {
     relativePath.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
   );
   const keys: string[] = [];
-  const visit = (node: ts.Node) => {
+  // A component can use several namespaces, or rename a translator
+  // (e.g. { t: listen }). Track each binding within its block.
+  const visit = (node: ts.Node, inherited: Map<string, string>) => {
+    const bindings = ts.isBlock(node) ? new Map(inherited) : inherited;
+    if (
+      ts.isVariableDeclaration(node) &&
+      ts.isObjectBindingPattern(node.name) &&
+      node.initializer &&
+      ts.isCallExpression(node.initializer) &&
+      ts.isIdentifier(node.initializer.expression) &&
+      node.initializer.expression.text === "useTranslation"
+    ) {
+      const arg = node.initializer.arguments[0];
+      const namespace = arg && ts.isStringLiteral(arg) ? arg.text : "common";
+      for (const element of node.name.elements) {
+        if (
+          (element.propertyName ?? element.name).getText(file) === "t" &&
+          ts.isIdentifier(element.name)
+        )
+          bindings.set(element.name.text, namespace);
+      }
+    }
     if (
       ts.isCallExpression(node) &&
       ts.isIdentifier(node.expression) &&
-      node.expression.text === "t" &&
+      bindings.has(node.expression.text) &&
       node.arguments[0] &&
       ts.isStringLiteral(node.arguments[0])
     ) {
-      keys.push(node.arguments[0].text);
+      keys.push(
+        bindings.get(node.expression.text) + "." + node.arguments[0].text,
+      );
     }
-    ts.forEachChild(node, visit);
+    ts.forEachChild(node, (child) => visit(child, bindings));
   };
-  visit(file);
+  visit(file, new Map([["t", "common"]]));
   return keys;
 };
 

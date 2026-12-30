@@ -1,4 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { PhrasePanel } from "./PhrasePanel";
+import { phraseTiming, type Phrase } from "./phraseTiming";
+import { stopAfterPhrase } from "./phraseReplay";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import "./PatientListening.css";
 import type { Narration } from "./narration";
@@ -8,20 +11,36 @@ const clock = (seconds: number) =>
   ":" +
   String(Math.floor(seconds % 60)).padStart(2, "0");
 
-function Timeline({
-  narration,
-  bars,
-}: {
+interface PlaybackProps {
   narration: Narration;
   bars: number[] | null;
-}) {
+  levels: Float32Array | null;
+}
+
+function Timeline({ narration, bars, levels }: PlaybackProps) {
   const { t } = useTranslation();
-  const { audio, locked, source } = narration;
+  const { audio, locked, source, textVisible, cue, language, rehearsal } =
+    narration;
+  const id = useId();
+  const [following, setFollowing] = useState(false);
+  const stop = useRef<(() => void) | undefined>(undefined);
   const { t: listen, i18n } = useTranslation("listening");
   const [speed, setSpeed] = useState(1);
   const justEnded = useRef(false);
   const [media, setMedia] = useState({ playing: false, time: 0, duration: 0 });
   const [failed, setFailed] = useState(false);
+  const timing = rehearsal?.phraseEnds ?? levels;
+  const phrases = useMemo(
+    () =>
+      textVisible && cue
+        ? phraseTiming(cue, language, media.duration, timing)
+        : [],
+    [cue, language, media.duration, textVisible, timing],
+  );
+  useEffect(() => {
+    if (!textVisible) setFollowing(false);
+  }, [textVisible]);
+  useEffect(() => () => stop.current?.(), [source, locked]);
   useEffect(() => {
     const player = audio.current;
     if (!player) return;
@@ -57,9 +76,10 @@ function Timeline({
     };
   }, [audio, source]);
 
-  const play = async (from?: number) => {
+  const play = async (from?: number, phrase?: Phrase) => {
     const player = audio.current;
-    if (!player || player.getAttribute("src") !== source) return;
+    if (!player || !source || player.getAttribute("src") !== source) return;
+    stop.current?.();
     if (from === undefined && !player.paused) {
       player.pause();
       return;
@@ -67,10 +87,20 @@ function Timeline({
     if (locked) return;
     const current = () =>
       audio.current === player && player.getAttribute("src") === source;
+    let cancel: (() => void) | undefined;
     try {
-      if (from !== undefined || player.ended) player.currentTime = from ?? 0;
+      if (from !== undefined || player.ended) {
+        justEnded.current = false;
+        player.currentTime = from ?? 0;
+        setMedia((m) => ({ ...m, time: player.currentTime }));
+      }
+      if (phrase && phrase.end < media.duration) {
+        cancel = stopAfterPhrase(player, phrase, source);
+        stop.current = cancel;
+      }
       await player.play();
     } catch (error) {
+      cancel?.();
       if (error instanceof Error && error.name === "AbortError") return;
       if (current()) setFailed(true);
     }
@@ -151,6 +181,7 @@ function Timeline({
             onChange={(event) => {
               const player = audio.current;
               if (player && player.getAttribute("src") === source && !locked) {
+                stop.current?.();
                 justEnded.current = false;
                 player.currentTime = event.currentTarget.valueAsNumber;
                 setMedia({ ...media, time: player.currentTime });
@@ -229,7 +260,45 @@ function Timeline({
             ))}
           </select>
         </label>
+        {phrases.length > 1 && (
+          <button
+            type="button"
+            className="phrase-toggle"
+            aria-label={listen("phrases")}
+            title={listen("phrases")}
+            aria-expanded={following}
+            aria-controls={following ? id : undefined}
+            disabled={disabled}
+            onClick={() => setFollowing((value) => !value)}
+          >
+            <svg
+              viewBox="0 0 24 24"
+              width="20"
+              height="20"
+              aria-hidden="true"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+            >
+              <rect x="2" y="4" width="20" height="16" rx="4" />
+              <path d="M6 11h4m4 0h4M6 15h12" />
+            </svg>
+            <span>{listen("short")}</span>
+          </button>
+        )}
       </div>
+      {following && phrases.length > 1 && (
+        <PhrasePanel
+          id={id}
+          phrases={phrases}
+          position={justEnded.current ? media.duration : media.time}
+          language={language}
+          estimated={!rehearsal}
+          disabled={disabled}
+          play={(phrase) => void play(phrase.start, phrase)}
+        />
+      )}
       {failed && <p role="status">{t("practice.voice.unavailable")}</p>}
     </>
   );
@@ -250,20 +319,19 @@ function playbackStatus({
   return rehearsal ? "rehearsal3d.voices" : "practice.generatedVoiceDisclosure";
 }
 
-export function PatientPlayback({
-  narration,
-  bars,
-}: {
-  narration: Narration;
-  bars: number[] | null;
-}) {
+export function PatientPlayback({ narration, bars, levels }: PlaybackProps) {
   const { t } = useTranslation();
   const { source, failed, locked, audioMode, switchMode, rehearsal } =
     narration;
   return (
     <div className="patient-playback">
       {audioMode && source && (
-        <Timeline key={source} narration={narration} bars={bars} />
+        <Timeline
+          key={source}
+          narration={narration}
+          bars={bars}
+          levels={levels}
+        />
       )}
       <div className="patient-voice-mode">
         <p role="status">{t(playbackStatus(narration))}</p>

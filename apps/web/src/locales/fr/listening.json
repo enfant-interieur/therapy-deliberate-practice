@@ -1,4 +1,10 @@
 {
+  "phrases": "Écouter phrase par phrase",
+  "short": "Phrases",
+  "playPhrase": "Écouter la phrase {{current}} sur {{total}}",
+  "previous": "Écouter la phrase précédente",
+  "next": "Écouter la phrase suivante",
+  "estimated": "Le découpage est estimé à partir des pauses dans la voix.",
   "back": "Reculer de cinq secondes et écouter",
   "backShort": "5 s",
   "speed": "Vitesse",
