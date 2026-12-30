@@ -1,3 +1,4 @@
+import { readRecordedMotion } from "./recordedMotion";
 import { getPatientBlob } from "../../patientAudio/cache";
 import {
   buildTrack,
@@ -94,6 +95,7 @@ export function followNarration(
   options?: {
     cue?: Cue;
     bankSource?: string;
+    rehearsal?: boolean;
     onState?: (state: SpeechState) => void;
   },
 ) {
@@ -122,7 +124,7 @@ export function followNarration(
       !blob ||
       !blob.size ||
       blob.size > MAX_BYTES ||
-      typeof OfflineAudioContext === "undefined"
+      (!options?.rehearsal && typeof OfflineAudioContext === "undefined")
     ) {
       fail();
       return;
@@ -139,20 +141,28 @@ export function followNarration(
     try {
       const bytes = await blob.arrayBuffer();
       if (!current()) return;
-      // No live audio graph, media capture, extra network read or second player.
-      const decoded = await new OfflineAudioContext(1, 1, rate).decodeAudioData(
-        bytes,
-      );
-      if (!current()) return;
-      if (!supported(decoded) || performance.now() >= deadline) {
-        fail();
-        return;
-      }
-      const track = await offlineTrack(decoded, job.signal, options?.cue);
-      if (!current()) return;
-      if (!track || performance.now() >= deadline) {
-        fail();
-        return;
+      // The published examples already have mouth weights synchronized to
+      // their own audio. Older examples use the exercise analyzer instead.
+      let track = options?.rehearsal
+        ? readRecordedMotion(bytes, audio.duration)
+        : undefined;
+      if (!track) {
+        if (
+          performance.now() >= deadline ||
+          typeof OfflineAudioContext === "undefined"
+        )
+          return fail();
+        // No live audio graph, media capture, extra network read or second player.
+        const decoded = await new OfflineAudioContext(
+          1,
+          1,
+          rate,
+        ).decodeAudioData(bytes);
+        if (!current()) return;
+        if (!supported(decoded) || performance.now() >= deadline) return fail();
+        track = await offlineTrack(decoded, job.signal, options?.cue);
+        if (!current()) return;
+        if (!track || performance.now() >= deadline) return fail();
       }
       energy = envelope(track.levels);
       motion = sampleTrack(track);

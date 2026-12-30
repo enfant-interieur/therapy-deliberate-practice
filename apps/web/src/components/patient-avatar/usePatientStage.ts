@@ -28,6 +28,7 @@ export function usePatientStage(
     levels: Float32Array;
   }>();
   const narration = useNarration();
+  const rehearsal = Boolean(narration?.rehearsal);
   const { audio, source, bankSource, cue, language } = narration ?? {};
   const view = reduced ? "portrait" : state;
   const animate = view === "ready" || view === "loading";
@@ -121,6 +122,7 @@ export function usePatientStage(
           {
             cue: cue && language ? { text: cue, language } : undefined,
             bankSource,
+            rehearsal,
             onState: setAnalysis,
           },
         );
@@ -136,7 +138,7 @@ export function usePatientStage(
       speech.current = null;
       scene.current?.setNarration();
     };
-  }, [animate, audio, source, bankSource, cue, language]);
+  }, [animate, audio, source, bankSource, cue, language, rehearsal]);
 
   return {
     canvas,

@@ -5,6 +5,7 @@ import {
   type Character,
 } from "../../components/patient-avatar/cast";
 import { loadRehearsalClip } from "../../components/patient-avatar/assets";
+import { readRecordedMotion } from "../../components/patient-avatar/recordedMotion";
 import { recordedPhrases } from "./recordedPhrases";
 import { phraseTiming } from "../../components/patient-avatar/phraseTiming";
 import en from "../../locales/en/common.json";
@@ -50,6 +51,14 @@ it.each(characters)(
         marks[marks.length - 1],
         marks,
       );
+      const duration = marks[marks.length - 1];
+      const motion = readRecordedMotion(await bytes.arrayBuffer(), duration);
+      expect(motion?.poses.some((value) => value > 0.3)).toBe(true);
+      const aligned = phraseTiming(prompt.line, lang, duration, motion!.levels);
+      expect(aligned.length).toBe(marks.length);
+      aligned.forEach((phrase, index) =>
+        expect(Math.abs(phrase.end - marks[index])).toBeLessThan(0.025),
+      );
       expect(phrases.length).toBeGreaterThanOrEqual(3);
       expect(phrases.map((phrase) => phrase.text).join(" ")).toBe(prompt.line);
       clips.push(clip);
@@ -77,5 +86,23 @@ it("rejects invalid choices, wrong content types and oversized recordings", asyn
   ]) {
     request.mockResolvedValueOnce(response);
     await expect(loadRehearsalClip(signal, "malik", "fr")).rejects.toThrow();
+  }
+});
+
+it("rejects truncated, unrelated or inconsistent animation data", () => {
+  const raw = readFileSync(
+    new URL("../../../public/rehearsal/violet-en.mp3", import.meta.url),
+  );
+  const bytes = Uint8Array.from(raw);
+  expect(readRecordedMotion(bytes.buffer, 6)).toBeUndefined();
+  expect(readRecordedMotion(bytes.buffer, NaN)).toBeUndefined();
+  expect(readRecordedMotion(bytes.buffer.slice(0, 100), 10.82)).toBeUndefined();
+  expect(
+    readRecordedMotion(new ArrayBuffer(170 * 1024), 10.82),
+  ).toBeUndefined();
+  for (const i of [0, 3, 8, 10, 14, 18, 20, 214]) {
+    const broken = bytes.slice();
+    broken[i] = 255;
+    expect(readRecordedMotion(broken.buffer, 10.82)).toBeUndefined();
   }
 });

@@ -445,19 +445,30 @@ test("the whole line plays through both pauses at a changed speed when storage i
     audio.addEventListener("pause", () => {
       audio.dataset.stopped = "yes";
     });
+    // Issue the native seek as soon as playback crosses both silences.
+    // Between separate driver calls the entire 20 s clip can finish on a
+    // loaded software renderer. Check continuity against the media clock.
+    function afterPauses() {
+      if (audio.currentTime <= 4.1 || audio.paused || audio.ended) return;
+      audio.removeEventListener("timeupdate", afterPauses);
+      audio.dataset.continuous = String(audio.currentTime);
+      audio.currentTime = 6;
+    }
+    audio.addEventListener("timeupdate", afterPauses);
   });
   await button("Écouter la réplique").press("Space");
-  await expect.poll(time, { timeout: 9000 }).toBeGreaterThan(4.1);
+  await expect
+    .poll(async () => Number(await media.getAttribute("data-continuous")), {
+      timeout: 9000,
+    })
+    .toBeGreaterThan(4.1);
+  await expect.poll(time).toBeGreaterThan(6.1);
   await expect(media).toHaveJSProperty("paused", false);
   await expect(media).not.toHaveAttribute("data-stopped", "yes");
   await expect(button("Écouter par extraits")).toHaveCount(0);
   await expect(
     page.locator(".listening-sections, .listening-range"),
   ).toHaveCount(0);
-  await media.evaluate((a: HTMLAudioElement) => {
-    a.currentTime = 6;
-  });
-  await expect.poll(time).toBeGreaterThan(6.1);
   await checkSeek(media, button("Réécouter depuis le début"), 0);
   await button("Mettre l’audio en pause").press("Enter");
   await expect(media).toHaveJSProperty("paused", true);

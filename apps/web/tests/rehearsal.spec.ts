@@ -7,6 +7,9 @@ import {
 
 async function openBrowser(page: Page) {
   await installAnonymousBrowser(page);
+  await page.route("**/api/v1/admin/whoami", (route) =>
+    fulfillJson(route, { isAdmin: false }),
+  );
   await page.route("**/api/v1/tasks**", (route) =>
     fulfillJson(
       route,
@@ -49,6 +52,10 @@ test("a guest can hear the selected story, change shots and compare private repl
 }) => {
   test.slow();
   const { clips, models, writes } = await openBrowser(page);
+  // A rehearsal should not need a decoder or a background analysis worker.
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "OfflineAudioContext", { value: undefined });
+  });
   await page.goto("/?q=reflect");
   const link = page.getByRole("link", { name: "Try 3D practice" });
   await expect(link).toBeVisible();

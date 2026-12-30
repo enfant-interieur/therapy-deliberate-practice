@@ -50,7 +50,21 @@ for name in violet malik elise kenji nadia rafael; do
       "apps/web/public/rehearsal/$name-$lang.mp3"
   done
 done
+node --import tsx scripts/avatar/pack-rehearsal.mjs
 ```
+
+The packer measures the encoded audio with the same analyzer used for
+practice. It writes one [ID3v2.4 private frame](https://id3.org/id3v2.4.0-frames)
+into each MP3. It checks that the MPEG audio is unchanged, that each
+sentence pause matches the control marks, and that packing changes each
+weight by less than 0.004. The tagged files contain only the original
+speech and the animation data. Running the packer again replaces the
+metadata. Use it on these project examples only.
+
+The 10 ms frames contain one level and fourteen mouth weights, each on
+a 0–127 scale. The player reads them only for the public examples, which
+avoids a second decode and a worker at scene startup. If the tag is absent
+or invalid it falls back to the ordinary practice analyzer.
 
 Each file must fit in 160 KiB. The recordings and translated prompts are
 paired by character ID and language. Keep the localized story text in
