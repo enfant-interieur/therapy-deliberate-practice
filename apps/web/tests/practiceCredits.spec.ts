@@ -1100,6 +1100,15 @@ test("paid feedback survives denied local storage and a delayed balance failure"
   await expect.poll(() => fixture.calls.summary).toBeGreaterThan(1);
   expect(fixture.calls.practice).toHaveLength(1);
   expect(fixture.calls.practice[0].transcript_text).toBe(answer);
+  const retry = page.getByRole("button", { name: "Check again", exact: true });
+  await expect(retry).toBeVisible();
+  fixture.failSummary(false);
+  await retry.click();
+  await expect(retry).toHaveCount(0);
+  await expect(
+    page.getByText("Feedback saved. 1.48 credits used."),
+  ).toBeVisible();
+  expect(fixture.calls.practice).toHaveLength(1);
 });
 
 test("a pending checkout cannot pull someone back from a different screen", async ({

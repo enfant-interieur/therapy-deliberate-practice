@@ -21,13 +21,14 @@ export const PracticeCreditQuote = ({
   const maximum = wallet?.ceilingMicros[inputMode];
   return (
     <div className="credit-practice-note">
-      {typeof receiptMicros === "number" ? (
+      {typeof receiptMicros === "number" && (
         <p role="status">
           {t("credits.receipt", {
             amount: formatCredits(receiptMicros, i18n.language),
           })}
         </p>
-      ) : unavailable || wallet?.blocked ? (
+      )}
+      {unavailable || wallet?.blocked ? (
         <p role="status">
           {t(
             wallet?.blocked ? "credits.blocked" : "credits.practiceUnavailable",
