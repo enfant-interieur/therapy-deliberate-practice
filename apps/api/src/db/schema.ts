@@ -22,7 +22,7 @@ export const users = sqliteTable("users", {
   bio: text("bio"),
   is_profile_public: integer("is_profile_public", { mode: "boolean" })
     .notNull()
-    .default(true),
+    .default(false),
   created_at: integer("created_at").notNull(),
 });
 

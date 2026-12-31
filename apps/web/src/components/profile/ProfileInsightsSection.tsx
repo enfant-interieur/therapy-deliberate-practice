@@ -73,6 +73,7 @@ type ProfileInsightsSectionProps = {
   description?: string;
   emptyLabel: string;
   insights?: ProfileInsights;
+  shared?: boolean;
   loading?: boolean;
   copy: ProfileInsightsCopy;
 };
@@ -228,6 +229,7 @@ export const ProfileInsightsSection = ({
   description,
   emptyLabel,
   insights,
+  shared = false,
   loading,
   copy,
 }: ProfileInsightsSectionProps) => {
@@ -565,113 +567,117 @@ export const ProfileInsightsSection = ({
                 </div>
               </ChartCard>
             </div>
-            <div className="grid gap-6 md:grid-cols-2">
-              <div className="rounded-2xl border border-white/10 bg-gradient-to-br from-slate-900/80 via-slate-950/60 to-slate-900/60 p-5">
-                <p className="text-sm font-semibold text-slate-50">
-                  {copy.practice.title}
-                </p>
-                <dl className="mt-4 space-y-3 text-sm text-slate-200">
-                  <div className="flex items-center justify-between">
-                    <dt>{copy.practice.totalAttempts}</dt>
-                    <dd>{totalAttempts}</dd>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <dt>{copy.practice.averageSession}</dt>
-                    <dd>
-                      {numberFormatter.format(
-                        insights.practice_summary.average_session_minutes,
-                      )}{" "}
-                      min
-                    </dd>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <dt>{copy.practice.currentStreak}</dt>
-                    <dd>
-                      {copy.summary.streakValue(
-                        insights.practice_summary.current_streak_days,
-                      )}
-                    </dd>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <dt>{copy.practice.bestStreak}</dt>
-                    <dd>
-                      {copy.summary.streakValue(
-                        insights.practice_summary.best_streak_days,
-                      )}
-                    </dd>
-                  </div>
-                </dl>
-              </div>
-              <div className="rounded-2xl border border-white/10 bg-gradient-to-br from-slate-900/80 via-slate-950/60 to-slate-900/60 p-5">
-                <p className="text-sm font-semibold text-slate-50">
-                  {copy.minigame.title}
-                </p>
-                <dl className="mt-4 space-y-3 text-sm text-slate-200">
-                  <div className="flex items-center justify-between">
-                    <dt>{copy.minigame.sessionsHosted}</dt>
-                    <dd>
-                      {integerFormatter.format(
-                        insights.minigame_summary.sessions_hosted,
-                      )}
-                    </dd>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <dt>{copy.minigame.roundsCompleted}</dt>
-                    <dd>
-                      {integerFormatter.format(
-                        insights.minigame_summary.completed_rounds,
-                      )}
-                    </dd>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <dt>{copy.minigame.players}</dt>
-                    <dd>
-                      {integerFormatter.format(
-                        insights.minigame_summary.players_hosted,
-                      )}
-                    </dd>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <dt>{copy.minigame.avgRounds}</dt>
-                    <dd>
-                      {numberFormatter.format(
-                        insights.minigame_summary.average_rounds_per_session,
-                      )}
-                    </dd>
-                  </div>
-                </dl>
-                {insights.minigame_summary.recent_sessions.length > 0 ? (
-                  <div className="mt-4 space-y-2">
-                    <p className="text-xs uppercase tracking-[0.3em] text-slate-300">
-                      {copy.minigame.recentTitle}
-                    </p>
-                    {insights.minigame_summary.recent_sessions.map(
-                      (session) => (
-                        <div
-                          key={session.session_id}
-                          className="rounded-xl border border-white/5 bg-slate-900/50 px-3 py-2 text-xs text-slate-300"
-                        >
-                          <p className="text-white">
-                            {dateFormatter.format(new Date(session.started_at))}
-                          </p>
-                          <p className="text-[11px] text-slate-400">
-                            {copy.minigame.recentMeta(
-                              session.rounds,
-                              session.players,
-                              session.duration_minutes,
-                            )}
-                          </p>
-                        </div>
-                      ),
-                    )}
-                  </div>
-                ) : (
-                  <p className="mt-4 text-xs text-slate-300">
-                    {copy.minigameEmpty}
+            {!shared && (
+              <div className="grid gap-6 md:grid-cols-2">
+                <div className="rounded-2xl border border-white/10 bg-gradient-to-br from-slate-900/80 via-slate-950/60 to-slate-900/60 p-5">
+                  <p className="text-sm font-semibold text-slate-50">
+                    {copy.practice.title}
                   </p>
-                )}
+                  <dl className="mt-4 space-y-3 text-sm text-slate-200">
+                    <div className="flex items-center justify-between">
+                      <dt>{copy.practice.totalAttempts}</dt>
+                      <dd>{totalAttempts}</dd>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <dt>{copy.practice.averageSession}</dt>
+                      <dd>
+                        {numberFormatter.format(
+                          insights.practice_summary.average_session_minutes,
+                        )}{" "}
+                        min
+                      </dd>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <dt>{copy.practice.currentStreak}</dt>
+                      <dd>
+                        {copy.summary.streakValue(
+                          insights.practice_summary.current_streak_days,
+                        )}
+                      </dd>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <dt>{copy.practice.bestStreak}</dt>
+                      <dd>
+                        {copy.summary.streakValue(
+                          insights.practice_summary.best_streak_days,
+                        )}
+                      </dd>
+                    </div>
+                  </dl>
+                </div>
+                <div className="rounded-2xl border border-white/10 bg-gradient-to-br from-slate-900/80 via-slate-950/60 to-slate-900/60 p-5">
+                  <p className="text-sm font-semibold text-slate-50">
+                    {copy.minigame.title}
+                  </p>
+                  <dl className="mt-4 space-y-3 text-sm text-slate-200">
+                    <div className="flex items-center justify-between">
+                      <dt>{copy.minigame.sessionsHosted}</dt>
+                      <dd>
+                        {integerFormatter.format(
+                          insights.minigame_summary.sessions_hosted,
+                        )}
+                      </dd>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <dt>{copy.minigame.roundsCompleted}</dt>
+                      <dd>
+                        {integerFormatter.format(
+                          insights.minigame_summary.completed_rounds,
+                        )}
+                      </dd>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <dt>{copy.minigame.players}</dt>
+                      <dd>
+                        {integerFormatter.format(
+                          insights.minigame_summary.players_hosted,
+                        )}
+                      </dd>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <dt>{copy.minigame.avgRounds}</dt>
+                      <dd>
+                        {numberFormatter.format(
+                          insights.minigame_summary.average_rounds_per_session,
+                        )}
+                      </dd>
+                    </div>
+                  </dl>
+                  {insights.minigame_summary.recent_sessions.length > 0 ? (
+                    <div className="mt-4 space-y-2">
+                      <p className="text-xs uppercase tracking-[0.3em] text-slate-300">
+                        {copy.minigame.recentTitle}
+                      </p>
+                      {insights.minigame_summary.recent_sessions.map(
+                        (session) => (
+                          <div
+                            key={session.session_id}
+                            className="rounded-xl border border-white/5 bg-slate-900/50 px-3 py-2 text-xs text-slate-300"
+                          >
+                            <p className="text-white">
+                              {dateFormatter.format(
+                                new Date(session.started_at),
+                              )}
+                            </p>
+                            <p className="text-[11px] text-slate-400">
+                              {copy.minigame.recentMeta(
+                                session.rounds,
+                                session.players,
+                                session.duration_minutes,
+                              )}
+                            </p>
+                          </div>
+                        ),
+                      )}
+                    </div>
+                  ) : (
+                    <p className="mt-4 text-xs text-slate-300">
+                      {copy.minigameEmpty}
+                    </p>
+                  )}
+                </div>
               </div>
-            </div>
+            )}
           </div>
         )}
       </div>

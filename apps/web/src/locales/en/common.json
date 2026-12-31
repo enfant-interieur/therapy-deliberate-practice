@@ -492,17 +492,18 @@
     "profileError": "We couldn't save your profile. Try again.",
     "privacy": {
       "title": "Public presence",
-      "subtitle": "Choose if your insights appear on the public profile page.",
+      "subtitle": "Choose whether other signed-in learners can see your profile and leaderboard entry.",
       "ariaLabel": "Toggle public profile visibility",
       "toggleOn": "Public",
       "toggleOff": "Private",
-      "helperOn": "Anyone with your link can explore your live stats.",
-      "helperOff": "Only you can see this rich profile until you share it.",
+      "helperOn": "Your name, portrait, bio and verified results for published exercises are visible to other learners. Responses and session details stay private.",
+      "helperOff": "Your profile and results stay out of the leaderboard.",
       "linkLabel": "Shareable link",
       "copyLink": "Copy link",
       "copied": "Copied!",
       "copyError": "Copy failed",
-      "privateHint": "Keep practicing privately until you're ready to showcase."
+      "privateHint": "Keep practicing privately until you're ready to showcase.",
+      "unsaved": "Save your profile to apply this visibility change."
     },
     "insights": {
       "title": "Performance intelligence",
@@ -590,8 +591,8 @@
     },
     "insights": {
       "title": "Performance breakdown",
-      "subtitle": "Live signal across tasks, domains, and hosted events.",
-      "empty": "This player needs more practice to showcase insights.",
+      "subtitle": "Verified feedback on published exercises only. Private responses and game sessions are excluded.",
+      "empty": "No verified practice to show yet.",
       "summary": {
         "averageScore": "Avg score",
         "averageScoreHelper": "Latest attempts",

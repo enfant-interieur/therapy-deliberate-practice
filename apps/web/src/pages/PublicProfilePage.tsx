@@ -32,11 +32,11 @@ export const PublicProfilePage = () => {
   const { t, i18n } = useTranslation();
   const { id } = useParams();
   const profileId = id ?? "";
-  const { data, isLoading, isError, error } = useGetPublicProfileQuery(
+  const { currentData, isLoading, isError, error } = useGetPublicProfileQuery(
     profileId,
     { skip: !profileId },
   );
-  const profile = data?.profile;
+  const profile = isError ? undefined : currentData?.profile;
   const isPrivacyError =
     isError && isHttpStatusError(error) && error.status === 403;
   const isMissingProfile =
@@ -267,6 +267,7 @@ export const PublicProfilePage = () => {
           heading={t("publicProfile.insights.title")}
           description={t("publicProfile.insights.subtitle")}
           emptyLabel={t("publicProfile.insights.empty")}
+          shared
           insights={profile.insights}
           loading={isLoading}
           copy={insightsCopy}

@@ -28,7 +28,7 @@ export const ensureUserRecords = async (
         id: identity.id,
         email: identity.email,
         display_name: defaultDisplayName,
-        is_profile_public: true,
+        is_profile_public: false,
         created_at: now,
       })
       .onConflictDoUpdate({
@@ -42,7 +42,7 @@ export const ensureUserRecords = async (
         id: identity.id,
         email: `user-${identity.id}@example.invalid`,
         display_name: defaultDisplayName,
-        is_profile_public: true,
+        is_profile_public: false,
         created_at: now,
       })
       .onConflictDoNothing();

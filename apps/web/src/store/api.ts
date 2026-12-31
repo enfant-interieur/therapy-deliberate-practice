@@ -346,6 +346,7 @@ export const api = createApi({
     "MinigameSession",
     "UserSettings",
     "StudioCredits",
+    "Profile",
   ],
   endpoints: (builder) => ({
     getAdminWhoami: builder.query<AdminWhoami, void>({
@@ -353,6 +354,7 @@ export const api = createApi({
     }),
     getMe: builder.query<UserProfile, void>({
       query: () => "/me",
+      providesTags: ["Profile"],
     }),
     updateMeProfile: builder.mutation<
       {
@@ -364,9 +366,20 @@ export const api = createApi({
       UserProfileInput
     >({
       query: (body) => ({ url: "/me/profile", method: "PUT", body }),
+      invalidatesTags: (result) => (result?.ok ? ["Profile"] : []),
     }),
     getPublicProfile: builder.query<PublicProfileResponse, string>({
-      query: (profileId) => `/profiles/${profileId}`,
+      query: (profileId) => "/profiles/" + encodeURIComponent(profileId),
+      providesTags: ["Profile"],
+      keepUnusedDataFor: 0,
+    }),
+    getPersonalProfile: builder.query<PublicProfileResponse, string>({
+      query: (id) => ({
+        url: "/profiles/" + encodeURIComponent(id),
+        params: { view: "personal" },
+      }),
+      providesTags: ["Profile", "Attempt"],
+      keepUnusedDataFor: 0,
     }),
     getStudioCredits: builder.query<
       StudioCreditWallet,
@@ -513,6 +526,8 @@ export const api = createApi({
         }
         return { url: "/leaderboard", params };
       },
+      providesTags: ["Profile", "Attempt"],
+      keepUnusedDataFor: 0,
     }),
     startSession: builder.mutation<
       { session_id: string; items: PracticeSessionItem[] },
@@ -978,6 +993,7 @@ export const {
   useUpdateMeProfileMutation,
   useUpdateMeSettingsMutation,
   useGetPublicProfileQuery,
+  useGetPersonalProfileQuery,
   useUpdateOpenAiKeyMutation,
   useDeleteOpenAiKeyMutation,
   useValidateOpenAiKeyMutation,

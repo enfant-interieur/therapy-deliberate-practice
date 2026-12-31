@@ -4,7 +4,7 @@ import { signOut } from "../auth/client";
 import { AccountSecurity } from "../components/profile/AccountSecurity";
 import {
   useGetMeQuery,
-  useGetPublicProfileQuery,
+  useGetPersonalProfileQuery,
   useUpdateMeProfileMutation,
 } from "../store/api";
 import {
@@ -15,8 +15,8 @@ import {
 export const ProfilePage = () => {
   const { t } = useTranslation();
   const { data, isLoading, isError } = useGetMeQuery();
-  const { data: analyticsResponse, isFetching: isInsightsLoading } =
-    useGetPublicProfileQuery(data?.id ?? "", { skip: !data?.id });
+  const { currentData: analyticsResponse, isFetching: isInsightsLoading } =
+    useGetPersonalProfileQuery(data?.id ?? "", { skip: !data?.id });
   const [updateProfile, updateState] = useUpdateMeProfileMutation();
   const [displayName, setDisplayName] = useState("");
   const [bio, setBio] = useState("");
@@ -62,10 +62,10 @@ export const ProfilePage = () => {
   };
 
   const publicProfileUrl = useMemo(() => {
-    if (!data?.id) return null;
+    if (!data?.id || !data.is_profile_public) return null;
     if (typeof window === "undefined") return null;
-    return `${window.location.origin}/profiles/${data.id}`;
-  }, [data?.id]);
+    return `${window.location.origin}/profiles/${encodeURIComponent(data.id)}`;
+  }, [data?.id, data?.is_profile_public]);
 
   const handleCopyLink = async () => {
     if (!publicProfileUrl) return;
@@ -306,7 +306,7 @@ export const ProfilePage = () => {
                 ? t("profile.privacy.helperOn")
                 : t("profile.privacy.helperOff")}
             </p>
-            {isProfilePublic ? (
+            {isProfilePublic && publicProfileUrl ? (
               <div className="mt-4 space-y-2">
                 <p className="text-xs uppercase tracking-[0.3em] text-slate-400">
                   {t("profile.privacy.linkLabel")}
@@ -330,7 +330,11 @@ export const ProfilePage = () => {
               </div>
             ) : (
               <p className="mt-4 rounded-2xl border border-white/5 bg-slate-950/40 px-4 py-3 text-xs text-slate-400">
-                {t("profile.privacy.privateHint")}
+                {t(
+                  isProfilePublic !== data?.is_profile_public
+                    ? "profile.privacy.unsaved"
+                    : "profile.privacy.privateHint",
+                )}
               </p>
             )}
           </div>

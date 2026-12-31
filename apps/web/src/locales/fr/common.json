@@ -492,17 +492,18 @@
     "profileError": "Impossible d'enregistrer votre profil. Réessayez.",
     "privacy": {
       "title": "Présence publique",
-      "subtitle": "Décidez si vos insights apparaissent sur la page publique.",
+      "subtitle": "Décidez si les autres membres peuvent voir votre profil et votre classement.",
       "ariaLabel": "Basculer la visibilité du profil public",
       "toggleOn": "Public",
       "toggleOff": "Privé",
-      "helperOn": "Toute personne possédant votre lien peut explorer vos statistiques.",
-      "helperOff": "Vous seul voyez ce profil riche tant que vous ne le partagez pas.",
+      "helperOn": "Votre nom, votre portrait, votre bio et vos résultats vérifiés pour les exercices publiés sont visibles des autres membres. Vos réponses et le détail de vos séances restent privés.",
+      "helperOff": "Votre profil et vos résultats ne figurent pas au classement.",
       "linkLabel": "Lien partageable",
       "copyLink": "Copier le lien",
       "copied": "Copié !",
       "copyError": "Erreur de copie",
-      "privateHint": "Gardez votre progression discrète jusqu'à être prêt à la montrer."
+      "privateHint": "Gardez votre progression discrète jusqu'à être prêt à la montrer.",
+      "unsaved": "Enregistrez votre profil pour modifier sa visibilité."
     },
     "insights": {
       "title": "Analyse de performance",
@@ -590,8 +591,8 @@
     },
     "insights": {
       "title": "Analyse publique",
-      "subtitle": "Activité en temps réel sur les tâches et minijeux.",
-      "empty": "Ce joueur doit encore pratiquer pour afficher des insights.",
+      "subtitle": "Seuls les retours vérifiés sur des exercices publiés sont inclus. Les réponses privées et les parties sont exclues.",
+      "empty": "Pas encore de résultats vérifiés à afficher.",
       "summary": {
         "averageScore": "Score moyen",
         "averageScoreHelper": "Dernières tentatives",

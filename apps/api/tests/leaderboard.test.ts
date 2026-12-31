@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import Database from "better-sqlite3";
+import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import { attempts, tasks, users } from "../src/db/schema";
 import {
@@ -275,4 +276,26 @@ test("fetchUserProfileStats ignores local scores that share a trusted completion
   assert.equal(stats.average_score, 3);
   assert.equal(stats.tasks_played, 2);
   assert.equal(stats.last_active_at, 220);
+});
+
+test("private learners are excluded before ranking and no email fallback is exposed", async () => {
+  const db = await seedBaseData();
+  await db
+    .update(users)
+    .set({ is_profile_public: false })
+    .where(eq(users.id, "user-1"));
+  await db
+    .update(users)
+    .set({ display_name: " " })
+    .where(eq(users.id, "user-2"));
+  const entries = await fetchLeaderboardEntries(db, {
+    tags: [],
+    skillDomain: null,
+    language: null,
+    limit: 1,
+  });
+  assert.equal(entries.length, 1);
+  assert.equal(entries[0].user_id, "user-2");
+  assert.equal(entries[0].display_name, "Anonymous");
+  assert.doesNotMatch(JSON.stringify(entries), /alpha|beta|@/);
 });

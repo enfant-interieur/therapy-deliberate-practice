@@ -11,7 +11,13 @@ import { fileURLToPath } from "node:url";
 import { eq } from "drizzle-orm";
 import { createApiApp } from "../src/app";
 import { ensureSchema } from "../src/db/init";
-import { users } from "../src/db/schema";
+import {
+  users,
+  tasks,
+  taskExamples,
+  attempts,
+  minigameSessions,
+} from "../src/db/schema";
 import { createSqliteDb } from "../src/db/sqlite";
 import { resolveEnv } from "../src/env";
 
@@ -146,6 +152,102 @@ test("profile routes enforce ownership and validation and persist a save across 
       .where(eq(users.id, "other-user"));
     assert.equal(other[0]?.display_name, "Other user");
     assert.equal(other[0]?.bio, "Must remain unchanged.");
+
+    const viewer = await authHeaders(db, "other-user");
+    const path = "/api/v1/profiles/profile-owner";
+    assert.equal((await app.request(path, { headers: viewer })).status, 403);
+    const newcomer = await authHeaders(db, "new-learner");
+    const newcomerRecord = await app.request("/api/v1/me", {
+      headers: newcomer,
+    });
+    assert.equal((await newcomerRecord.json()).is_profile_public, false);
+    await db
+      .update(users)
+      .set({ is_profile_public: true })
+      .where(eq(users.id, "profile-owner"));
+    for (const [index, kind] of ["shared", "local", "unpublished"].entries()) {
+      await db.insert(tasks).values({
+        id: kind,
+        slug: kind,
+        title: kind,
+        description: kind,
+        skill_domain: kind,
+        base_difficulty: 3,
+        is_published: kind !== "unpublished",
+        tags: [kind],
+        created_at: now,
+        updated_at: now,
+      });
+      await db.insert(taskExamples).values({
+        id: kind,
+        task_id: kind,
+        patient_text: "private cue",
+        difficulty: 3,
+        created_at: now,
+        updated_at: now,
+      });
+      await db.insert(attempts).values({
+        id: kind,
+        user_id: "profile-owner",
+        task_id: kind,
+        example_id: kind,
+        started_at: now,
+        completed_at: now + 100 + index,
+        transcript: "private reply",
+        evaluation: {},
+        overall_score: index + 1,
+        overall_pass: false,
+        score_trust: kind === "local" ? "local_unverified" : "cloud_trusted",
+      });
+    }
+    await db.insert(minigameSessions).values({
+      id: "private-session",
+      user_id: "profile-owner",
+      game_type: "ffa",
+      visibility_mode: "private",
+      task_selection: {},
+      settings: {},
+      created_at: now,
+    });
+    const personal = await app.request(path + "?view=personal", {
+      headers: ownerHeaders,
+    });
+    assert.equal(personal.status, 200);
+    const ownerInsights = (await personal.json()).profile.insights;
+    assert.equal(ownerInsights.practice_summary.total_attempts, 3);
+    assert.equal(
+      ownerInsights.minigame_summary.recent_sessions[0].session_id,
+      "private-session",
+    );
+    for (const headers of [viewer, ownerHeaders]) {
+      const shared = await app.request(
+        path + (headers === viewer ? "?view=personal" : ""),
+        { headers },
+      );
+      assert.equal(shared.status, 200);
+      const payload = await shared.json();
+      assert.equal(payload.profile.insights.practice_summary.total_attempts, 1);
+      assert.equal(
+        payload.profile.insights.minigame_summary.recent_sessions.length,
+        0,
+      );
+      assert.deepEqual(payload.profile.insights.skill_domain_breakdown, [
+        { label: "shared", average_score: 1, attempts: 1 },
+      ]);
+      assert.equal(payload.profile.stats.average_score, 1);
+      assert.doesNotMatch(
+        JSON.stringify(payload),
+        /private-session|private cue|private reply|unpublished|@example/,
+      );
+    }
+    await db
+      .update(users)
+      .set({ is_profile_public: false })
+      .where(eq(users.id, "profile-owner"));
+    assert.equal(
+      (await app.request(path + "?view=personal", { headers: viewer })).status,
+      403,
+    );
   } finally {
     await rm(tempDirectory, { recursive: true, force: true });
   }

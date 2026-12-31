@@ -757,11 +757,13 @@ test.describe("requirements-mapped learner routes", () => {
     let storedProfile = {
       display_name: "Dev User",
       bio: "Initial biography.",
+      is_profile_public: false,
     };
     await page.route("**/api/v1/me/profile", async (route) => {
       const body = route.request().postDataJSON() as {
         displayName: string;
         bio: string | null;
+        isPublicProfile: boolean;
       };
       if (shouldFail) {
         await fulfillJson(route, { error: "Temporary profile failure." }, 503);
@@ -770,6 +772,7 @@ test.describe("requirements-mapped learner routes", () => {
       storedProfile = {
         display_name: body.displayName,
         bio: body.bio ?? "",
+        is_profile_public: body.isPublicProfile,
       };
       await fulfillJson(route, { ok: true, ...storedProfile });
     });
@@ -789,6 +792,12 @@ test.describe("requirements-mapped learner routes", () => {
     const bio = page.getByLabel("Short bio");
     await displayName.fill("Edited learner");
     await bio.fill("Practising calm reflection.");
+    const visibility = page.getByRole("switch", {
+      name: "Toggle public profile visibility",
+    });
+    const share = page.getByRole("button", { name: "Copy link" });
+    await visibility.click();
+    await expect(share).toHaveCount(0);
     await page.getByRole("button", { name: "Save profile" }).click();
 
     await expect(
@@ -797,10 +806,17 @@ test.describe("requirements-mapped learner routes", () => {
     await expect(displayName).toHaveValue("Edited learner");
     await expect(bio).toHaveValue("Practising calm reflection.");
 
+    await expect(share).toHaveCount(0);
     shouldFail = false;
     await page.getByRole("button", { name: "Save profile" }).focus();
     await page.keyboard.press("Enter");
     await expect(page.getByText("Profile saved")).toBeVisible();
+    await expect(share).toBeVisible();
+    await visibility.click();
+    await expect(share).toHaveCount(0);
+    await page.getByRole("button", { name: "Save profile" }).click();
+    await expect(visibility).toHaveAttribute("aria-checked", "false");
+    await expect.poll(() => storedProfile.is_profile_public).toBe(false);
     await page.reload();
     await expect(displayName).toHaveValue("Edited learner");
     await expect(bio).toHaveValue("Practising calm reflection.");

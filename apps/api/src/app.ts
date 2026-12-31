@@ -1244,7 +1244,9 @@ export const createApiApp = ({
 
     const [stats, insights] = await Promise.all([
       fetchUserProfileStats(db, row.id),
-      fetchProfileInsights(db, row.id),
+      fetchProfileInsights(db, row.id,
+        user.id === row.id && c.req.query("view") === "personal" ? "personal" : "shared"
+      ),
     ]);
     log.info("Public profile fetched");
 

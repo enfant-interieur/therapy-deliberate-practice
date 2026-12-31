@@ -41,25 +41,8 @@ const buildTaskFilters = (query: LeaderboardQuery) => {
   return filters;
 };
 
-export const buildDisplayName = (
-  displayName: string | null,
-  email: string | null,
-) => {
-  if (displayName && displayName.trim()) {
-    return displayName.trim();
-  }
-  if (!email) {
-    return "Anonymous";
-  }
-  const [prefix, domain] = email.split("@");
-  if (!domain) {
-    return prefix || "Anonymous";
-  }
-  if (prefix.length >= 3) {
-    return prefix;
-  }
-  return `${prefix.padEnd(3, "*")}@${domain}`;
-};
+// A public nickname must never be derived from account credentials.
+const buildDisplayName = (name: string | null) => name?.trim() || "Anonymous";
 
 export const fetchLeaderboardEntries = async (
   db: ApiDatabase,
@@ -129,7 +112,6 @@ export const fetchLeaderboardEntries = async (
   const rows = await db
     .select({
       user_id: latestAttempts.user_id,
-      email: users.email,
       display_name: users.display_name,
       score: averageScore.as("score"),
       played: playedCount.as("played"),
@@ -137,13 +119,14 @@ export const fetchLeaderboardEntries = async (
     })
     .from(latestAttempts)
     .innerJoin(users, eq(users.id, latestAttempts.user_id))
-    .groupBy(latestAttempts.user_id, users.email, users.display_name)
+    .where(eq(users.is_profile_public, true))
+    .groupBy(latestAttempts.user_id, users.display_name)
     .orderBy(desc(averageScore), desc(playedCount), desc(lastActive))
     .limit(query.limit);
 
   return rows.map((row) => ({
     user_id: row.user_id,
-    display_name: buildDisplayName(row.display_name, row.email),
+    display_name: buildDisplayName(row.display_name),
     score: Number(row.score ?? 0),
     played: Number(row.played ?? 0),
     last_active_at: row.last_active_at ?? null,

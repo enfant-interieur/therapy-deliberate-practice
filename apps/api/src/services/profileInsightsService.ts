@@ -367,6 +367,7 @@ const buildMinigameSummary = (
 export const fetchProfileInsights = async (
   db: ApiDatabase,
   userId: string,
+  view: "personal" | "shared",
 ): Promise<ProfileInsights> => {
   const attemptRows = await db
     .select({
@@ -380,10 +381,64 @@ export const fetchProfileInsights = async (
     })
     .from(attempts)
     .innerJoin(tasks, eq(tasks.id, attempts.task_id))
-    .innerJoin(taskExamples, eq(taskExamples.id, attempts.example_id))
-    .where(and(eq(attempts.user_id, userId), isNotNull(attempts.completed_at)))
+    .innerJoin(
+      taskExamples,
+      and(
+        eq(taskExamples.id, attempts.example_id),
+        eq(taskExamples.task_id, attempts.task_id),
+      ),
+    )
+    .where(
+      and(
+        eq(attempts.user_id, userId),
+        isNotNull(attempts.completed_at),
+        isNotNull(attempts.overall_score),
+        view === "shared"
+          ? and(
+              eq(tasks.is_published, true),
+              eq(attempts.score_trust, "cloud_trusted"),
+            )
+          : undefined,
+      ),
+    )
     .orderBy(desc(attempts.completed_at))
     .limit(2000);
+
+  // Never load session history for a shared profile. Derive its aggregate
+  // session count and duration from eligible practice attempts only.
+  const breakdown = {
+    score_trend: buildScoreTrend(attemptRows),
+    skill_domain_breakdown: buildAverageBreakdown(
+      attemptRows,
+      (row) => row.skill_domain,
+    ).slice(0, 6),
+    tag_breakdown: buildTagBreakdown(attemptRows),
+    difficulty_mix: buildDifficultyMix(attemptRows),
+  };
+  if (view === "shared") {
+    const sessions = new Map<string, PracticeSessionRow>();
+    for (const {
+      session_id: id,
+      started_at: start,
+      completed_at: end,
+    } of attemptRows) {
+      if (!id || !end) continue;
+      const row = sessions.get(id);
+      sessions.set(id, {
+        id,
+        created_at: Math.min(row?.created_at ?? start, start),
+        ended_at: Math.max(row?.ended_at ?? end, end),
+      });
+    }
+    return {
+      ...breakdown,
+      practice_summary: buildPracticeSummary(
+        attemptRows,
+        Array.from(sessions.values()),
+      ),
+      minigame_summary: buildMinigameSummary([], [], []),
+    };
+  }
 
   const practiceRows = await db
     .select({
@@ -442,13 +497,7 @@ export const fetchProfileInsights = async (
     : [];
 
   return {
-    score_trend: buildScoreTrend(attemptRows),
-    skill_domain_breakdown: buildAverageBreakdown(
-      attemptRows,
-      (row) => row.skill_domain,
-    ).slice(0, 6),
-    tag_breakdown: buildTagBreakdown(attemptRows),
-    difficulty_mix: buildDifficultyMix(attemptRows),
+    ...breakdown,
     practice_summary: buildPracticeSummary(attemptRows, practiceRows),
     minigame_summary: buildMinigameSummary(
       minigameSessionsRows,
