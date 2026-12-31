@@ -39,6 +39,7 @@ import {
 import { Tooltip } from "./Tooltip";
 import { Drawer } from "./Drawer";
 import { useMediaQuery } from "../hooks/useMediaQuery";
+import { learningReturn } from "../practice/learningReturn";
 import { practiceTaskId } from "../utils/exerciseDestination";
 import { safeInternalReturnTo } from "../utils/safeReturnTo";
 
@@ -200,7 +201,15 @@ export const AppShell = () => {
     if (settings.aiMode === STUDIO_CREDITS_MODE) {
       const task = practiceTaskId(location.pathname);
       navigate("/credits", {
-        state: task ? { practicePath: "/practice/" + task } : null,
+        state: task
+          ? {
+              practicePath: "/practice/" + task,
+              learningReturn: learningReturn(
+                location.state,
+                new URLSearchParams(location.search),
+              )?.path,
+            }
+          : null,
       });
     }
   };

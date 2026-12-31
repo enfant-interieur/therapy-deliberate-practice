@@ -1,6 +1,7 @@
 import { Fragment, type PropsWithChildren } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { signInDestination } from "../practice/learningReturn";
 import { useAppSelector } from "../store/hooks";
 
 export const UserRouteGuard = ({ children }: PropsWithChildren) => {
@@ -19,7 +20,7 @@ export const UserRouteGuard = ({ children }: PropsWithChildren) => {
   }
 
   if (!isAuthenticated) {
-    const returnTo = `${location.pathname}${location.search}`;
+    const returnTo = signInDestination(location);
     return (
       <Navigate
         to={`/login?returnTo=${encodeURIComponent(returnTo)}`}

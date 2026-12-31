@@ -1,4 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { learningReturn } from "../practice/learningReturn";
 import { practiceTaskId } from "../utils/exerciseDestination";
 import { Link, Navigate, useLocation, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -202,7 +203,11 @@ const AccountCredits = () => {
   return (
     <div className="credit-page">
       {selected && (
-        <Link className="credit-return mr-5" to={"/practice/" + selected}>
+        <Link
+          className="credit-return mr-5"
+          to={"/practice/" + selected}
+          state={{ learningReturn: learningReturn(state)?.path }}
+        >
           {t("firstPractice.returnPractice")}
         </Link>
       )}

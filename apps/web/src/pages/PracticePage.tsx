@@ -128,7 +128,7 @@ export const PracticePage = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedSessionId = searchParams.get("session");
   const location = useLocation();
-  const origin = learningReturn(location.state);
+  const origin = learningReturn(location.state, searchParams);
   const {
     currentData: task,
     isError: taskError,
@@ -599,7 +599,10 @@ export const PracticePage = () => {
       if (requestedSessionId) {
         const params = new URLSearchParams(searchParams);
         params.delete("session");
-        setSearchParams(params, { replace: true });
+        setSearchParams(params, {
+          replace: true,
+          state: { learningReturn: origin?.path },
+        });
       }
       dispatch(resetSessionState());
       dispatch(
@@ -620,6 +623,7 @@ export const PracticePage = () => {
     userId,
     searchParams,
     setSearchParams,
+    origin?.path,
     requestedSessionId,
     refetchSessions,
     resetSessionUI,
@@ -2268,7 +2272,10 @@ export const PracticePage = () => {
                         ) {
                           const nextParams = new URLSearchParams(searchParams);
                           nextParams.set("session", session.id);
-                          setSearchParams(nextParams, { replace: true });
+                          setSearchParams(nextParams, {
+                            replace: true,
+                            state: { learningReturn: origin?.path },
+                          });
                         }
                         loadSession(session);
                       }}

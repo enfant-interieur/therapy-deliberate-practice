@@ -84,7 +84,7 @@ async function catalogue(page: Page) {
     );
 }
 async function account(page: Page, overrides: Partial<PracticePlan> = {}) {
-  await installAuthenticatedBrowser(page, { hasOpenAiKey: true });
+  const auth = await installAuthenticatedBrowser(page, { hasOpenAiKey: true });
   await catalogue(page);
   let plan: PracticePlan = {
     revision: 0,
@@ -117,6 +117,7 @@ async function account(page: Page, overrides: Partial<PracticePlan> = {}) {
     fulfillJson(route, [attempt("a", 4)]),
   );
   return {
+    auth,
     current: () => plan,
     reads: () => reads,
     writes: () => writes,
@@ -595,12 +596,9 @@ test("a keyboard user can explore a long exercise and reach history through the 
   await expect(page).toHaveURL(/\/history$/);
 });
 
-test("starting from the plan opens one fresh session if the most recent one is finished", async ({
-  page,
-}) => {
-  await account(page, { queue: ["task-0"] });
+async function completedExercise(page: Page, taskId: string) {
   const cue = {
-    task_id: "task-0",
+    task_id: taskId,
     example_id: "old",
     session_item_id: "old-item",
     patient_text: "An old prompt.",
@@ -647,15 +645,54 @@ test("starting from the plan opens one fresh session if the most recent one is f
   await page.route("**/api/v1/sessions/*/attempts", (route) =>
     fulfillJson(route, []),
   );
+  return () => starts;
+}
+
+test("a guest signing in from today's exercise starts a fresh round and can get back to Today", async ({
+  page,
+}) => {
+  const { auth } = await account(page);
+  auth.setAuthenticated(false);
+  await page.route("**/api/auth/sign-in/email", (route) => {
+    auth.setAuthenticated(true);
+    return fulfillJson(route, {
+      user: auth.getSession()!.user,
+      token: "synthetic",
+    });
+  });
+  await page.goto("/today");
+  const start = link(page, "Practice today’s exercise");
+  const taskId = (await start.getAttribute("href"))!.split("/").at(-1)!;
+  const starts = await completedExercise(page, taskId);
+  await start.click();
+  await expect(page).toHaveURL(/\/login\?returnTo=/);
+  expect(new URL(page.url()).searchParams.get("returnTo")).toBe(
+    "/practice/" + taskId + "?from=today",
+  );
+  await page.getByLabel("Email", { exact: true }).fill("learner@example.com");
+  await page
+    .getByLabel("Password", { exact: true })
+    .fill("synthetic passphrase");
+  await button(page, "Sign in").click();
+  await expect(page.getByText("A fresh prompt.").first()).toBeVisible();
+  expect(starts()).toBe(1);
+  await page.locator(".practice-page a[href='/today']").click();
+  await expect(page).toHaveURL(/\/today$/);
+});
+test("starting from the plan opens one fresh session if the most recent one is finished", async ({
+  page,
+}) => {
+  await account(page, { queue: ["task-0"] });
+  const starts = await completedExercise(page, "task-0");
   await page.goto("/plan#queue");
   await link(page, "Start next exercise").click();
   await expect(page.getByText("A fresh prompt.").first()).toBeVisible();
-  expect(starts).toBe(1);
+  expect(starts()).toBe(1);
   await page.locator(".practice-page a[href='/plan#queue']").click();
   await expect(page.locator("#queue")).toBeInViewport();
   await link(page, "Start next exercise").click();
   await expect(page.getByText("A fresh prompt.").first()).toBeVisible();
-  expect(starts).toBe(1);
+  expect(starts()).toBe(1);
 });
 
 const insights = {

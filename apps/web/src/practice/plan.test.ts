@@ -9,7 +9,11 @@ import {
   weekProgress,
 } from "./schedule";
 import { inLanguage, practicePaths } from "./catalogue";
-import { learningReturn, retryTarget } from "./learningReturn";
+import {
+  learningReturn,
+  retryTarget,
+  signInDestination,
+} from "./learningReturn";
 import {
   chronological,
   compatible,
@@ -203,6 +207,38 @@ describe("comparison context", () => {
     ).toBeUndefined();
     expect(
       retryTarget(state, "second", "second", [{ id: "other" }]),
+    ).toBeUndefined();
+  });
+  it("keeps public practice origins through sign-in without including private state", () => {
+    const pathname = "/practice/published";
+    const destination = (learningReturn: string) =>
+      signInDestination({
+        pathname,
+        search: "",
+        state: {
+          learningReturn,
+          retry: { session: "private", criterion: "focus" },
+        },
+      });
+    for (const path of ["/today", "/paths", "/paths/schema"]) {
+      const url = new URL(destination(path), "https://example.com");
+      expect(url.searchParams.size).toBe(1);
+      expect(learningReturn(null, url.searchParams)?.path).toBe(path);
+    }
+    for (const path of [
+      "/history",
+      "/plan#queue",
+      "//example.com",
+      "/paths/../login",
+      "/today?token=x",
+    ]) {
+      expect(destination(path)).toBe(pathname);
+      expect(
+        learningReturn(null, new URLSearchParams({ from: path.slice(1) })),
+      ).toBeUndefined();
+    }
+    expect(
+      learningReturn(null, new URLSearchParams("from=today&from=paths")),
     ).toBeUndefined();
   });
   it("only links back to known plan, path or history locations", () => {
