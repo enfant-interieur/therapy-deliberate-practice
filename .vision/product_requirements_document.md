@@ -2,7 +2,7 @@
 
 ## Purpose and scope
 
-Therapy Deliberate Practice Studio must support published-task discovery, spoken or typed attempts, structured evaluation, progress review, minigames, administration, and an optional on-device inference path. These requirements govern product behavior and evidence. They do not by themselves authorize deployment, release publication, tags, signing, notarization, Cloudflare mutations, or store submission.
+Quoti Therapy must support published-task discovery, spoken or typed attempts, structured evaluation, progress review, minigames, administration, and an optional on-device inference path. These requirements govern product behavior and evidence. They do not by themselves authorize deployment, release publication, tags, signing, notarization, Cloudflare mutations, or store submission.
 
 ## Learner practice and evaluation
 
@@ -36,7 +36,9 @@ The guided personal key flow checks OpenAI project access to the Studio's analys
 
 Practice and minigame sessions must restore partial progress safely, handle stale or corrupt state without trapping the learner, reject cross-user access, prevent duplicate completion, preserve recoverable drafts after failures, and delete only the selected owned session after confirmation.
 
-Users must be able to update their own profile with validation and recoverable failure behavior. Public profiles must expose only intended public information.
+Users must be able to update their own profile with validation and recoverable failure behavior. New profiles start private. Sharing is opt-in, respects existing choices and excludes private attempts, unverified local scores, account email addresses, saved exercises, goals, queues and minigame history. Public aggregates use only trusted evaluations on published exercises.
+
+Learners can discover a daily exercise or a practice path in their language without signing in. Private study plans support bookmarks, an ordered queue, spaced review, a weekly goal and an optional Quoti portrait. Updates must preserve ownership and detect conflicting revisions. A portrait change must preserve unsaved profile edits. The learner can compare rubric feedback and retry one available prompt with a selected criterion. Numerical changes require a matching prompt, difficulty and evaluation provenance. These actions leave the existing consent and charging rules in place.
 
 Authorized administrators must be able to create, parse, import, edit, translate, duplicate, reorder, publish, bulk-manage, and delete tasks, authors, criteria, patient examples, and interaction examples. Production queue-based parsing and patient-audio generation must remain non-blocking and observable. Source parsing must reject forbidden destinations and redirects, enforce bounded time and bytes, validate content type, and preserve editable work after failure. Non-administrators must be rejected by the server.
 

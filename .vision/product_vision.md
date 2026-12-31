@@ -2,7 +2,7 @@
 
 ## The experience
 
-Therapy Deliberate Practice Studio should feel like a focused rehearsal room. The learner sees one meaningful clinical communication problem at a time, understands the skill being practised, responds in their own words, and receives feedback that identifies observable strengths and a manageable next improvement. Recording state, model choice, and infrastructure should support this experience rather than dominate it.
+Quoti Therapy should feel like a focused rehearsal room. The learner sees one meaningful clinical communication problem at a time, understands the skill being practised, responds in their own words, and receives feedback that identifies observable strengths and a manageable next improvement. Recording state, model choice, and infrastructure should support this experience rather than dominate it.
 
 The application supports English and French. Loading, empty, offline, permission-denied, model-downloading, queue-processing, and failed-evaluation states need purposeful guidance rather than context-free spinners or raw technical errors.
 
@@ -24,6 +24,8 @@ The library also offers a public **3D rehearsal**. Each fictional patient tells 
 
 The **minigame hub and live game views** provide faster free-for-all and team practice while retaining the same input, evaluation, trust, ownership, and recovery semantics. Desktop and mobile layouts are equally supported. A result must bind to the correct round and player exactly once.
 
+**Today, Practice paths and My practice** connect published exercises to a routine. Learners can start with a suggested exercise or choose their own sequence, set an optional weekly goal and revisit a skill after a short interval. Comparing feedback and retrying one prompt should feel like part of the same routine. The learner decides whether to share a profile. Their saved exercises, queue, goals, practice replies and hosted games stay private.
+
 The **history, profile, public profile, and leaderboard views** help learners review progress without blurring private feedback and public comparison. Public rankings use only eligible trusted data and explain exclusions clearly.
 
 The **settings and help areas** explain cloud/local choices, privacy, retention, pairing, supported platforms, installer availability, model size and compatibility, and recovery. They must never present unsigned workflow artifacts as a public release.
@@ -42,7 +44,7 @@ For local speech, the browser sends captured audio directly to the gateway. For 
 
 ## Visual and interaction direction
 
-The visual system should feel steady and humane: aubergine and midnight-blue backgrounds, warm porcelain text, apricot primary actions, lavender controls, muted gold labels and open geometric artwork, editorial headings, consistent cards and controls, clear hierarchy, and enough spacing for therapy content to breathe. A learner can see the progression from choosing a skill, through rehearsal, to reflection. Status uses words and iconography as well as colour. Primary actions are obvious, while destructive actions are separated and confirmed.
+The visual system shares QuotiLearn’s paper tones, expressive editorial headings and plum controls. A red panda and illustrated portraits welcome learners. The artwork evokes a place to rehearse, with clear space for the words and a quieter palette in night mode. Inside the 3D rehearsal, the fictional speaker and their surroundings take centre stage. Avoid scoring reactions from the mascot. The learner can see the progression from choosing a skill through rehearsal to reflection. Status uses words and iconography as well as colour. Destructive actions remain separate and confirmed.
 
 Decorative artwork may use subtle progressive scroll parallax on supported desktop browsers. It remains static for reduced motion, touch devices and unsupported browsers. Motion explains state rather than decorating delay and respects reduced-motion preferences. Responsive layouts are designed for touch and narrow screens in the same pass as desktop layouts. Long model names, translations, logs, queue states, and error messages wrap without breaking the interface.
 

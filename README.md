@@ -1,10 +1,14 @@
-# Therapy Deliberate Practice Studio
+# Quoti Therapy
 
-Therapy Deliberate Practice Studio helps psychotherapy trainees practise specific communication skills, record or type a response, and review structured feedback. The repository also contains an optional desktop Local Runtime Suite for running speech and language models on the learner's computer.
+Quoti Therapy helps psychotherapy trainees practise specific communication skills, record or type a response, and review structured feedback. The repository also contains an optional desktop Local Runtime Suite for running speech and language models on the learner's computer.
+
+This is the existing Therapy Deliberate Practice application. Its repository, deployment identifiers, domain and account system stay the same. See the [Quoti Therapy guide](docs/quoti-therapy.md) for the ten practice improvements, artwork sources, data boundaries, migration and local release checks.
 
 ## Starting and resuming practice
 
 Choose **Try 3D practice** from the library for a short rehearsal without an account. Select a fictional patient, listen to their story in English or French and try a response aloud or in writing. You can hide the prompt, reveal an example and compare two versions of your response. Choose **Follow-up** for the next part of the story. It is scripted in advance and has its own response space. Written drafts clear when you leave the rehearsal. This activity uses no microphone, grading service or credits.
+
+Choose **Today’s exercise** for a daily prompt, follow an ordered **Practice path** or browse the library. In **My practice**, save exercises, arrange a queue, set a weekly response goal and see when to practise again. **History** lets you compare two attempts or retry one prompt with a specific criterion in mind. **Profile** includes optional Quoti portraits and interactive progress charts.
 
 Choose an exercise from the library or try its suggestion in your interface language. When you start from an exercise, its name stays visible through account creation and setup. The confirmation link carries the public exercise path so you can open it in another browser and sign in there. Private session information stays out of that link. You can also create an account first and choose an exercise after signing in.
 

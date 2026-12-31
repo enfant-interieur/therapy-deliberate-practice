@@ -2,9 +2,11 @@
 
 ## Executive summary
 
-Therapy Deliberate Practice Studio helps psychotherapy trainees and clinicians rehearse specific communication skills, receive structured feedback, and observe progress over time. It is an educational training product, not a diagnostic tool and not a replacement for supervision. The central product promise is that a learner can move from choosing a skill to completing a realistic spoken or typed response and understanding the feedback without having to understand the application's infrastructure.
+Quoti Therapy helps psychotherapy trainees and clinicians rehearse specific communication skills, receive structured feedback, and observe progress over time. It is an educational training product, not a diagnostic tool and not a replacement for supervision. The central product promise is that a learner can move from choosing a skill to completing a realistic spoken or typed response and understanding the feedback without having to understand the application's infrastructure.
 
 The product supports two artificial-intelligence paths. The setup dialog guides learners to OpenAI through the Studio's configured server connection, an encrypted personal OpenAI project key, or a local pairing. Local mode uses a separately installed desktop application and a loopback gateway on the learner's own computer. Local speech and language-model content must travel directly between the browser and that gateway; the hosted Cloudflare Worker cannot reach a user's `127.0.0.1`. Cloud services may prepare authenticated task context and persist a learner's locally produced result, but locally produced evaluations must be visibly marked as unverified and excluded from public comparisons.
+
+Quoti Therapy evolves the same Therapy Deliberate Practice application. Keep existing account identities, cloud resources, repository and desktop integration intact. QuotiLearn and QuotiPsy provide the family typography, visual references and portraits. A learner can try an anonymous rehearsal, choose a published exercise or return to a private plan. The brand and illustration system should support a thoughtful tone during difficult conversations.
 
 ## People, outcomes, and concepts
 
@@ -26,7 +28,7 @@ A **model catalog entry** is an executable contract. It identifies a real adapte
 
 ## Current and canonical stack
 
-The production source uses Node.js 24 LTS and npm 11; React 19.2.8; React Router 7.18.7; TypeScript 6.0.3; Vite 8.3.5; Redux Toolkit 2.12; Zod 4.6.7; PixiJS 8.19; Three.js 0.186.0; Better Auth 1.7.32; Vitest 4.1.10; Playwright; Hono 4.13.12; and Drizzle ORM 0.45.2. These versions are declared by the production manifests and resolved through the root lockfile. The browser uses semantic HTML, Tailwind CSS and a shared studio visual system. The hosted runtime is Cloudflare Workers with static assets, D1, R2 and Queues. Development and deterministic API tests use SQLite.
+The production source uses Node.js 24 LTS with npm 11, React 19.2.8, React Router 7.18.7, TypeScript 6.0.3, Vite 8.3.8, Redux Toolkit 2.12, Zod 4.6.7, PixiJS 8.19, Three.js 0.186.0, Better Auth 1.7.32, i18next 26.7.2, Vitest 4.1.12, Playwright 1.62.0, Hono 4.13.28 and Drizzle ORM 0.45.2. The root lockfile records the resolved versions. The browser uses semantic HTML, Tailwind CSS, native SVG charts and shared Quoti colours for both themes. The hosted runtime is Cloudflare Workers with static assets, D1, R2 and Queues. Development and deterministic API tests use SQLite and a local D1 emulator.
 
 The opt-in patient view uses Three.js 0.186.0 with WebGL 2, one selected Meshopt-compressed glTF full-body character at a time, textured furniture, depth-mapped WebP scenery and an HTML still fallback. The six characters share a speech rig with individual geometry, materials and fitting data generated offline. A second, out-of-focus listener mesh can establish the viewing angle. Blender provides an editable offline version with matching cameras and linked actions. The browser combines local Web Audio measurements of the patient audio bank, a compact quantized speech classifier trained offline on synthetic clips and English or French pronunciation cues. The native player’s clock controls articulation and posture. The visual scene never opens a microphone, sends prompts for analysis or controls whether an attempt can proceed.
 
