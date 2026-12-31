@@ -743,6 +743,39 @@ test("3D loads the model alongside the renderer only on request and cancels on e
   );
 });
 
+test("French sign-in and family navigation fit even while a wider fallback font is in use", async ({
+  page,
+}) => {
+  await installAnonymousBrowser(page);
+  await routes(page);
+  await page.addInitScript(() => localStorage.setItem("i18nextLng", "fr"));
+  await page.goto("/");
+  // Wider glyphs can push the last tap target past the viewport while fonts swap.
+  await page.addStyleTag({
+    content: ".studio-brand, .qt-login { letter-spacing: .06em !important }",
+  });
+  const login = link(page, "Se connecter");
+  const menu = button(page, "Menu");
+  for (const width of [320, 345, 360, 375, 390, 428, 450]) {
+    await page.setViewportSize({ width, height: 850 });
+    await expect(menu).toBeVisible();
+    await expect(login).toBeVisible();
+    await expect(menu).toBeInViewport({ ratio: 1 });
+    await fit(page);
+  }
+  await page.setViewportSize({ width: 320, height: 760 });
+  await menu.click();
+  const drawer = page.getByRole("dialog");
+  await expect(
+    drawer.getByRole("link", { name: "Ma pratique" }),
+  ).toHaveAttribute("href", "/plan");
+  await expect(
+    drawer.getByRole("link", { name: /QuotiLearn/ }),
+  ).toHaveAttribute("href", "https://quotilearn.com/");
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeFocused();
+});
+
 for (const lang of ["en", "fr"]) {
   test(
     "guided sample is private, keyboard accessible and optional in " + lang,
