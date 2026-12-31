@@ -13,9 +13,9 @@ import {
   api,
   useCreateStudioCreditCheckoutMutation,
   useGetMeSettingsQuery,
-  useGetStudioCreditsQuery,
 } from "../store/api";
 import { useAppDispatch, useAppSelector } from "../store/hooks";
+import { useCreditWallet } from "../credits/useCreditWallet";
 import { CreditTokenStack } from "../credits/CreditTokenStack";
 import {
   formatCreditDollars,
@@ -27,10 +27,16 @@ import "../credits/PracticeCredits.css";
 export const PracticeCreditsPage = () => {
   const sessionId = useAppSelector((state) => state.auth.sessionId);
   const location = useLocation();
-  return <AccountCredits key={JSON.stringify([sessionId, location.key])} />;
+  const owner = useAppSelector((state) => state.auth.userId);
+  return owner ? (
+    <AccountCredits
+      key={JSON.stringify([owner, sessionId, location.key])}
+      owner={owner}
+    />
+  ) : null;
 };
 
-const AccountCredits = () => {
+const AccountCredits = ({ owner }: { owner: string }) => {
   const { t, i18n } = useTranslation();
   const language = i18n.language;
   const dispatch = useAppDispatch();
@@ -49,17 +55,19 @@ const AccountCredits = () => {
     Boolean(settings.studioCreditsAvailable);
   const {
     currentData: wallet,
+    error: walletError,
     isError,
     isFetching,
     refetch,
-  } = useGetStudioCreditsQuery(order ? { order } : undefined, {
-    skip: !selectedMode,
-  });
+  } = useCreditWallet({ order, enabled: selectedMode });
   const [checkoutMutation] = useCreateStudioCreditCheckoutMutation();
   const [checkoutLoading, setCheckoutLoading] = useState(false);
   const [checkoutLink, setCheckoutLink] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<CreditPackId>("essential");
   const [checkoutIssue, setCheckoutIssue] = useState<string | null>(null);
+  const accountChanged =
+    checkoutIssue === "credits.accountChanged" ||
+    readCreditError(walletError) === "CREDIT_ACCOUNT_CHANGED";
   const pending = useRef<CreditCheckoutRequest | null>(null);
   const busy = useRef(false);
   const activeRequest = useRef<AbortController | null>(null);
@@ -93,7 +101,7 @@ const AccountCredits = () => {
     return () => {
       activeRequest.current?.abort();
     };
-  }, [selectedMode]);
+  }, [selectedMode, accountChanged]);
 
   useEffect(() => {
     const unlockOnRestore = (event: PageTransitionEvent) => {
@@ -111,6 +119,21 @@ const AccountCredits = () => {
   if (!settings && loadingSettings)
     return <p role="status">{t("credits.loading")}</p>;
   if (!selectedMode) return <Navigate replace to="/settings" />;
+  if (accountChanged) {
+    return (
+      <div className="credit-page">
+        <h1>{t("credits.title")}</h1>
+        <p role="alert">{t("credits.accountChanged")}</p>
+        <button
+          className="min-h-11 underline"
+          type="button"
+          onClick={() => window.location.reload()}
+        >
+          {t("credits.reload")}
+        </button>
+      </div>
+    );
+  }
   if (!wallet || isError) {
     return (
       <div className="credit-page">
@@ -179,10 +202,11 @@ const AccountCredits = () => {
     pending.current = request;
     let checkoutOpened = false;
     try {
-      const result = await checkoutMutation(request).unwrap();
+      const result = await checkoutMutation({ owner, body: request }).unwrap();
       if (requestScope.signal.aborted) return;
       const url = new URL(result.checkoutUrl);
       if (
+        result.orderId !== request.orderId ||
         url.origin !== "https://checkout.stripe.com" ||
         url.username ||
         url.password
@@ -194,7 +218,14 @@ const AccountCredits = () => {
     } catch (error) {
       if (requestScope.signal.aborted) return;
       const code = readCreditError(error);
-      if (code === "CREDIT_PACK_CHANGED" || code === "CREDIT_CHECKOUT_PAUSED") {
+      if (code === "CREDIT_ACCOUNT_CHANGED") {
+        pending.current = null;
+        dispatch(api.util.invalidateTags(["StudioCredits"]));
+        setCheckoutIssue("credits.accountChanged");
+      } else if (
+        code === "CREDIT_PACK_CHANGED" ||
+        code === "CREDIT_CHECKOUT_PAUSED"
+      ) {
         pending.current = null;
         setCheckoutIssue(
           code === "CREDIT_PACK_CHANGED"

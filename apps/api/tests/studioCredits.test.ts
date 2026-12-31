@@ -348,12 +348,18 @@ const createHarness = async (
   const call = (
     route: string,
     body?: unknown,
-    options: { other?: boolean; method?: string } = {},
+    options: { other?: boolean; method?: string; owner?: string | null } = {},
   ) =>
     app.request(route, {
       method: options.method ?? (body ? "POST" : "GET"),
       headers: {
         ...(options.other ? otherHeaders : headers),
+        ...(route.startsWith("/api/v1/me/credits") && options.owner !== null
+          ? {
+              "X-Practice-Owner":
+                options.owner ?? (options.other ? "learner-2" : "learner-1"),
+            }
+          : {}),
         "Content-Type": "application/json",
       },
       body: body ? JSON.stringify(body) : undefined,
@@ -614,6 +620,38 @@ test("pausing purchases leaves signed payment confirmation and practice availabl
     200,
   );
   assert.equal(h.calls.evaluate, 1);
+});
+
+test("credit reads and checkout reject a missing or stale account before contacting Stripe", async (context) => {
+  const h = await createHarness(context);
+  assert.equal((await h.pick()).status, 200);
+  assert.equal((await h.pick(true)).status, 200);
+  for (const owner of [null, "learner-1"]) {
+    const options = { other: true, owner };
+    const summary = await h.call(
+      "/api/v1/me/credits?order=" + h.initialOrderId,
+      undefined,
+      options,
+    );
+    const checkout = await h.call(
+      "/api/v1/me/credits/checkout",
+      { ...essential, orderId: h.initialOrderId },
+      options,
+    );
+    for (const response of [summary, checkout]) {
+      assert.equal(response.status, 403);
+      assert.match(response.headers.get("cache-control") ?? "", /no-store/);
+      assert.deepEqual(await response.json(), {
+        code: "CREDIT_ACCOUNT_CHANGED",
+      });
+    }
+  }
+  assert.equal(h.calls.stripeCheckout, 0);
+  const own = await h.call("/api/v1/me/credits", undefined, { other: true });
+  assert.equal(own.status, 200);
+  assert.match(own.headers.get("cache-control") ?? "", /no-store/);
+  assert.equal((await h.checkout()).status, 200);
+  assert.equal(h.calls.stripeCheckout, 1);
 });
 
 test("signed checkout owns the purchase, tolerates duplicates and precedes one exact typed and spoken debit", async (context) => {

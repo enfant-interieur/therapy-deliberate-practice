@@ -428,12 +428,13 @@ export const api = createApi({
     }),
     getStudioCredits: builder.query<
       StudioCreditWallet,
-      { order?: string } | void
+      { owner: string; order?: string }
     >({
       queryFn: async (options, _api, _options, request) => {
         const result = await request({
           url: "/me/credits",
-          params: options?.order ? { order: options.order } : undefined,
+          headers: { "X-Practice-Owner": options.owner },
+          params: options.order ? { order: options.order } : undefined,
         });
         if (result.error) return { error: result.error };
         const wallet = studioCreditWalletSchema.safeParse(result.data);
@@ -442,12 +443,18 @@ export const api = createApi({
         return { data: wallet.data };
       },
       providesTags: ["StudioCredits"],
+      keepUnusedDataFor: 0,
     }),
     createStudioCreditCheckout: builder.mutation<
       { checkoutUrl: string; orderId: string },
-      CreditCheckoutRequest
+      { owner: string; body: CreditCheckoutRequest }
     >({
-      query: (body) => ({ url: "/me/credits/checkout", method: "POST", body }),
+      query: ({ owner, body }) => ({
+        url: "/me/credits/checkout",
+        method: "POST",
+        headers: { "X-Practice-Owner": owner },
+        body,
+      }),
     }),
     getMeSettings: builder.query<UserSettings, void>({
       query: () => "/me/settings",

@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { useGetStudioCreditsQuery } from "../store/api";
+import { useCreditWallet } from "./useCreditWallet";
 import {
   creditSprite,
   creditSpriteFallback,
@@ -10,7 +10,7 @@ import "./PracticeCredits.css";
 
 export const CreditBalanceLink = () => {
   const { t, i18n } = useTranslation();
-  const { currentData, isError } = useGetStudioCreditsQuery(undefined);
+  const { currentData, isError } = useCreditWallet({ refreshOnEntry: false });
   const wallet = isError ? undefined : currentData;
   const reserved = wallet && wallet.availableMicros < wallet.balanceMicros;
   const balance = wallet

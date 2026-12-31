@@ -2268,7 +2268,9 @@
     "coverageAudio_one": "{{count}} recording",
     "coverageAudio_other": "{{count}} recordings",
     "coverageTypedOnly": "At the maximum charge, your available credits cover {{typed}}. A recording requires {{minimum}} available credits.",
-    "belowMinimum": "You need at least {{typed}} available credits for a written response or {{audio}} for a recording."
+    "belowMinimum": "You need at least {{typed}} available credits for a written response or {{audio}} for a recording.",
+    "accountChanged": "The signed-in account changed. Reload this page and check the account before continuing.",
+    "reload": "Reload page"
   },
   "quoti": {
     "first": "Quoti",

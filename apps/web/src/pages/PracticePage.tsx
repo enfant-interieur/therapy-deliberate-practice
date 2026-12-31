@@ -1,3 +1,4 @@
+import { useCreditWallet } from "../credits/useCreditWallet";
 import { withLocalStorage } from "../utils/optionalStorage";
 import { PracticeTarget } from "../components/practice/PracticeTarget";
 import {
@@ -24,7 +25,6 @@ import {
   type LocalPracticePreparation,
   useCommitLocalPracticeMutation,
   useGetTaskQuery,
-  useGetStudioCreditsQuery,
   useGetPracticeSessionsQuery,
   useGetPracticeSessionAttemptsQuery,
   useDeletePracticeSessionMutation,
@@ -159,8 +159,8 @@ export const PracticePage = () => {
     isError: creditWalletError,
     isFetching: refreshingQuote,
     refetch: refreshCreditQuote,
-  } = useGetStudioCreditsQuery(undefined, {
-    skip: !usingStudioCredits || !settings.studioCreditsAvailable,
+  } = useCreditWallet({
+    enabled: usingStudioCredits && settings.studioCreditsAvailable,
   });
   const [creditCharge, setCreditCharge] = useState<{
     sessionItemId: string;
@@ -2796,7 +2796,7 @@ export const PracticePage = () => {
                 <PracticeCreditQuote
                   wallet={creditWallet}
                   refresh={
-                    creditWalletError && settings.studioCreditsAvailable
+                    settings.studioCreditsAvailable && !refreshingQuote && userId
                       ? () => void refreshCreditQuote()
                       : undefined
                   }

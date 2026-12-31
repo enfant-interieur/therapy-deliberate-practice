@@ -2268,7 +2268,9 @@
     "coverageAudio_one": "{{count}} enregistrement",
     "coverageAudio_other": "{{count}} enregistrements",
     "coverageTypedOnly": "Au tarif maximal, vos crédits disponibles couvrent {{typed}}. Pour un enregistrement, il faut {{minimum}} crédits disponibles.",
-    "belowMinimum": "Il faut au moins {{typed}} crédits disponibles pour une réponse écrite ou {{audio}} pour un enregistrement."
+    "belowMinimum": "Il faut au moins {{typed}} crédits disponibles pour une réponse écrite ou {{audio}} pour un enregistrement.",
+    "accountChanged": "Le compte connecté a changé. Rechargez la page et vérifiez le compte avant de continuer.",
+    "reload": "Recharger la page"
   },
   "quoti": {
     "first": "Quoti",

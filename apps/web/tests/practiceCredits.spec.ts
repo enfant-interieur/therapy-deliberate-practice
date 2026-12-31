@@ -1224,3 +1224,70 @@ test("an incomplete or zero price quote blocks checkout and paid feedback until 
   expect(fixture.calls.checkout).toHaveLength(0);
   expect(fixture.calls.practice).toHaveLength(0);
 });
+
+test("a released hold is rechecked on focus and a top-up can be refreshed without losing the draft", async ({
+  page,
+}) => {
+  const fixture = await installCredits(page, "studio_credits", 700_000);
+  fixture.reserve(600_000);
+  await page.goto("/practice/credit-task?session=credit-session");
+  await page.getByRole("radio", { name: /^Type/ }).check();
+  const draft = page.getByLabel("Written response", { exact: true });
+  await draft.fill(answer);
+  const send = page.getByRole("button", { name: /Get feedback · up to/ });
+  await expect(send).toBeDisabled();
+  await expect(page.getByText(/Some credits are reserved/)).toBeVisible();
+  fixture.reserve(0);
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(send).toBeEnabled();
+  fixture.showOrder("paid", 100_000);
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(page.getByRole("link", { name: "Add credits" })).toBeVisible();
+  await expect(send).toBeDisabled();
+  fixture.confirmOrder();
+  await page.getByRole("button", { name: "Refresh balance" }).click();
+  await expect(send).toBeEnabled();
+  await expect(draft).toHaveValue(answer);
+  expect(fixture.calls.practice).toHaveLength(0);
+});
+
+test("the header cannot pin an old balance and a stale account cannot complete checkout", async ({
+  page,
+}) => {
+  const fixture = await installCredits(page, "studio_credits", 700_000);
+  const reads: string[] = [];
+  await page.route("**/api/v1/me/credits", (route) => {
+    reads.push(route.request().headers()["x-practice-owner"]);
+    return route.fallback();
+  });
+  await page.goto("/practice/credit-task?session=credit-session");
+  await expect(
+    page.getByRole("link", { name: "Practice Credits. Balance 70" }),
+  ).toBeVisible();
+  fixture.confirmOrder();
+  await page.getByRole("link", { name: /Practice Credits. Balance/ }).click();
+  await expect(
+    page.getByRole("link", { name: "Practice Credits. Balance 400" }),
+  ).toBeVisible();
+  expect(reads.length).toBeGreaterThanOrEqual(2);
+  expect(new Set(reads)).toEqual(new Set(["user-1"]));
+  let expectedOwner: string | undefined;
+  await page.route("**/api/v1/me/credits/checkout", (route) => {
+    expectedOwner = route.request().headers()["x-practice-owner"];
+    return fulfillJson(route, { code: "CREDIT_ACCOUNT_CHANGED" }, 403);
+  });
+  await page.getByRole("button", { name: /Continue to payment/ }).click();
+  await expect(page.getByRole("alert")).toContainText(
+    "signed-in account changed",
+  );
+  await expect(
+    page.getByRole("button", { name: /Continue to payment/ }),
+  ).toHaveCount(0);
+  expect(expectedOwner).toBe("user-1");
+  expect(fixture.calls.checkout).toHaveLength(0);
+  await expect(page).toHaveURL(/\/credits$/);
+  await page.getByRole("button", { name: "Reload page" }).click();
+  await expect(
+    page.getByRole("button", { name: /Continue to payment/ }),
+  ).toBeEnabled();
+});

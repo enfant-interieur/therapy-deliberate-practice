@@ -72,7 +72,16 @@ export const PracticeCreditQuote = ({
                     ? "credits.topUp"
                     : "credits.manage",
                 )}
-              </Link>
+              </Link>{" "}
+              {refresh && (
+                <button
+                  className="min-h-11 underline"
+                  type="button"
+                  onClick={refresh}
+                >
+                  {t("credits.refreshBalance")}
+                </button>
+              )}
             </p>
           )}
         </>

@@ -1,4 +1,5 @@
 import { configureStore } from "@reduxjs/toolkit";
+import { setupListeners } from "@reduxjs/toolkit/query";
 import { api } from "./api";
 import { authReducer } from "./authSlice";
 import { taskReducer } from "./taskSlice";
@@ -26,6 +27,9 @@ export const store = configureStore({
       errorNormalizationMiddleware,
     ),
 });
+
+// Only subscriptions that opt into refetchOnFocus or refetchOnReconnect refresh.
+setupListeners(store.dispatch);
 
 export type RootState = ReturnType<typeof store.getState>;
 export type AppDispatch = typeof store.dispatch;

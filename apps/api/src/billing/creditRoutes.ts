@@ -37,9 +37,13 @@ export const registerStudioCreditRoutes = (
   fetchStripe: typeof fetch = fetch,
 ) => {
   app.get("/api/v1/me/credits", async (c) => {
+    c.header("Cache-Control", "private, no-store");
     const user = c.get("user");
-    if (!config || (await getMode(user.id)) !== STUDIO_CREDITS_MODE)
-      return c.notFound();
+    if (!config) return c.notFound();
+    // A cookie may have switched accounts since this tab showed the offer.
+    if (c.req.header("X-Practice-Owner") !== user.id)
+      return c.json({ code: "CREDIT_ACCOUNT_CHANGED" }, 403);
+    if ((await getMode(user.id)) !== STUDIO_CREDITS_MODE) return c.notFound();
     const requestedOrder = z.uuid().safeParse(c.req.query("order"));
     const [account, activity, order] = await Promise.all([
       getCreditAccount(db, user.id, config.mode),
@@ -72,9 +76,12 @@ export const registerStudioCreditRoutes = (
       onError: (c) => c.json({ code: "CREDIT_CHECKOUT_INVALID" }, 413),
     }),
     async (c) => {
+      c.header("Cache-Control", "private, no-store");
       const user = c.get("user");
-      if (!config || (await getMode(user.id)) !== STUDIO_CREDITS_MODE)
-        return c.notFound();
+      if (!config) return c.notFound();
+      if (c.req.header("X-Practice-Owner") !== user.id)
+        return c.json({ code: "CREDIT_ACCOUNT_CHANGED" }, 403);
+      if ((await getMode(user.id)) !== STUDIO_CREDITS_MODE) return c.notFound();
       const request = checkoutRequestSchema.safeParse(
         await c.req.json().catch(() => null),
       );
