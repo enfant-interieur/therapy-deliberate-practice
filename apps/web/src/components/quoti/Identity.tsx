@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import type { useTheme } from "../../hooks/useTheme";
 import { Icon } from "./Icon";
 
-const logo = "/quoti/mark.webp";
+const logo = "/quoti/mark.svg";
 
 export function Wordmark() {
   const { t } = useTranslation();
@@ -29,6 +29,63 @@ const family = [
   ["psy", "/quoti/family/quotipsy-mark.webp", "https://www.quotipsy.com/"],
   ["doc", "/quoti/family/quotidoc-mark.webp", "https://www.quotidoc.com/"],
 ] as const;
+
+function FamilyLinks({ siblingsOnly = false }: { siblingsOnly?: boolean }) {
+  const { t } = useTranslation();
+  return (
+    <ul className="qt-family">
+      {family.map(([key, src, href]) => {
+        if (siblingsOnly && !href) return null;
+        const name = t("quoti." + key + ".name");
+        const content = (
+          <>
+            <img
+              alt=""
+              width="40"
+              height="40"
+              src={src}
+              loading={siblingsOnly ? "lazy" : "eager"}
+            />
+            <span>
+              <strong>{name}</strong>
+              <small>{t("quoti." + key + ".description")}</small>
+            </span>
+            <Icon name={href ? "open" : "check"} size={16} />
+          </>
+        );
+        return (
+          <li key={key}>
+            {href ? (
+              <a
+                href={href}
+                target="_blank"
+                rel="noopener noreferrer"
+                referrerPolicy="no-referrer"
+              >
+                {content}
+                <span className="sr-only">{t("quoti.newTab")}</span>
+              </a>
+            ) : (
+              <div aria-current="true">{content}</div>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+export function FamilyFooter() {
+  const { t } = useTranslation();
+  return (
+    <nav className="qt-family-footer" aria-label={t("quoti.family")}>
+      <h2>
+        Quoti<span>Family</span>
+      </h2>
+      <FamilyLinks siblingsOnly />
+    </nav>
+  );
+}
 
 export function FamilyMenu({ inline = false }: { inline?: boolean }) {
   const { t } = useTranslation();
@@ -70,38 +127,7 @@ export function FamilyMenu({ inline = false }: { inline?: boolean }) {
           {t("quoti.family")} <Icon name="chevron" size={14} />
         </button>
       )}
-      {(open || inline) && (
-        <ul className="qt-family">
-          {family.map(([key, src, href]) => {
-            const body = (
-              <>
-                <img alt="" width="40" height="40" src={src} />
-                <span>
-                  <strong>{t("quoti." + key + ".name")}</strong>
-                  <small>{t("quoti." + key + ".description")}</small>
-                </span>
-                <Icon name={href ? "open" : "check"} size={16} />
-              </>
-            );
-            return (
-              <li key={key}>
-                {href ? (
-                  <a
-                    href={href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    referrerPolicy="no-referrer"
-                  >
-                    {body}
-                  </a>
-                ) : (
-                  <div aria-current="true">{body}</div>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      )}
+      {(open || inline) && <FamilyLinks />}
     </div>
   );
 }

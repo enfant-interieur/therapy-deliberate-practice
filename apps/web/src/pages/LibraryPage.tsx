@@ -1,3 +1,4 @@
+import { FamilyFooter } from "../components/quoti/Identity";
 import { ExerciseSummary } from "../components/quoti/ExerciseSummary";
 import { PlanActions, PlanNotice } from "../components/quoti/PlanActions";
 import { usePlan } from "../practice/usePlan";
@@ -368,6 +369,7 @@ export const LibraryPage = ({
           </div>
         </section>
         <PracticeJourney />
+        <FamilyFooter />
         <footer className="qt-footer">
           <p>{t("quoti.footer")}</p>
           <Link to="/help">

@@ -2286,11 +2286,11 @@
     },
     "psy": {
       "name": "QuotiPsy",
-      "description": "Mental health"
+      "description": "Mental health quizzes"
     },
     "doc": {
       "name": "QuotiDoc",
-      "description": "Clinical medicine"
+      "description": "Clinical medicine quizzes"
     },
     "dark": "Switch to night mode",
     "light": "Switch to day mode",
@@ -2310,7 +2310,8 @@
     "threeShort": "3D practice",
     "sampleShort": "Guided sample",
     "more": "Show more",
-    "less": "Show less"
+    "less": "Show less",
+    "newTab": "Opens in a new tab"
   },
   "paths": {
     "alliance": {

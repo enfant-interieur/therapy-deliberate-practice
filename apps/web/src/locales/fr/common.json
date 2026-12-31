@@ -2286,11 +2286,11 @@
     },
     "psy": {
       "name": "QuotiPsy",
-      "description": "Santé mentale"
+      "description": "Quiz de santé mentale"
     },
     "doc": {
       "name": "QuotiDoc",
-      "description": "Médecine clinique"
+      "description": "Quiz de médecine clinique"
     },
     "dark": "Activer le mode nuit",
     "light": "Activer le mode jour",
@@ -2310,7 +2310,8 @@
     "threeShort": "Pratique 3D",
     "sampleShort": "Exemple guidé",
     "more": "En savoir plus",
-    "less": "Réduire"
+    "less": "Réduire",
+    "newTab": "S’ouvre dans un nouvel onglet"
   },
   "paths": {
     "alliance": {

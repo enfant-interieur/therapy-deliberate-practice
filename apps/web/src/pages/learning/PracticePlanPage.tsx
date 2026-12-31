@@ -330,10 +330,30 @@ function Week({
               : t("plan.done", { count })}
           </h2>
         </div>
-        <img src="/quoti/listener.webp" width="75" height="75" alt="" />
+        <div className="week-symbol" aria-hidden="true">
+          {goal && (
+            <svg viewBox="0 0 48 48" fill="none" strokeWidth="3.5">
+              <circle cx="24" cy="24" r="21" stroke="var(--studio-line)" />
+              {count > 0 && (
+                <circle
+                  cx="24"
+                  cy="24"
+                  r="21"
+                  pathLength="100"
+                  stroke="currentColor"
+                  strokeLinecap="round"
+                  strokeDasharray={`${Math.min(100, (100 * count) / goal)} 100`}
+                  transform="rotate(-90 24 24)"
+                />
+              )}
+            </svg>
+          )}
+          <img src="/quoti/listener.webp" width="48" height="48" alt="" />
+        </div>
       </header>
       {goal && (
         <progress
+          className="week-progress"
           aria-label={t("plan.goal")}
           value={Math.min(count, goal)}
           max={goal}

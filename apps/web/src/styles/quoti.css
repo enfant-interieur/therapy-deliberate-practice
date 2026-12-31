@@ -197,7 +197,9 @@ body {
   object-fit: contain;
   flex: none;
 }
-:root[data-theme="night"] .studio-brand-lockup > img {
+:root[data-theme="night"]
+  :is(.studio-brand-lockup, .qt-family [aria-current])
+  > img {
   filter: drop-shadow(0 1px 0 #fff1d9cc) drop-shadow(0 -1px 0 #fff1d9cc)
     drop-shadow(-1px 0 0 #fff1d9aa) drop-shadow(1px 0 0 #fff1d9aa);
 }
@@ -206,10 +208,11 @@ body {
     700 clamp(1.5rem, 2.06vw, 1.89rem)/1.2 Space,
     Inter,
     sans-serif;
-  letter-spacing: -0.058em;
+  letter-spacing: -0.053em;
   white-space: nowrap;
 }
 .studio-brand > span {
+  margin-inline-start: 0.065em;
   color: var(--studio-accent);
 }
 .qt-navigation {
@@ -328,7 +331,10 @@ body {
   top: calc(100% - 5px);
   left: 50%;
   transform: translateX(-50%);
-  width: 19rem;
+  width: min(20rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 6rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 0.55rem;
   border-radius: 1.25rem;
 }
@@ -340,7 +346,7 @@ body {
   border-radius: 0.85rem;
 }
 .qt-family li > [aria-current],
-.qt-family a:hover {
+.qt-family a:is(:hover, :focus-visible) {
   background: var(--qt-tint-bg);
 }
 .qt-family strong,
@@ -353,6 +359,7 @@ body {
   color: var(--studio-muted);
 }
 .qt-family img {
+  flex: none;
   width: 2.6rem;
   height: 2.6rem;
   object-fit: contain;

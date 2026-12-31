@@ -144,14 +144,37 @@ test("guests can explore the family, day and night themes and bilingual exercise
   await page.goto("/");
   const menu = button(page, "QuotiFamily");
   await menu.click();
-  const learn = page.getByRole("link", { name: /QuotiLearn/ });
+  const siblings = [
+    ["QuotiLearn", "https://quotilearn.com/"],
+    ["QuotiPsy", "https://www.quotipsy.com/"],
+    ["QuotiDoc", "https://www.quotidoc.com/"],
+  ] as const;
+  async function expectFamily(selector: string) {
+    const section = page.locator(selector);
+    await expect(section.getByRole("link")).toHaveCount(siblings.length);
+    for (const [name, href] of siblings) {
+      const sibling = section.getByRole("link", { name: new RegExp(name) });
+      await expect(sibling).toBeVisible();
+      await expect(sibling).toHaveAttribute("href", href);
+      await expect(sibling).toHaveAttribute("target", "_blank");
+      await expect(sibling).toHaveAttribute("rel", "noopener noreferrer");
+      await expect(sibling).toHaveAttribute("referrerpolicy", "no-referrer");
+    }
+  }
+  await expectFamily(".qt-family-footer");
+  await expectFamily(".family-popover");
+  const learn = page
+    .locator(".family-popover")
+    .getByRole("link", { name: /QuotiLearn/ });
   await expect(learn).toHaveAttribute("href", "https://quotilearn.com/");
   await learn.focus();
   await page.keyboard.press("Escape");
   await expect(menu).toBeFocused();
   await expect(learn).toBeHidden();
   await page.setViewportSize({ width: 360, height: 780 });
+  await expectFamily(".qt-family-footer");
   await button(page, "Menu").click();
+  await expectFamily(".family-inline");
   await button(page, "Switch to night mode").click();
   await page.keyboard.press("Escape");
   await page.goto("/today");
