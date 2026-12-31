@@ -1,6 +1,15 @@
-import { expect, test } from "./fixtures";
+import { expect, fulfillJson, test } from "./fixtures";
 
 test.describe("patient audio warmup and playback", () => {
+  // The library provides the document that hosts the audio module. Keep its
+  // catalogue requests inside the fixture even when the API is not running.
+  test.beforeEach(async ({ page }) => {
+    await page.route("**/api/v1/tasks?*", (route) => fulfillJson(route, []));
+    await page.route("**/api/v1/tasks/languages", (route) =>
+      fulfillJson(route, { languages: ["en", "fr"] }),
+    );
+  });
+
   test("pause preserves progress and replay after ended resets it", async ({
     page,
     baseURL,
@@ -59,10 +68,8 @@ test.describe("patient audio warmup and playback", () => {
     await page.goto(baseURL ?? "http://localhost:5173");
 
     const replayAt = await page.evaluate(async () => {
-      const {
-        preparePatientAudioPlayback,
-        stopAndRewindPatientAudio,
-      } = await import("/src/patientAudio/usePatientAudioBank.ts");
+      const { preparePatientAudioPlayback, stopAndRewindPatientAudio } =
+        await import("/src/patientAudio/usePatientAudioBank.ts");
       const audio = document.createElement("audio");
       audio.setAttribute("src", "blob:shared-tdm-prompt");
       audio.currentTime = 9.5;
@@ -100,8 +107,7 @@ test.describe("patient audio warmup and playback", () => {
       const originalFetch = window.fetch.bind(window);
       let audioFetchCalls = 0;
       window.fetch = async (input, init) => {
-        const requestUrl =
-          input instanceof Request ? input.url : String(input);
+        const requestUrl = input instanceof Request ? input.url : String(input);
         const url = new URL(requestUrl, window.location.href);
         if (url.pathname === "/api/v1/tts/cache-1") {
           audioFetchCalls += 1;
