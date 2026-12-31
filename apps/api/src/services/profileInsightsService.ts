@@ -238,7 +238,7 @@ export function computeStreaks(completions: number[], asOf: number) {
       i > 0 && days[i] - days[i - 1] === DAY_MS ? consecutive + 1 : 1;
     best = Math.max(best, consecutive);
   }
-  const latest = days.at(-1);
+  const latest = days[days.length - 1];
   return {
     best,
     current: latest != null && latest >= today - DAY_MS ? consecutive : 0,

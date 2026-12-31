@@ -108,8 +108,14 @@ export function WeeklyScores({
             <label
               key={point.start}
               data-active={point === current}
-              onPointerEnter={(event) => {
-                if (event.pointerType === "mouse") setHover(point.start);
+              onPointerMove={(event) => {
+                // Focus and scroll can move a point under a stationary mouse.
+                // Keep the keyboard selection visible until the pointer moves.
+                if (
+                  event.pointerType === "mouse" &&
+                  (event.movementX || event.movementY)
+                )
+                  setHover(point.start);
               }}
             >
               <input
