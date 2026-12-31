@@ -1,3 +1,4 @@
+import { IllustratedHeading } from "../components/quoti/IllustratedHeading";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useGetLeaderboardQuery, useGetTasksQuery } from "../store/api";
@@ -67,32 +68,20 @@ export const LeaderboardPage = () => {
 
   return (
     <div className="space-y-8">
-      <section className="relative overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-slate-900/80 via-slate-950/90 to-slate-900/70 p-8 shadow-[0_30px_120px_-60px_rgba(15,23,42,0.9)]">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,_rgba(45,212,191,0.15),_transparent_60%)]" />
-        <div className="relative z-10 space-y-4">
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="rounded-full border border-white/10 bg-white/10 px-3 py-1 text-xs uppercase tracking-[0.3em] text-teal-200">
-              {t("leaderboard.status")}
-            </span>
-            {generatedAt && (
-              <span className="text-xs text-slate-400">
-                {t("leaderboard.updated", {
-                  time: formatDateTime(
-                    generatedAt,
-                    i18n.resolvedLanguage ?? "en",
-                  ),
-                })}
-              </span>
-            )}
-          </div>
-          <h1 className="text-3xl font-semibold text-white">
-            {t("leaderboard.title")}
-          </h1>
-          <p className="max-w-2xl text-sm text-slate-300">
-            {t("leaderboard.subtitle")}
+      <IllustratedHeading
+        scene="bridge"
+        eyebrow={t("leaderboard.status")}
+        title={t("leaderboard.title")}
+        summary={t("leaderboard.subtitle")}
+      >
+        {generatedAt && (
+          <p className="mt-3">
+            {t("leaderboard.updated", {
+              time: formatDateTime(generatedAt, i18n.resolvedLanguage ?? "en"),
+            })}
           </p>
-        </div>
-      </section>
+        )}
+      </IllustratedHeading>
 
       <LeaderboardFiltersPanel
         availableTags={availableTags}

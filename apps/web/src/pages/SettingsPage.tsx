@@ -1,3 +1,4 @@
+import { IllustratedHeading } from "../components/quoti/IllustratedHeading";
 import { MatchSiteColors } from "../components/patient-avatar/ScenePicker";
 import { CloudModelGuide } from "../components/CloudModelGuide";
 import { useEffect, useRef, useState } from "react";
@@ -649,14 +650,12 @@ export const SettingsPage = () => {
 
   return (
     <div className="space-y-8">
-      <section className="studio-hero">
-        <p className="text-xs uppercase tracking-[0.3em] text-teal-300">
-          {t("settings.tagline")}
-        </p>
-        <h1 className="studio-heading mt-3 text-4xl sm:text-5xl">
-          {t("settings.title")}
-        </h1>
-        <p className="mt-3 text-sm text-slate-300">{t("settings.subtitle")}</p>
+      <IllustratedHeading
+        scene="sound"
+        eyebrow={t("settings.tagline")}
+        title={t("settings.title")}
+        summary={t("settings.subtitle")}
+      >
         {usesSharedStudioConnection && (
           <p className="mt-3 text-sm text-slate-300">
             {t("aiSetup.sharedActive")}
@@ -687,7 +686,7 @@ export const SettingsPage = () => {
             )}
           </div>
         )}
-      </section>
+      </IllustratedHeading>
 
       <MatchSiteColors />
       <CloudModelGuide />

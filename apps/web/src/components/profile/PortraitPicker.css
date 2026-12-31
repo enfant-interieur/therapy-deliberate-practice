@@ -1,4 +1,4 @@
-.portrait-picker,
+.portrait-actions,
 .qt-picker-dialog header,
 .qt-picker-dialog footer,
 .portrait-remove,
@@ -7,11 +7,37 @@
   align-items: center;
   gap: 1.2rem;
 }
-.portrait-picker {
-  padding: 1.4rem 1.6rem;
+.portrait-actions {
+  flex-wrap: wrap;
+  gap: 0.35rem 1.2rem;
+  margin-top: 1rem;
+}
+.portrait-actions a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+  color: var(--studio-accent);
+  min-height: 44px;
+  font-weight: 610;
+  font-size: 0.91rem;
+}
+.portrait-actions a:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2rem;
+}
+.illustrated-copy:has(.portrait-preview) {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 1.55rem;
+}
+.illustrated-copy .portrait-preview {
+  grid-row: 1/3;
+  background: var(--studio-surface);
+  outline: 5px solid var(--studio-surface);
+  box-shadow: var(--qt-shadow);
 }
 .portrait-preview {
-  width: 5.5rem;
+  width: clamp(5.3rem, 9vw, 7.25rem);
   aspect-ratio: 1;
   flex: none;
   justify-content: center;
@@ -20,19 +46,41 @@
   border-radius: 50%;
   overflow: hidden;
 }
-.portrait-picker h2,
 .qt-picker-dialog h2 {
   font: 560 1.7rem/1.15 var(--qt-display);
   letter-spacing: -0.028em;
 }
-.portrait-picker p {
-  font-size: 0.92rem;
-  color: var(--studio-secondary-text);
-  max-width: 38rem;
+.profile-account {
+  padding: 0 clamp(1.15rem, 2.5vw, 2rem);
 }
-.portrait-picker > button {
-  margin-inline-start: auto;
-  flex: none;
+.profile-account summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--studio-secondary-text);
+  padding-block: 1rem;
+}
+.profile-account[open] summary {
+  border-bottom: 1px solid var(--studio-line);
+}
+.profile-account dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: 1.3rem;
+  padding-block: 1.3rem;
+  overflow-wrap: anywhere;
+}
+.profile-account dt {
+  color: var(--studio-muted);
+  font-size: 0.87rem;
+}
+.profile-account dd {
+  margin-top: 0.28rem;
+  font-weight: 520;
+}
+.profile-account dd + dd {
+  font-size: 0.86rem;
+  font-weight: 420;
+  color: var(--studio-secondary-text);
 }
 .qt-picker-dialog {
   border: 1px solid var(--studio-line);
@@ -128,23 +176,39 @@
   width: 1.16rem;
   height: 1.16rem;
 }
+@media (max-width: 1000px) {
+  .illustrated-copy:has(.portrait-preview) {
+    column-gap: 1.05rem;
+    row-gap: 1.1rem;
+  }
+  .illustrated-copy .portrait-preview {
+    grid-row: auto;
+    width: 4.75rem;
+  }
+  .illustrated-copy .portrait-preview ~ .illustrated-details {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 640px) {
+  .illustrated-copy:has(.portrait-preview) {
+    row-gap: 0.85rem;
+  }
+  .illustrated-copy .portrait-preview {
+    width: clamp(3.4rem, 16vw, 4.7rem);
+    outline-width: 3px;
+  }
+  .portrait-actions {
+    margin-top: 0.85rem;
+    gap: 0.3rem 0.9rem;
+  }
+  .portrait-actions .studio-secondary {
+    padding-inline: 0.95rem;
+  }
+  .portrait-actions a {
+    font-size: 0.84rem;
+  }
+}
 @media (max-width: 715px) {
-  .portrait-picker {
-    display: grid;
-    grid-template-columns: 4rem 1fr;
-    gap: 1rem;
-    padding: 1.1rem;
-  }
-  .portrait-preview {
-    width: 4rem;
-  }
-  .portrait-picker > button {
-    margin: 0;
-    grid-column: 1/-1;
-  }
-  .portrait-picker .qt-notice {
-    grid-column: 1/-1;
-  }
   .portrait-grid {
     grid-template-columns: repeat(auto-fit, minmax(3.12rem, 1fr));
     gap: 0.88rem;

@@ -440,6 +440,13 @@ test("saving the owl avatar preserves unsaved profile and privacy edits across r
   const privacy = page.getByRole("switch", {
     name: "Toggle public profile visibility",
   });
+  const details = page.locator(".profile-account");
+  const email = details.getByText("learner@example.test");
+  await expect(email).toBeHidden();
+  await details.locator("summary").press("Enter");
+  await expect(email).toBeVisible();
+  await details.locator("summary").press("Space");
+  await expect(email).toBeHidden();
   await expect(name).toHaveValue("Learner");
   await name.fill("Sam");
   await bio.fill("Unsaved draft");
@@ -565,6 +572,13 @@ test("review compares like prompts, separates incomparable results and retries j
   await page.goto("/history");
   const review = page.getByRole("button", { name: /^Review 1\./ });
   await expect(review).toBeVisible();
+  const totals = page.locator(".history-counts strong");
+  const exerciseFilter = page.locator(".history-filter select");
+  await expect(totals).toHaveText(["5", "2", "1"]);
+  await exerciseFilter.selectOption("task-1");
+  await expect(totals).toHaveText(["1", "1", "0"]);
+  await exerciseFilter.selectOption("");
+  await expect(totals).toHaveText(["5", "2", "1"]);
   expect(loaded).toHaveLength(0);
   await review.click();
   const other = page.getByLabel("Compare this attempt with");
@@ -864,6 +878,9 @@ test("personal progress recovers in place and weekly details work with keyboard 
   );
   await page.goto("/profile");
   const panel = page.locator(".profile-insights");
+  await link(page, "My progress").press("Enter");
+  await expect(panel).toBeFocused();
+  await expect(panel).toBeInViewport();
   await expect(panel.getByRole("alert")).toContainText(
     "Progress couldn’t load",
   );

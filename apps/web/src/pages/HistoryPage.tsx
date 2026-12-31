@@ -1,3 +1,4 @@
+import { IllustratedHeading } from "../components/quoti/IllustratedHeading";
 import { useState } from "react";
 import { AttemptReview } from "./history/AttemptReview";
 import { chronological } from "./history/comparisons";
@@ -25,32 +26,30 @@ export const HistoryPage = () => {
     : ordered;
   return (
     <div className="space-y-8 qt-history">
-      <header className="history-heading">
-        <div>
-          <p className="studio-eyebrow">{t("quoti.plan")}</p>
-          <h1>{t("history.title")}</h1>
-          <p>{t("history.subtitle")}</p>
-        </div>
-        <img width="135" height="110" src="/quoti/art/shell.webp" alt="" />
-      </header>
+      <IllustratedHeading
+        scene="journal"
+        eyebrow={t("quoti.plan")}
+        title={t("history.title")}
+        summary={t("history.subtitle")}
+      />
       {!isLoading && !isError && data && data.length > 0 && (
         <section
-          className="grid gap-3 sm:grid-cols-3"
+          className="history-counts"
           aria-label={t("studio.progress.label")}
         >
           <div className="studio-metric">
-            <strong>{data.length}</strong>
+            <strong>{visible.length}</strong>
             <span>{t("studio.progress.attempts")}</span>
           </div>
           <div className="studio-metric">
             <strong>
-              {new Set(data.map((attempt) => attempt.task_id)).size}
+              {new Set(visible.map((attempt) => attempt.task_id)).size}
             </strong>
             <span>{t("studio.progress.skills")}</span>
           </div>
           <div className="studio-metric">
             <strong>
-              {data.filter((attempt) => attempt.overall_pass).length}
+              {visible.filter((attempt) => attempt.overall_pass).length}
             </strong>
             <span>{t("studio.progress.passed")}</span>
           </div>

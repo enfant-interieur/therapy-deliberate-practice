@@ -577,7 +577,9 @@
       },
       "minigameEmpty": "Animez un minijeu pour voir ces métriques.",
       "window": "Ces statistiques couvrent jusqu’à 2 000 réponses évaluées, 1 000 séances et 200 parties organisées, en commençant par les plus récentes. Les séries et graphiques suivent l’heure UTC."
-    }
+    },
+    "accountDetails": "Informations du compte",
+    "toProgress": "Mes progrès"
   },
   "publicProfile": {
     "tagline": "En lumière",
@@ -2106,10 +2108,10 @@
     },
     "progress": {
       "label": "Cette vue de l’historique",
-      "attempts": "Essais dans cette vue",
-      "skills": "Exercices pratiqués",
-      "passed": "Essais répondant aux critères",
-      "guidance": "Votre historique personnel peut inclure des résultats locaux non vérifiés. Les comparaisons publiques utilisent seulement les résultats admissibles du cloud. Évaluez vos progrès avec la répétition et des retours précis."
+      "attempts": "Essais",
+      "skills": "Exercices",
+      "passed": "Critères atteints",
+      "guidance": "Les scores locaux ne sont pas vérifiés. Seuls les scores cloud admissibles comptent pour le classement."
     },
     "admin": {
       "guidance": "Vérifiez l’objectif, les repères de notation, les exemples de patients et les auteurs avant de publier. Tout contenu généré ou traduit est un brouillon soumis à votre jugement clinique."

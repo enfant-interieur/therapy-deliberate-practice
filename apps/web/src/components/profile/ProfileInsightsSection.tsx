@@ -65,7 +65,7 @@ export function ProfileInsightsSection({
   const showGames =
     !shared && Boolean(insights?.minigame_summary?.sessions_hosted);
   return (
-    <section className="profile-insights">
+    <section id="progress" tabIndex={-1} className="profile-insights">
       <header>
         <div>
           <h2>{t(scope + "title")}</h2>

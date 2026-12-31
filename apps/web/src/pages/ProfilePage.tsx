@@ -11,7 +11,7 @@ import {
 import { ProfileInsightsSection } from "../components/profile/ProfileInsightsSection";
 
 export const ProfilePage = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { data, isLoading, isError } = useGetMeQuery();
   const {
     currentData: analyticsResponse,
@@ -104,65 +104,25 @@ export const ProfilePage = () => {
 
   return (
     <div className="space-y-8">
-      <section className="studio-hero">
-        <p className="text-xs uppercase tracking-[0.3em] text-teal-300">
-          {t("profile.tagline")}
+      {data ? (
+        <PortraitPicker current={data.portrait} name={savedName} />
+      ) : (
+        <header>
+          <h1 className="studio-heading text-4xl">{t("profile.title")}</h1>
+          {isLoading && <p role="status">{t("profile.loading")}</p>}
+        </header>
+      )}
+      {isError && (
+        <p role="alert" className="text-sm text-rose-300">
+          {t("profile.error")}
         </p>
-        <h1 className="mt-3 studio-heading text-4xl sm:text-5xl">
-          {t("profile.title")}
-        </h1>
-        <p className="mt-3 text-sm text-slate-300">{t("profile.subtitle")}</p>
-      </section>
-      {data && <PortraitPicker current={data.portrait} />}
-      <section className="studio-card p-5 sm:p-8">
-        {isLoading && (
-          <p className="text-sm text-slate-400">{t("profile.loading")}</p>
-        )}
-        {isError && (
-          <p className="text-sm text-rose-300">{t("profile.error")}</p>
-        )}
-        {data && (
-          <div className="grid gap-6 md:grid-cols-2">
-            <div className="rounded-2xl border border-white/10 bg-slate-950/40 p-5">
-              <p className="text-xs uppercase tracking-[0.3em] text-slate-400">
-                {t("profile.identity")}
-              </p>
-              <p className="mt-3 text-lg font-semibold text-white">
-                {data.display_name}
-              </p>
-              <p className="mt-2 text-sm text-slate-300">
-                {data.email ?? t("profile.emailUnavailable")}
-              </p>
-              <p className="mt-2 text-xs text-slate-400">
-                {t("profile.userIdLabel", { id: data.id })}
-              </p>
-            </div>
-            <div className="rounded-2xl border border-white/10 bg-slate-950/40 p-5">
-              <p className="text-xs uppercase tracking-[0.3em] text-slate-400">
-                {t("profile.accountCreated")}
-              </p>
-              <p className="mt-3 text-lg font-semibold text-white">
-                {data.created_at
-                  ? new Date(data.created_at).toLocaleString()
-                  : t("profile.unknown")}
-              </p>
-              <p className="mt-2 text-xs text-slate-400">
-                {t("profile.openAiKeyLabel", {
-                  status: data.hasOpenAiKey
-                    ? t("profile.openAiKeyConnected")
-                    : t("profile.openAiKeyNotConnected"),
-                })}
-              </p>
-            </div>
-          </div>
-        )}
-      </section>
+      )}
       <section className="studio-card p-5 sm:p-8">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h3 className="text-lg font-semibold">
+            <h2 className="studio-heading text-3xl">
               {t("profile.profileTitle")}
-            </h3>
+            </h2>
             <p className="mt-2 text-sm text-slate-300">
               {t("profile.profileSubtitle")}
             </p>
@@ -190,12 +150,12 @@ export const ProfilePage = () => {
               required
             />
           </label>
-          <label className="block text-sm text-slate-200 md:col-span-2">
+          <label className="block text-sm text-slate-200">
             <span className="text-sm font-semibold">
               {t("profile.bioLabel")}
             </span>
             <textarea
-              className="mt-2 min-h-[120px] w-full resize-none rounded-2xl border border-white/10 bg-slate-950/40 px-4 py-3 text-sm text-white placeholder:text-slate-500 focus:border-teal-400 focus:outline-none focus:ring-2 focus:ring-teal-400/30"
+              className="mt-2 min-h-[96px] w-full resize-y rounded-2xl border border-white/10 bg-slate-950/40 px-4 py-3 text-sm text-white placeholder:text-slate-500 focus:border-teal-400 focus:outline-none focus:ring-2 focus:ring-teal-400/30"
               value={bio}
               onChange={(event) => setBio(event.target.value)}
               placeholder={t("profile.bioPlaceholder")}
@@ -295,6 +255,33 @@ export const ProfilePage = () => {
           </div>
         </form>
       </section>
+      {data && (
+        <details className="studio-card profile-account">
+          <summary>{t("profile.accountDetails")}</summary>
+          <dl>
+            <div>
+              <dt>{t("profile.identity")}</dt>
+              <dd>{data.email ?? t("profile.emailUnavailable")}</dd>
+              <dd>{t("profile.userIdLabel", { id: data.id })}</dd>
+            </div>
+            <div>
+              <dt>{t("profile.accountCreated")}</dt>
+              <dd>
+                {data.created_at
+                  ? new Date(data.created_at).toLocaleString(i18n.language)
+                  : t("profile.unknown")}
+              </dd>
+              <dd>
+                {t("profile.openAiKeyLabel", {
+                  status: data.hasOpenAiKey
+                    ? t("profile.openAiKeyConnected")
+                    : t("profile.openAiKeyNotConnected"),
+                })}
+              </dd>
+            </div>
+          </dl>
+        </details>
+      )}
       <AccountSecurity />
       <ProfileInsightsSection
         insights={analyticsResponse?.profile.insights}
@@ -303,7 +290,7 @@ export const ProfilePage = () => {
         retry={() => void refreshInsights()}
       />
       <section className="studio-card p-5 sm:p-8">
-        <h3 className="text-lg font-semibold">{t("profile.actionsTitle")}</h3>
+        <h2 className="studio-heading text-3xl">{t("profile.actionsTitle")}</h2>
         <p className="mt-2 text-sm text-slate-300">
           {t("profile.actionsSubtitle")}
         </p>

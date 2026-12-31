@@ -577,7 +577,9 @@
       },
       "minigameEmpty": "Host a minigame session to see these stats.",
       "window": "Progress covers up to your latest 2,000 scored responses, 1,000 practice sessions and 200 hosted games. Streaks and charts use UTC."
-    }
+    },
+    "accountDetails": "Account details",
+    "toProgress": "My progress"
   },
   "publicProfile": {
     "tagline": "Player spotlight",
@@ -2106,10 +2108,10 @@
     },
     "progress": {
       "label": "This history view",
-      "attempts": "Attempts in this view",
-      "skills": "Tasks practised",
-      "passed": "Attempts meeting the rubric",
-      "guidance": "Your personal history can include local, unverified results. Public comparisons include only eligible cloud results. Use repeated practice and specific feedback to judge progress."
+      "attempts": "Attempts",
+      "skills": "Exercises",
+      "passed": "Met criteria",
+      "guidance": "Local scores are unverified. Only eligible cloud scores count toward the leaderboard."
     },
     "admin": {
       "guidance": "Review the objective, grading anchors, patient examples and authors before publishing. Generated or translated content is a draft for your clinical judgement."

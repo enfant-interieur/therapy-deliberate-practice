@@ -1,0 +1,122 @@
+.illustrated-heading {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  border-radius: 1.55rem;
+  background: var(--qt-tint-bg);
+  display: grid;
+  min-height: clamp(12.75rem, 18vw, 15.5rem);
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+.illustrated-heading .illustrated-scene {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 57%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 68% 60%;
+  z-index: -1;
+  mask-image: linear-gradient(to right, transparent, #000 39%);
+  pointer-events: none;
+}
+.illustrated-heading:is([data-scene="bridge"], [data-scene="tree"])
+  .illustrated-scene {
+  width: 46%;
+  object-position: 53% 41%;
+}
+.illustrated-heading[data-scene="tree"] .illustrated-scene {
+  width: 40%;
+}
+.illustrated-copy {
+  width: 54%;
+  padding: clamp(1.45rem, 3vw, 2.6rem) 0 clamp(1.45rem, 3vw, 2.6rem)
+    clamp(1.5rem, 3.3vw, 3rem);
+  display: grid;
+  gap: 0.65rem;
+  min-width: 0;
+}
+.illustrated-heading:is([data-scene="bridge"], [data-scene="tree"])
+  .illustrated-copy {
+  width: 60%;
+}
+.illustrated-title h1 {
+  font: 560 clamp(2.3rem, 4.15vw, 3.55rem)/1.04 var(--qt-display);
+  color: var(--studio-paper);
+  letter-spacing: -0.05em;
+  text-wrap: balance;
+  margin: 0.65rem 0 0;
+}
+.illustrated-details > p {
+  max-width: 32rem;
+  font-size: 0.96rem;
+  line-height: 1.55;
+  color: var(--studio-secondary-text);
+  text-wrap: pretty;
+}
+.illustrated-details > p + p {
+  font-size: 0.89rem;
+}
+.illustrated-heading .studio-secondary {
+  background: var(--studio-surface);
+}
+.illustrated-heading .studio-secondary:hover {
+  background: var(--qt-tint-bg);
+}
+@media (max-width: 915px) {
+  .illustrated-heading .illustrated-copy {
+    width: 56%;
+  }
+  .illustrated-heading .illustrated-scene {
+    width: 52%;
+  }
+  .illustrated-heading[data-scene="tree"] .illustrated-scene {
+    width: 36%;
+  }
+  .illustrated-heading[data-scene="tree"] .illustrated-copy {
+    width: 71%;
+  }
+}
+@media (max-width: 640px) {
+  .illustrated-heading {
+    display: block;
+    border-radius: 1.3rem;
+    min-height: 0;
+  }
+  .illustrated-heading .illustrated-scene,
+  .illustrated-heading:is([data-scene="bridge"], [data-scene="tree"])
+    .illustrated-scene {
+    position: relative;
+    width: 100%;
+    height: clamp(6.6rem, 30vw, 9.6rem);
+    object-position: 58% 64%;
+    mask-image: linear-gradient(to bottom, black 58%, transparent 100%);
+  }
+  .illustrated-heading:is([data-scene="tree"], [data-scene="bridge"])
+    .illustrated-scene {
+    object-position: 50% 43%;
+  }
+  .illustrated-heading .illustrated-copy,
+  .illustrated-heading:is([data-scene="bridge"], [data-scene="tree"])
+    .illustrated-copy {
+    width: 100%;
+    padding: 0.25rem 1.22rem 1.35rem;
+    gap: 0.6rem;
+  }
+  .illustrated-heading .illustrated-scene[hidden] + .illustrated-copy {
+    padding-top: 1.3rem;
+  }
+  .illustrated-title h1 {
+    font-size: clamp(1.98rem, 8vw, 2.55rem);
+    line-height: 1.08;
+    margin-top: 0.4rem;
+  }
+  .illustrated-details > p {
+    font-size: 0.9rem;
+  }
+}
+@media (forced-colors: active) {
+  .illustrated-heading {
+    border: 1px solid CanvasText;
+  }
+}

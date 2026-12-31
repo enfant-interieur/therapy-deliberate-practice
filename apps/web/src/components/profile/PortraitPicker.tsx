@@ -1,3 +1,4 @@
+import { IllustratedHeading } from "../quoti/IllustratedHeading";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { PORTRAIT_COUNT } from "@deliberate/shared";
@@ -8,32 +9,49 @@ import { Portrait } from "../quoti/Portrait";
 import { PlanNotice } from "../quoti/PlanActions";
 import "./PortraitPicker.css";
 
-export function PortraitPicker({ current }: { current?: number | null }) {
+export function PortraitPicker({
+  current,
+  name,
+}: {
+  current?: number | null;
+  name: string;
+}) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const controls = usePlan();
   const portrait = controls.plan ? controls.plan.portrait : current;
   return (
-    <section className="portrait-picker studio-card">
-      <div className="portrait-preview">
-        <Portrait id={portrait} size={88} />
-      </div>
-      <div>
-        <h2>{t("portraits.title")}</h2>
-        <p>{t("portraits.note")}</p>
-      </div>
-      <button
-        className="studio-secondary"
-        type="button"
-        aria-haspopup="dialog"
-        onClick={() => setOpen(true)}
-        disabled={!controls.plan || controls.pending}
+    <>
+      <IllustratedHeading
+        scene="tree"
+        eyebrow={t("profile.tagline")}
+        title={name || t("profile.title")}
+        summary={t("profile.subtitle")}
+        portrait={
+          <div className="portrait-preview">
+            <Portrait id={portrait} size={116} />
+          </div>
+        }
       >
-        {t("portraits.open")}
-      </button>
+        <div className="portrait-actions">
+          <button
+            className="studio-secondary"
+            type="button"
+            aria-haspopup="dialog"
+            onClick={() => setOpen(true)}
+            disabled={!controls.plan || controls.pending}
+          >
+            {t("portraits.open")}
+          </button>
+          <a href="#progress">
+            {t("profile.toProgress")}
+            <Icon name="down" size={16} />
+          </a>
+        </div>
+      </IllustratedHeading>
       {!open && <PlanNotice controls={controls} />}
       {open && <Picker controls={controls} close={() => setOpen(false)} />}
-    </section>
+    </>
   );
 }
 

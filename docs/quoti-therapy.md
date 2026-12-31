@@ -34,11 +34,13 @@ The plan uses an exercise ID for each entry. Publishing changes can affect avail
 The illustrated library uses the QuotiLearn type pairing, paper tones, plum controls and a warmer lakeside room. Practice and 3D playback keep the speaker in focus. The day and night themes include labels, visible keyboard focus and feedback beyond colour. Charts provide keyboard navigation and text equivalents.
 
 - The original emblem in `public/quoti/mark.svg` pairs the two chairs in the practice room with a speech bubble. The arch and plum outline echo QuotiLearn’s open book. The same artwork identifies the app in the family switcher, browser tabs, home screen icons and offline rehearsal. The mark is separate from the learner’s optional portrait.
-- The four responsive `public/artwork/open-shelter-quoti-*.webp` files and twelve separate `public/quoti/art/` illustrations were prepared from original Image Gen artwork for this app. Only the requested image sizes load. These are illustrations of fictional settings.
+- The four responsive `public/artwork/open-shelter-quoti-*.webp` files and twelve separate `public/quoti/art/` illustrations were prepared from original Image Gen artwork for this app. History and Settings use the journal and headphones paintings of the same lakeside room, each with a 600 or 1216 pixel version. Only the requested image sizes load. These are illustrations of fictional settings.
 - The 32 portraits reuse QuotiLearn’s two illustrated portrait sets documented in its `docs/artwork.md`. The product switcher uses the family’s existing QuotiLearn, QuotiPsy and QuotiDoc marks. Assets live in this project so navigation never depends on a sibling checkout.
 - Inter, Newsreader and Space Grotesk are served locally. Keep the accompanying OFL files in `apps/web/public/quoti/fonts/` with the fonts. The rehearsal export also works offline. See the [avatar guide](../scripts/avatar/README.md) for source assets, scene controls and the standalone build.
 
 ## What changed in the browser
+
+The catalogue can switch between an expandable list and illustrated cards. It stores only the view choice in browser storage. Back to library restores the selected exercise in the filtered results. The private profile groups account identifiers in a disclosure and links directly to progress. The History totals follow the current exercise filter.
 
 The progress view uses an SVG line chart, labelled bars and a difficulty chart with text equivalents. The former profile insights JavaScript chunk measured 354.54 kB minified and 113.04 kB gzipped in the production build. The new chunk measured 9.68 kB minified and 2.81 kB gzipped, plus 1.53 kB of gzipped CSS. These figures describe that chunk only. They exclude shared libraries, fonts and page artwork.
 
