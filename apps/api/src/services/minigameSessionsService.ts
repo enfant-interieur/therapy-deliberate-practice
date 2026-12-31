@@ -94,7 +94,10 @@ export const listMinigameSessions = async (
     return [] as MinigameSessionSummary[];
   }
 
-  const sessionIds = sessions.map((session) => session.id);
+  const sessionIds = db
+    .select({ id: minigameSessions.id })
+    .from(minigameSessions)
+    .where(and(...filters));
 
   const players = await db
     .select({

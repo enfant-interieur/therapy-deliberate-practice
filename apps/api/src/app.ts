@@ -1588,7 +1588,11 @@ export const createApiApp = ({
       return c.json([]);
     }
 
-    const sessionIds = sessions.map((session) => session.id);
+    // Keep ownership and task filters in SQL, even for long practice histories.
+    const sessionIds = db
+      .select({ id: practiceSessions.id })
+      .from(practiceSessions)
+      .where(sessionWhere);
     const items: Array<{
       session_id: string | null;
       session_item_id: string;
