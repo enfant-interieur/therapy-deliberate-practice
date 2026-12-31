@@ -46,7 +46,7 @@ test("development admin access keeps its dedicated header without learner bearer
   await page.goto("/");
   expect((await adminRequest).status()).toBe(200);
   await expect(
-    page.getByRole("heading", { name: "Task library" }),
+    page.getByRole("heading", { level: 1, name: "What would you say next?" }),
   ).toBeVisible();
 });
 

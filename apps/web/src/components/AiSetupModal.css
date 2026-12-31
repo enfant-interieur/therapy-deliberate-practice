@@ -8,9 +8,9 @@
   overscroll-behavior: contain;
   border: 1px solid var(--studio-control-edge);
   border-radius: 1.65rem;
-  background: #262036;
+  background: var(--studio-surface);
   color: var(--studio-paper);
-  box-shadow: 0 32px 100px #10091ccc;
+  box-shadow: 0 22px 72px #10091c47;
 }
 .ai-setup-dialog::backdrop {
   background: #150e23c9;
@@ -66,10 +66,7 @@
 }
 .ai-setup-heading h2 {
   margin: 0;
-  font:
-    400 clamp(1.8rem, 4.6vw, 2.55rem)/1.09 Georgia,
-    "Times New Roman",
-    serif;
+  font: 570 clamp(1.8rem, 4.6vw, 2.55rem)/1.09 var(--qt-display);
   letter-spacing: -0.035em;
   text-wrap: balance;
 }
@@ -94,7 +91,7 @@
   padding: 0.7rem 1rem;
   border-radius: 0.85rem;
   background: var(--studio-action);
-  color: #2b1e32;
+  color: var(--studio-canvas);
   font-weight: 700;
   text-align: center;
 }
@@ -145,7 +142,7 @@
   padding: 0.85rem 1rem;
   border: 1px solid var(--studio-control-edge);
   border-radius: 1rem;
-  background: #2b233d;
+  background: var(--studio-canvas);
   color: var(--studio-paper);
   text-align: left;
 }
@@ -169,13 +166,13 @@ button.ai-setup-path:hover:not(:disabled) {
   color: #2b1e32;
 }
 button.ai-setup-path--primary:hover:not(:disabled) {
-  background: var(--studio-action-hover);
+  background: #ffcfb9;
 }
 .ai-setup-path--primary span {
   color: #503343;
 }
 .ai-setup-path--unavailable {
-  background: #221c30;
+  background: var(--qt-tint-bg);
 }
 .ai-setup-path--unavailable strong {
   color: var(--studio-secondary-text);
@@ -238,7 +235,7 @@ button.ai-setup-path--primary:hover:not(:disabled) {
   padding: 0.7rem 0.85rem;
   border: 1px solid var(--studio-control-edge);
   border-radius: 0.75rem;
-  background: #1b1627;
+  background: var(--studio-canvas);
   color: var(--studio-paper);
   font-size: 1rem;
 }

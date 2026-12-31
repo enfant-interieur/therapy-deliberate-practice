@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { Task } from "@deliberate/shared";
 import { useAppSelector } from "../../store/hooks";
 import { useGetPracticeResumeQuery } from "../../store/api";
-import { StudioArtwork } from "../StudioArtwork";
+import { Icon } from "../quoti/Icon";
 import { firstExercise } from "../../utils/firstExercise";
 import "./PracticeStart.css";
 
@@ -39,58 +39,53 @@ export function PracticeStart({
     encodeURIComponent(id ?? "") +
     (last ? "?session=" + encodeURIComponent(last.session_id) : "");
 
+  if (!show) return null;
   return (
-    <div className="practice-start">
-      <StudioArtwork scene="shelter" priority className="studio-library-art" />
-      {show && (
-        <section
-          aria-label={t(
-            last ? "firstPractice.resume" : "firstPractice.suggested",
-          )}
-          className="practice-start-content"
+    <section
+      aria-label={t(last ? "firstPractice.resume" : "firstPractice.suggested")}
+      className={
+        last
+          ? "practice-start-content practice-resume"
+          : "practice-start-content"
+      }
+    >
+      <img
+        loading="lazy"
+        alt=""
+        width="116"
+        height="89"
+        src={last ? "/quoti/art/bridge.webp" : "/quoti/art/compass.webp"}
+      />
+      <div className="practice-start-text">
+        <p className="studio-eyebrow">
+          {t(last ? "firstPractice.resume" : "firstPractice.suggested")}
+        </p>
+        <h2 className="studio-heading">{title}</h2>
+        <p>
+          {last
+            ? t("firstPractice.resumeReason")
+            : t("firstPractice.reason", {
+                difficulty: suggestion?.base_difficulty,
+              })}
+        </p>
+      </div>
+      <div className="practice-start-actions">
+        <Link
+          className="studio-primary"
+          to={practicePath}
+          state={{ libraryReturnTo }}
         >
-          <p className="studio-eyebrow">
-            {t(last ? "firstPractice.resume" : "firstPractice.suggested")}
-          </p>
-          <h2 className="studio-heading">{title}</h2>
-          <p>
-            {last
-              ? t("firstPractice.resumeReason")
-              : t("firstPractice.reason", {
-                  difficulty: suggestion?.base_difficulty,
-                })}
-          </p>
-          <div>
-            <Link
-              className="studio-primary"
-              to={practicePath}
-              state={{ libraryReturnTo }}
-            >
-              {t(last ? "firstPractice.continue" : "firstPractice.begin")}
-              <svg
-                aria-hidden="true"
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M4 12h16m-6-6 6 6-6 6" />
-              </svg>
-            </Link>
-            <Link
-              className="practice-start-details"
-              to={"/tasks/" + encodeURIComponent(id ?? "")}
-              state={{ libraryReturnTo }}
-            >
-              {t("firstPractice.preview")}
-            </Link>
-          </div>
-        </section>
-      )}
-    </div>
+          {t(last ? "firstPractice.continue" : "firstPractice.begin")}
+          <Icon name="arrow" size={18} />
+        </Link>
+        <Link
+          className="practice-start-details"
+          to={"/tasks/" + encodeURIComponent(id ?? "")}
+          state={{ libraryReturnTo }}
+        >
+          {t("firstPractice.preview")}
+        </Link>
+      </div>
+    </section>
   );
 }

@@ -18,7 +18,7 @@ export const OpenAiAccessDialog = ({
   if (!issue) return null;
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/80 p-4 backdrop-blur-sm">
+    <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4 backdrop-blur-sm">
       <div
         ref={dialogRef}
         role="dialog"
@@ -26,9 +26,9 @@ export const OpenAiAccessDialog = ({
         aria-labelledby={titleId}
         aria-describedby={descriptionId}
         tabIndex={-1}
-        className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-[1.75rem] border border-violet-200/25 bg-[#242035] p-6 text-slate-50 shadow-2xl sm:p-8"
+        className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-[1.75rem] border border-white/10 bg-slate-900 p-6 text-slate-50 shadow-2xl sm:p-8"
       >
-        <span className="inline-flex rounded-full bg-[#3c3153] px-3 py-1 text-xs font-semibold text-violet-100">
+        <span className="inline-flex rounded-full bg-teal-500/10 px-3 py-1 text-xs font-semibold text-teal-200">
           {t("settings.openAi.title")}
         </span>
         <h2 id={titleId} className="mt-4 text-2xl font-semibold tracking-tight">
@@ -47,14 +47,14 @@ export const OpenAiAccessDialog = ({
             href="/settings#openai-key"
             target="_blank"
             rel="noreferrer"
-            className="inline-flex min-h-11 items-center justify-center rounded-full bg-[#ffc2a4] px-5 py-2 text-center text-sm font-semibold text-slate-950 hover:bg-[#ffd0b9] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-violet-200"
+            className="studio-primary"
           >
             {t("practice.openAiAccess.openSettings")}
           </a>
           <button
             type="button"
             onClick={onClose}
-            className="min-h-11 rounded-full px-4 py-2 text-sm font-medium text-slate-200 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-violet-200"
+            className="min-h-11 rounded-full px-4 py-2 text-sm font-medium text-slate-200 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-teal-200"
           >
             {t("practice.openAiAccess.stay")}
           </button>

@@ -44,7 +44,7 @@
 
 .patient-listening .phrase-toggle[aria-expanded="true"] {
   background: var(--voice-highlight);
-  color: #231b32;
+  color: var(--studio-canvas);
   border-color: transparent;
 }
 .patient-phrases {

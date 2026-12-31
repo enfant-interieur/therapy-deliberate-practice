@@ -280,7 +280,7 @@
   },
   "appShell": {
     "brand": "Pratique délibérée",
-    "title": "Studio de thérapie",
+    "title": "Quoti Therapy",
     "nav": {
       "library": "Bibliothèque",
       "history": "Historique",
@@ -352,10 +352,10 @@
     }
   },
   "library": {
-    "title": "Bibliothèque des tâches",
+    "title": "Bibliothèque d’exercices",
     "subtitle": "Choisissez une tâche de pratique délibérée et affinez les micro-compétences grâce à des retours guidés.",
     "searchLabel": "Rechercher des tâches",
-    "searchPlaceholder": "Rechercher des tâches",
+    "searchPlaceholder": "Compétences, situations, approches…",
     "clearSearch": "Effacer la recherche",
     "languageLabel": "Langue",
     "languageAll": "Toutes les langues",
@@ -408,11 +408,12 @@
     "difficulty": "Difficulté {{difficulty}}",
     "viewDetails": "Voir les détails",
     "startPractice": "Commencer la pratique",
-    "noResults": "Aucune tâche trouvée. Essayez une autre recherche."
+    "noResults": "Aucune tâche trouvée. Essayez une autre recherche.",
+    "mobilePlaceholder": "Compétences, situations…"
   },
   "history": {
     "title": "Historique de pratique",
-    "subtitle": "Suivez vos progrès à travers les tâches et revisitez les points forts des coachings passés.",
+    "subtitle": "Comparez deux évaluations ou reprenez une situation en ciblant une compétence.",
     "loading": "Chargement des tentatives...",
     "error": "Impossible de charger votre historique de pratique.",
     "retry": "Réessayer",
@@ -851,7 +852,7 @@
       "purpose": {
         "title": "À quoi sert cette application",
         "subtitle": "Un studio de pratique premium conçu pour les micro-compétences thérapeutiques.",
-        "bodyOne": "Therapy Studio vous aide à répéter des conversations client à fort enjeu en simulant des scénarios réalistes et en évaluant votre réponse selon les critères qui comptent pour vous. Chaque session est pensée pour être intentionnelle, mesurable et répétable.",
+        "bodyOne": "Quoti Therapy vous aide à répéter des conversations client à fort enjeu en simulant des scénarios réalistes et en évaluant votre réponse selon les critères qui comptent pour vous. Chaque session est pensée pour être intentionnelle, mesurable et répétable.",
         "bodyTwo": "Chaque pratique repose sur une tâche de la bibliothèque. Vous exprimez votre réponse, examinez l'évaluation IA, puis itérez avec intention. Le résultat : une progression délibérée et fondée sur les preuves, sans organiser une supervision complète."
       },
       "quickStart": {
@@ -970,13 +971,13 @@
     "about": {
       "header": {
         "kicker": "À propos",
-        "title": "Therapy Studio",
+        "title": "Quoti Therapy",
         "subtitle": "Un environnement de pratique délibérée pour les thérapeutes qui souhaitent des retours cohérents et actionnables entre les supervisions."
       },
       "product": {
         "title": "Vision produit",
         "subtitle": "Conçu pour la clarté, la répétabilité et l'autonomie.",
-        "bodyOne": "Therapy Studio associe des simulations guidées à une évaluation structurée afin que les praticiens puissent s'entraîner à des moments difficiles avant qu'ils ne surviennent en situation réelle. Chaque session vous laisse le contrôle de la pile IA, du contenu et du rythme de pratique.",
+        "bodyOne": "Quoti Therapy associe des simulations guidées à une évaluation structurée afin que les praticiens puissent s'entraîner à des moments difficiles avant qu'ils ne surviennent en situation réelle. Chaque session vous laisse le contrôle de la pile IA, du contenu et du rythme de pratique.",
         "bodyTwo": "L'expérience se veut premium et focalisée : un environnement calme pour réfléchir, avec des prochaines étapes claires et une progression mesurable."
       },
       "privacy": {
@@ -1042,7 +1043,7 @@
             "Installez une version de bureau vérifiée pour votre système lorsqu'elle est disponible.",
             "Démarrez la passerelle, choisissez les modèles compatibles et attendez leur chargement.",
             "Copiez l'URL locale et la clé d'appairage depuis l'application de bureau.",
-            "Collez-les dans les paramètres de Therapy Studio et testez la connexion."
+            "Collez-les dans les paramètres de Quoti Therapy et testez la connexion."
           ],
           "cta": "Aller aux téléchargements"
         },
@@ -2032,9 +2033,10 @@
       }
     },
     "library": {
-      "kicker": "Votre atelier de pratique",
-      "title": "Gagner en confiance, une réponse à la fois.",
-      "body": "Travaillez les moments qui comptent en thérapie. Choisissez une compétence, répétez une interaction avec un patient et transformez un retour précis en prochaine étape."
+      "kicker": "Pratique délibérée en psychothérapie",
+      "title": "Que diriez-vous",
+      "body": "Entraînez-vous avec un patient fictif et recevez un retour sur votre réponse.",
+      "emphasis": "maintenant ?"
     },
     "practice": {
       "kicker": "Répétition ciblée",
@@ -2214,5 +2216,216 @@
     "coverage": "Combien de réponses puis-je travailler ?",
     "coverageExplanation": "Au tarif maximal, vos crédits disponibles couvrent {{typed}} réponses écrites ou {{audio}} enregistrements. Vous pourrez en faire davantage si le coût réel est inférieur.",
     "refreshBalance": "Actualiser le solde"
+  },
+  "quoti": {
+    "first": "Quoti",
+    "second": "Therapy",
+    "family": "QuotiFamily",
+    "therapy": {
+      "name": "Quoti Therapy",
+      "description": "Pratique de la psychothérapie"
+    },
+    "learn": {
+      "name": "QuotiLearn",
+      "description": "Cours et parcours"
+    },
+    "psy": {
+      "name": "QuotiPsy",
+      "description": "Santé mentale"
+    },
+    "doc": {
+      "name": "QuotiDoc",
+      "description": "Médecine clinique"
+    },
+    "dark": "Activer le mode nuit",
+    "light": "Activer le mode jour",
+    "leaveScene": "Revenir au mode jour et désactiver les couleurs du décor",
+    "en": "EN",
+    "fr": "FR",
+    "paths": "Parcours",
+    "plan": "Ma pratique",
+    "results": "Afficher les exercices",
+    "today": "Exercice du jour",
+    "todayNote": "Un nouvel exercice chaque jour à minuit, heure de Zurich.",
+    "noToday": "Aucun exercice disponible aujourd’hui dans cette langue.",
+    "allPaths": "Tous les parcours",
+    "footer": "Pour s’entraîner avec des patients fictifs. N’incluez aucune donnée de patient réel dans vos réponses.",
+    "browse": "Voir les exercices",
+    "minute": "Pratique quotidienne",
+    "threeShort": "Pratique 3D",
+    "sampleShort": "Exemple guidé",
+    "more": "En savoir plus",
+    "less": "Réduire"
+  },
+  "paths": {
+    "alliance": {
+      "label": "Facteurs communs",
+      "title": "Créer une alliance",
+      "description": "Convenez d’un cadre de travail, accueillez les désaccords et renouez le dialogue."
+    },
+    "systemic": {
+      "label": "Thérapie systémique",
+      "title": "Donner la parole à chacun",
+      "description": "Aidez chacun à parler et à écouter lorsque la discussion se tend."
+    },
+    "schema": {
+      "label": "Schémathérapie",
+      "title": "Répondre au critique intérieur",
+      "description": "Repérez une voix critique et répondez au besoin qu’elle exprime."
+    },
+    "act": {
+      "label": "ACT",
+      "title": "Trouver un point d’ancrage",
+      "description": "Entraînez-vous à ramener l’attention au présent quand l’émotion monte."
+    },
+    "steps_one": "{{count}} étape",
+    "steps_other": "{{count}} étapes",
+    "intro": "Suivez une série d’exercices dans votre langue. Chaque réponse évaluée valide une étape.",
+    "start": "Commencer le parcours",
+    "next": "Continuer le parcours",
+    "again": "Recommencer",
+    "done": "Travaillé",
+    "progress": "{{done}} sur {{total}} réalisés",
+    "none": "Il n’y a pas encore de parcours dans cette langue.",
+    "missing": "Ce parcours n’est pas disponible dans cette langue."
+  },
+  "plan": {
+    "loginSave": "Se connecter pour enregistrer « {{title}} »",
+    "add": {
+      "saved": "Enregistrer « {{title}} »",
+      "queue": "Ajouter « {{title}} » à la file"
+    },
+    "remove": {
+      "saved": "Retirer « {{title}} » des favoris",
+      "queue": "Retirer « {{title}} » de la file"
+    },
+    "loadFailed": "Impossible de charger votre programme. Les exercices restent disponibles.",
+    "failed": "Impossible de confirmer la modification. Vérifiez le programme avant de réessayer.",
+    "conflict": "Votre programme a changé dans un autre onglet. Vérifiez la liste actualisée et réessayez.",
+    "switched": "Le compte a changé. Reconnectez-vous pour enregistrer le programme.",
+    "unavailable": "Un exercice n’est plus disponible. Nous avons actualisé votre liste.",
+    "limit": {
+      "saved": "Vos favoris sont pleins. Retirez un exercice pour en enregistrer un autre.",
+      "queue": "Votre file est pleine. Retirez un exercice pour en ajouter un autre."
+    },
+    "reload": "Actualiser le programme",
+    "guestTitle": "À votre rythme",
+    "guestText": "Gardez vos exercices favoris, organisez-les et fixez un objectif hebdomadaire. Votre programme reste privé.",
+    "signIn": "Se connecter pour créer un programme",
+    "subtitle": "Gardez un exercice, préparez votre prochaine séance ou retravaillez une réponse.",
+    "saved": "Favoris",
+    "queue": "File d’exercices",
+    "reviews": "Révisions espacées",
+    "emptySaved": "Utilisez le marque-page d’un exercice pour le retrouver ici.",
+    "emptyQueue": "Ajoutez des exercices avec le bouton de liste, puis choisissez l’ordre de pratique.",
+    "emptyReviews": "Après une évaluation, l’exercice apparaîtra ici avec une date de révision suggérée.",
+    "moveUp": "Monter « {{title}} »",
+    "moveDown": "Descendre « {{title}} »",
+    "due": "À revoir aujourd’hui",
+    "later": "À revoir le {{date}}",
+    "dueCount_one": "{{count}} à revoir",
+    "dueCount_other": "{{count}} à revoir",
+    "first": "Exercice suivant",
+    "how": "Comment les dates sont choisies",
+    "howNote": "Après un essai non validé, réessayez le lendemain. Après une réussite, révisez dans 3 jours, puis 7, puis 14. Les essais du même jour ne comptent qu’une fois pour cet intervalle. Ces dates sont indicatives.",
+    "noResults": "Aucune réponse évaluée",
+    "history": "Comparer les essais",
+    "week": "Cette semaine",
+    "goal": "Objectif hebdomadaire",
+    "target": "Réponses évaluées par semaine",
+    "scheduled": "{{count}} réponses sur {{goal}}",
+    "done_one": "{{count}} réponse",
+    "done_other": "{{count}} réponses",
+    "goalReached": "Objectif atteint",
+    "set": "Fixer un objectif",
+    "edit": "Modifier l’objectif",
+    "save": "Enregistrer l’objectif",
+    "cancel": "Annuler",
+    "clear": "Retirer l’objectif",
+    "goalDetail": "Chaque réponse évaluée compte, y compris les nouveaux essais et les évaluations locales. La semaine commence le lundi, heure de Zurich.",
+    "days": "Jours de pratique",
+    "dayDone": "{{day}}, entraînement réalisé",
+    "dayBlank": "{{day}}, sans entraînement",
+    "ready": "Réalisé aujourd’hui",
+    "private": "Vous seul avez accès à ces listes.",
+    "addPath": "Ajouter le parcours à la file",
+    "inQueue": "Dans votre file",
+    "queueNote": "Retirez une étape terminée ou gardez-la pour un autre essai.",
+    "queueFull": "Il n’y a pas assez de place pour ce parcours. Retirez quelques exercices et réessayez.",
+    "historyFailed": "La progression n’a pas pu être chargée. Vous pouvez continuer à vous entraîner.",
+    "exercise": "S’entraîner",
+    "startToday": "Faire l’exercice du jour"
+  },
+  "portraits": {
+    "title": "Votre avatar",
+    "note": "Choisissez un portrait Quoti. Les autres membres le voient uniquement si vous partagez votre profil.",
+    "open": "Choisir un avatar",
+    "close": "Fermer le choix d’avatar",
+    "none": "Utiliser mes initiales",
+    "confirm": "Enregistrer l’avatar",
+    "options": [
+      "Hibou à lunettes",
+      "Renard à écharpe",
+      "Pieuvre et livres",
+      "Chat magicien",
+      "Lapin astronome",
+      "Panda cuisinier",
+      "Ours menuisier",
+      "Grenouille botaniste",
+      "Blaireau à lunettes",
+      "Grue en uniforme",
+      "Écureuil au manuscrit",
+      "Tigre boxeur",
+      "Loutre en marinière",
+      "Raton laveur peintre",
+      "Tortue en gilet",
+      "Canari au casque",
+      "Exploratrice à l’écharpe corail",
+      "Lecteur à lunettes",
+      "Astronome barbu",
+      "Architecte et son plan",
+      "Adepte d’arts martiaux",
+      "Boulanger",
+      "Alpiniste",
+      "Musicien de jazz",
+      "Lectrice aux lunettes violettes",
+      "Peintre au béret",
+      "Métallurgiste",
+      "Détective",
+      "Magicien aux cartes",
+      "Conservatrice en bleu canard",
+      "Professeur",
+      "Photographe"
+    ]
+  },
+  "review": {
+    "title": "Relire et réessayer",
+    "open": "Relire",
+    "close": "Fermer",
+    "openFor": "Relire l’essai {{position}}. {{title}}, {{date}}",
+    "closeFor": "Fermer l’essai {{position}}. {{title}}, {{date}}",
+    "compare": "Comparer cet essai avec",
+    "only": "Cet essai uniquement",
+    "first": "Refaites cet exercice pour comparer les deux réponses ici.",
+    "sameOption": "{{index}}. Même situation · {{date}} · {{score}}/4",
+    "otherOption": "{{index}}. Autre situation · {{date}} · {{score}}/4",
+    "separate": "La situation, la difficulté ou le mode d’évaluation diffère. Interprétez chaque résultat séparément.",
+    "this": "Cet essai",
+    "later": "Essai le plus récent",
+    "earlier": "Essai le plus ancien",
+    "score": "{{score}} sur 4",
+    "cloud": "Évaluation en ligne",
+    "loading": "Chargement des évaluations…",
+    "unavailable": "Impossible de récupérer cette évaluation. Il se peut que l’exercice ne soit plus disponible.",
+    "noCriteria": "Cet essai ne contient aucun score détaillé pour les critères actuels.",
+    "change": "Variation {{change}}",
+    "noRating": "Ce critère n’a pas été évalué.",
+    "focus": "Objectif du nouvel essai",
+    "retry": "Reprendre cette situation",
+    "retryNote": "Ouvre une nouvelle séance avec cette seule situation. Aucun crédit n’est utilisé avant une demande d’évaluation payante.",
+    "failed": "Impossible d’ouvrir cette situation. Vérifiez votre connexion et réessayez.",
+    "filter": "Filtrer par exercice",
+    "all": "Tous les exercices",
+    "sessionMissing": "Cette séance n’est pas disponible."
   }
 }

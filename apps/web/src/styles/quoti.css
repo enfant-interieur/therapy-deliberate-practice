@@ -1,0 +1,560 @@
+@font-face {
+  font-family: Inter;
+  src: url("/quoti/fonts/inter-normal.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: Newsreader;
+  src: url("/quoti/fonts/newsreader-normal.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: Newsreader;
+  src: url("/quoti/fonts/newsreader-italic.woff2") format("woff2");
+  font-style: italic;
+  font-weight: 200 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: Space;
+  src: url("/quoti/fonts/space-grotesk-normal.woff2") format("woff2");
+  font-weight: 300 700;
+  font-display: swap;
+}
+
+/* The same palette feeds Tailwind utilities and the studio's semantic tokens. */
+:root {
+  color-scheme: light;
+  --qt-display: Newsreader, Georgia, serif;
+  --qt-paper: 253 251 248;
+  --qt-card: 255 254 253;
+  --qt-ink: 42 32 60;
+  --qt-text: 67 60 80;
+  --qt-muted: 89 80 101;
+  --qt-primary: 103 65 153;
+  --qt-plum: 84 49 126;
+  --qt-tint: 242 238 249;
+  --qt-soft: 238 228 250;
+  --qt-edge: 230 224 230;
+  --qt-control: 133 121 147;
+  --qt-warm: 143 70 26;
+  --qt-warning: 127 67 4;
+  --qt-danger: 150 24 57;
+  --qt-success: 18 98 73;
+  --qt-info: 35 78 133;
+  --qt-shadow: 0 12px 40px #42255914, 0 2px 8px #42255908;
+  --qt-page-width: min(90%, 80rem);
+}
+:root[data-theme="night"],
+.qt-night-surface {
+  color-scheme: dark;
+  --qt-paper: 27 22 38;
+  --qt-card: 40 32 52;
+  --qt-ink: 248 237 255;
+  --qt-text: 224 216 238;
+  --qt-muted: 194 182 208;
+  --qt-primary: 214 170 248;
+  --qt-plum: 239 200 255;
+  --qt-tint: 48 38 63;
+  --qt-soft: 66 48 87;
+  --qt-edge: 73 61 86;
+  --qt-control: 153 138 177;
+  --qt-warm: 255 198 152;
+  --qt-warning: 253 223 161;
+  --qt-danger: 255 183 200;
+  --qt-success: 160 236 193;
+  --qt-info: 180 222 255;
+  --qt-shadow: 0 12px 40px #07051066;
+}
+:root,
+.qt-night-surface {
+  --studio-canvas: rgb(var(--qt-paper));
+  --studio-paper: rgb(var(--qt-ink));
+  --studio-surface: rgb(var(--qt-card));
+  --studio-raised: rgb(var(--qt-soft));
+  --studio-line: rgb(var(--qt-edge));
+  --studio-control-edge: rgb(var(--qt-control));
+  --studio-accent: rgb(var(--qt-primary));
+  --studio-accent-hover: rgb(var(--qt-plum));
+  --studio-action: var(--studio-accent);
+  --studio-action-hover: var(--studio-accent-hover);
+  --studio-secondary-text: rgb(var(--qt-text));
+  --studio-muted: rgb(var(--qt-muted));
+  --studio-clay: rgb(var(--qt-warm));
+  --studio-sand: var(--studio-accent);
+  --qt-tint-bg: rgb(var(--qt-tint));
+}
+html {
+  scroll-padding-top: 9rem;
+}
+body {
+  accent-color: var(--studio-accent);
+}
+/* Small labels used by the existing admin and game views need a solid foreground. */
+.text-teal-300\/70,
+.text-teal-300\/80,
+.text-teal-200\/70,
+.text-teal-100\/70,
+.text-teal-200\/80 {
+  color: var(--studio-accent);
+}
+.text-white\/50,
+.text-white\/60,
+.text-white\/70 {
+  color: var(--studio-muted);
+}
+.text-rose-200\/70,
+.text-rose-200\/80,
+.text-rose-100\/80 {
+  color: rgb(var(--qt-danger));
+}
+.text-amber-100\/80,
+.text-amber-200\/80 {
+  color: rgb(var(--qt-warning));
+}
+
+.studio-shell :where(h1, h2, h3, p, a, button, li, span) {
+  overflow-wrap: anywhere;
+}
+.studio-main :where(h1, h2) {
+  font-family: var(--qt-display);
+  letter-spacing: -0.03em;
+  line-height: 1.16;
+}
+.studio-main :where(h1) {
+  font-size: clamp(2.3rem, 4vw, 3.6rem);
+  font-weight: 560;
+}
+.studio-main :where(h2) {
+  font-weight: 580;
+}
+.studio-main
+  :where(input:not([type="radio"], [type="checkbox"]), textarea, select) {
+  border-color: var(--studio-control-edge);
+}
+.studio-main :where(a, button) {
+  transition:
+    background-color 0.16s,
+    color 0.16s,
+    border-color 0.16s;
+}
+.studio-primary,
+.studio-secondary {
+  text-align: center;
+  line-height: 1.42;
+}
+.studio-secondary {
+  font-weight: 580;
+  border-color: color-mix(
+    in srgb,
+    var(--studio-accent) 44%,
+    var(--studio-line)
+  );
+  color: var(--studio-accent-hover);
+}
+.studio-secondary:hover {
+  background: var(--qt-tint-bg);
+}
+.studio-eyebrow {
+  font-size: 0.7rem;
+  font-weight: 720;
+  letter-spacing: 0.115em;
+}
+.qt-frame {
+  width: var(--qt-page-width);
+  margin-inline: auto;
+}
+.studio-header {
+  border-bottom: 1px solid var(--studio-line);
+  background: var(--studio-surface);
+}
+.qt-top,
+.qt-navigation,
+.studio-brand-lockup,
+.qt-nav-link,
+.qt-icon-button,
+.qt-plan-link,
+.qt-login,
+.qt-locale {
+  display: flex;
+  align-items: center;
+}
+.qt-top {
+  container-type: inline-size;
+  min-height: 78px;
+  gap: clamp(1rem, 2.7vw, 2.9rem);
+}
+.studio-brand-lockup {
+  gap: 0.42rem;
+  flex: none;
+  min-height: 44px;
+}
+.studio-brand-lockup > img {
+  width: 51px;
+  height: 51px;
+  object-fit: contain;
+  flex: none;
+}
+.studio-brand {
+  font:
+    700 clamp(1.5rem, 2.06vw, 1.89rem)/1.2 Space,
+    Inter,
+    sans-serif;
+  letter-spacing: -0.058em;
+  white-space: nowrap;
+}
+.studio-brand > span {
+  color: var(--studio-accent);
+}
+.qt-navigation {
+  display: flex;
+  align-self: stretch;
+  flex: 1;
+  gap: clamp(0.1rem, 0.38vw, 0.58rem);
+  font-size: 0.89rem;
+  font-weight: 540;
+}
+.qt-nav-spacer {
+  flex: 1;
+}
+.qt-nav-link {
+  gap: 0.26rem;
+  position: relative;
+  align-self: stretch;
+  justify-content: center;
+  padding-inline: clamp(0.36rem, 0.85vw, 0.95rem);
+  white-space: nowrap;
+}
+.qt-nav-link[aria-current],
+.qt-nav-link:hover,
+.qt-nav-link[aria-expanded="true"] {
+  color: var(--studio-accent);
+}
+.qt-nav-link[aria-current]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0.75rem 0;
+  height: 3px;
+  background: var(--studio-accent);
+  border-radius: 2px;
+}
+.qt-nav-link[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.qt-icon-button {
+  height: 44px;
+  width: 44px;
+  flex: none;
+  justify-content: center;
+  border-radius: 50%;
+}
+.qt-icon-button:is(:hover, [aria-current], [aria-expanded="true"]),
+.qt-profile,
+.qt-plan-link {
+  background: var(--qt-tint-bg);
+  color: var(--studio-accent-hover);
+}
+.qt-plan-link,
+.qt-login {
+  justify-content: center;
+  min-height: 44px;
+  gap: 0.46rem;
+  border-radius: 999px;
+  font-weight: 620;
+  padding: 0.45rem 1.06rem;
+  margin-inline-start: 0.45rem;
+  white-space: nowrap;
+}
+.qt-plan-link:is(:hover, [aria-current]),
+.qt-profile:hover {
+  background: var(--studio-raised);
+}
+.qt-login {
+  background: var(--studio-action);
+  color: var(--studio-canvas);
+}
+.qt-login:hover {
+  background: var(--studio-action-hover);
+}
+.qt-locale {
+  position: relative;
+  min-height: 44px;
+}
+.qt-locale select {
+  font-size: 0.81rem;
+  cursor: pointer;
+  appearance: none;
+  padding: 0 1.22rem 0 0.5rem;
+  line-height: 44px;
+  background: transparent;
+}
+.qt-locale svg {
+  position: absolute;
+  right: 0.2rem;
+  pointer-events: none;
+}
+.qt-profile {
+  margin-left: 0.48rem;
+  overflow: hidden;
+}
+.qt-account,
+.family-popover .qt-family {
+  border: 1px solid var(--studio-line);
+  background: var(--studio-surface);
+  box-shadow: var(--qt-shadow);
+}
+.family-popover {
+  display: flex;
+  position: relative;
+  align-self: stretch;
+}
+.family-popover .qt-family {
+  position: absolute;
+  z-index: 2;
+  top: calc(100% - 5px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: 19rem;
+  padding: 0.55rem;
+  border-radius: 1.25rem;
+}
+.qt-family li > * {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.72rem 0.8rem;
+  border-radius: 0.85rem;
+}
+.qt-family li > [aria-current],
+.qt-family a:hover {
+  background: var(--qt-tint-bg);
+}
+.qt-family strong,
+.qt-family small {
+  display: block;
+}
+.qt-family small {
+  font-weight: 440;
+  font-size: 0.81rem;
+  color: var(--studio-muted);
+}
+.qt-family img {
+  width: 2.6rem;
+  height: 2.6rem;
+  object-fit: contain;
+}
+.qt-family svg {
+  color: var(--studio-accent);
+  flex: none;
+  margin-left: auto;
+}
+.qt-drawer {
+  padding-block-end: env(safe-area-inset-bottom);
+}
+.qt-drawer .family-inline {
+  border-top: 1px solid var(--studio-line);
+  padding-block: 1.2rem;
+}
+.qt-drawer .family-inline p {
+  margin-bottom: 0.7rem;
+}
+.qt-drawer :is(a, button)[aria-current] {
+  background: var(--qt-tint-bg);
+  color: var(--studio-accent);
+}
+.studio-toolbar {
+  border-top: 1px solid var(--studio-line);
+}
+.studio-toolbar a {
+  font-weight: 580;
+  gap: 0.5rem;
+  border-radius: 0.65rem;
+}
+.qt-account [role="menuitem"] {
+  display: flex;
+  min-height: 44px;
+  width: 100%;
+  align-items: center;
+  padding: 0.6rem 0.75rem;
+  gap: 0.7rem;
+  font-size: 0.91rem;
+  font-weight: 550;
+  border-radius: 0.75rem;
+}
+.qt-account
+  [role="menuitem"]:is(:hover, :focus-visible, [aria-current="page"]) {
+  background: var(--qt-tint-bg);
+  outline-offset: -2px;
+  color: var(--studio-accent-hover);
+}
+@media (max-width: 435px) {
+  .studio-toolbar {
+    justify-content: space-between;
+  }
+  .studio-toolbar a {
+    font-size: 0.785rem;
+    padding-inline: 0.45rem;
+    gap: 0.32rem;
+  }
+}
+@media (max-width: 371px) {
+  .studio-toolbar a svg {
+    display: none;
+  }
+}
+.studio-toolbar a:is([aria-current], :hover) {
+  background: var(--qt-tint-bg);
+  color: var(--studio-accent);
+}
+@media (max-width: 1260px) {
+  .qt-top {
+    gap: 0.9rem;
+  }
+  .qt-frame {
+    width: 94%;
+  }
+  .qt-navigation {
+    font-size: 0.83rem;
+    gap: 0;
+  }
+  .qt-nav-link {
+    padding-inline: 0.55rem;
+  }
+  .studio-brand-lockup > img {
+    width: 45px;
+    height: 45px;
+  }
+  .qt-plan-link,
+  .qt-login {
+    padding-inline: 0.92rem;
+  }
+  .qt-plan-link span {
+    display: none;
+  }
+  .qt-plan-link {
+    width: 44px;
+    padding: 0;
+  }
+}
+@media (max-width: 1040px) {
+  .qt-top {
+    min-height: 67px;
+    justify-content: space-between;
+  }
+  .qt-frame {
+    width: 91%;
+  }
+  .qt-navigation {
+    justify-content: flex-end;
+    gap: 0.38rem;
+  }
+  .qt-plan-link span {
+    display: block;
+  }
+  .qt-plan-link {
+    width: auto;
+    padding-inline: 0.92rem;
+  }
+}
+@media (max-width: 650px) {
+  .qt-top {
+    min-height: 64px;
+    gap: 0.25rem;
+  }
+  .studio-brand-lockup > img {
+    width: 39px;
+    height: 39px;
+  }
+  .studio-brand-lockup {
+    gap: 0.25rem;
+  }
+  .studio-brand {
+    font-size: clamp(17px, 5.15vw, 22px);
+  }
+  .qt-navigation {
+    gap: 0.1rem;
+    font-size: 0.74rem;
+  }
+  .qt-plan-link,
+  .qt-login {
+    margin-left: 0.14rem;
+    min-height: 39px;
+    padding-inline: 0.77rem;
+  }
+  .qt-plan-link span {
+    display: none;
+  }
+  .qt-plan-link,
+  .qt-navigation .qt-icon-button {
+    height: 39px;
+    width: 39px;
+    padding: 0;
+  }
+  .qt-mobile-menu {
+    margin-right: -0.42rem;
+  }
+  .studio-toolbar {
+    gap: 0.1rem;
+  }
+}
+@media (max-width: 359px) {
+  .qt-top:lang(fr) .qt-login {
+    display: none;
+  }
+  .qt-top .studio-brand-lockup {
+    gap: 2px;
+  }
+  .qt-top .studio-brand-lockup > img {
+    width: 34px;
+    height: 34px;
+  }
+}
+@media (max-width: 400px) {
+  .qt-top:has(.credit-balance-link) .qt-plan-link {
+    display: none;
+  }
+}
+@container (max-width:44rem) {
+  .qt-top .qt-plan-link span {
+    display: none;
+  }
+  .qt-top .qt-plan-link {
+    width: 42px;
+    padding-inline: 0;
+  }
+  .qt-top .studio-brand {
+    font-size: clamp(17px, 5.2vw, 23px);
+  }
+}
+@container (max-width:30rem) {
+  .qt-navigation {
+    font-size: clamp(12px, 3.2vw, 15px);
+  }
+  .qt-top .qt-login {
+    padding-inline: 9px;
+  }
+  .qt-top .studio-brand-lockup > img {
+    width: 39px;
+    height: 39px;
+  }
+  .qt-navigation,
+  .qt-top .studio-brand-lockup {
+    gap: 0.14rem;
+  }
+}
+@container (max-width:17rem) {
+  .qt-top .qt-plan-link {
+    display: none;
+  }
+}
+.qt-portrait {
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 50%;
+  height: auto;
+}
+.qt-profile .qt-portrait {
+  width: 100%;
+}

@@ -1,3 +1,4 @@
+import { Portrait } from "../components/quoti/Portrait";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router-dom";
@@ -145,7 +146,7 @@ export const PublicProfilePage = () => {
         <div className="relative z-10 flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
           <div className="flex min-w-0 items-center gap-5">
             <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/5 text-2xl font-semibold text-teal-100">
-              {initials}
+              <Portrait id={profile?.portrait} fallback={initials} size={64} />
             </div>
             <div className="min-w-0">
               <p className="text-xs uppercase tracking-[0.3em] text-teal-300">

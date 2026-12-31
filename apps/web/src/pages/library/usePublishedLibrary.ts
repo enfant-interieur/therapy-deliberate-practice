@@ -1,3 +1,4 @@
+import { catalogueQuery } from "../../practice/catalogue";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useDebouncedValue } from "../../hooks/useDebouncedValue";
@@ -38,7 +39,7 @@ export function usePublishedLibrary() {
   }, [url, pending, q, searchState, setParams]);
   const query = useGetTasksQuery(
     {
-      published: 1,
+      ...catalogueQuery,
       q: q || undefined,
       language: searchState.language ?? undefined,
       skill_domain: searchState.skill_domain ?? undefined,

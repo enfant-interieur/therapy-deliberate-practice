@@ -3,6 +3,7 @@ import type { Task } from "@deliberate/shared";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { useAccessibleDialog } from "../../hooks/useAccessibleDialog";
+import { Icon } from "../quoti/Icon";
 import { firstExercise } from "../../utils/firstExercise";
 import "./GuidedSample.css";
 
@@ -19,12 +20,15 @@ export function GuidedSample({
   return (
     <>
       <button
-        className="studio-secondary"
+        className="qt-sample-link"
+        aria-label={t("sample.open")}
         type="button"
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
       >
-        {t("sample.open")}
+        <Icon name="chat" size={17} />
+        <span className="qt-wide-label">{t("sample.open")}</span>
+        <span className="qt-short-label">{t("quoti.sampleShort")}</span>
       </button>
       {open && (
         <Rehearsal

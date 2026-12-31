@@ -20,14 +20,14 @@ function OfflineRehearsal() {
         <div className="offline-header">
           <div className="studio-brand-lockup">
             <img
-              src={asset("studio-mark.svg", "image/svg+xml")}
+              src={asset("mark.webp", "image/webp")}
               width="40"
               height="40"
               alt=""
             />
             <div>
               <p className="studio-eyebrow">{fr ? "Hors ligne" : "Offline"}</p>
-              <p className="studio-brand">Therapy Studio</p>
+              <p className="studio-brand">Quoti Therapy</p>
             </div>
           </div>
           <button

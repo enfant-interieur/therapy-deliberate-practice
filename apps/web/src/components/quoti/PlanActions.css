@@ -1,0 +1,77 @@
+.plan-actions {
+  display: inline-flex;
+  gap: 0.16rem;
+  align-items: center;
+}
+.plan-actions .qt-icon-button,
+.qt-login-save {
+  border: 1px solid var(--studio-line);
+  color: var(--studio-accent);
+  background: var(--studio-surface);
+}
+.plan-actions .qt-icon-button:is([aria-pressed="true"], :hover),
+.qt-login-save:hover {
+  background: var(--qt-tint-bg);
+  border-color: var(--studio-accent);
+}
+.qt-notice {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+  border: 1px solid var(--studio-line);
+  background: var(--studio-surface);
+  border-left: 4px solid currentColor;
+  color: rgb(var(--qt-danger));
+  border-radius: 0.9rem;
+  padding: 0.92rem 1rem;
+  margin-block: 1rem;
+  font-size: 0.93rem;
+}
+.qt-notice p {
+  flex: 1 1 16rem;
+}
+.qt-notice button {
+  flex: none;
+}
+.studio-task-actions {
+  align-items: center;
+  gap: 0.6rem;
+}
+.studio-task-actions :is(.plan-actions, .qt-login-save) {
+  margin-inline-start: auto;
+}
+@media (max-width: 1020px) and (min-width: 751px), (max-width: 464px) {
+  .studio-task-actions :is(.studio-primary, .studio-secondary) {
+    font-size: 0.81rem;
+    padding-inline: 0.84rem;
+  }
+  .studio-task-actions .studio-secondary {
+    order: 3;
+    border: none;
+    padding-inline: 0.2rem;
+  }
+  .studio-task-actions:lang(fr) .studio-secondary {
+    flex-basis: 100%;
+    justify-content: flex-start;
+  }
+  .studio-task-actions :is(.plan-actions, .qt-login-save) {
+    margin-left: 0;
+  }
+}
+@media (max-width: 420px) {
+  .studio-task-actions .studio-secondary {
+    flex-basis: 100%;
+    justify-content: flex-start;
+  }
+}
+
+@media (min-height: 550px) {
+  .qt-catalogue > .qt-notice,
+  .qt-learning > .qt-notice {
+    position: sticky;
+    top: 5.5rem;
+    z-index: 5;
+    box-shadow: var(--qt-shadow);
+  }
+}

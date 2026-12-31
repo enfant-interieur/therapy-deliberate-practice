@@ -1,6 +1,17 @@
+import { Portrait } from "./quoti/Portrait";
+import { AccountMenu } from "./quoti/AccountMenu";
+import { useTheme } from "../hooks/useTheme";
+import { Wordmark, FamilyMenu, ThemeControl } from "./quoti/Identity";
+import { Icon } from "./quoti/Icon";
 import { useEnvironment } from "./patient-avatar/environments";
-import { NavLink, Outlet, useLocation, useMatch, useNavigate } from "react-router-dom";
-import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import {
+  NavLink,
+  Outlet,
+  useLocation,
+  useMatch,
+  useNavigate,
+} from "react-router-dom";
+import { useEffect, useState, type ChangeEvent } from "react";
 import { preload } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { useAppDispatch, useAppSelector } from "../store/hooks";
@@ -31,12 +42,7 @@ import { useMediaQuery } from "../hooks/useMediaQuery";
 import { practiceTaskId } from "../utils/exerciseDestination";
 import { safeInternalReturnTo } from "../utils/safeReturnTo";
 
-const linkClass = ({ isActive }: { isActive: boolean }) =>
-  `rounded-full px-4 py-2 text-sm font-semibold transition ${
-    isActive
-      ? "bg-teal-300/15 text-teal-100"
-      : "text-slate-300 hover:bg-white/5 hover:text-white"
-  }`;
+const linkClass = "qt-nav-link";
 
 export const AppShell = () => {
   const scene = useEnvironment();
@@ -74,7 +80,6 @@ export const AppShell = () => {
   ].includes(location.pathname);
   const selectedLanguage = i18n.resolvedLanguage ?? i18n.language;
   const displayName = profileData?.display_name ?? email ?? "";
-  const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [requestedSetupSession, setRequestedSetupSession] = useState<
     string | null
@@ -100,10 +105,11 @@ export const AppShell = () => {
         dismissedSetupId !== setupDismissalId &&
         !wasSetupDismissed(setupDismissalId) &&
         !hasInferenceSetup(settingsData)));
-  const userMenuRef = useRef<HTMLDivElement | null>(null);
   useAuthSync();
   const [logoutFailed, setLogoutFailed] = useState(false);
-  const isMobile = useMediaQuery("(max-width: 768px)");
+  const theme = useTheme();
+  const compact = useMediaQuery("(max-width: 610px)");
+  const isMobile = useMediaQuery("(max-width: 1040px)");
 
   const handleLanguageChange = (event: ChangeEvent<HTMLSelectElement>) => {
     void i18n.changeLanguage(event.target.value);
@@ -149,31 +155,6 @@ export const AppShell = () => {
   }, [data, isError, dispatch]);
 
   useEffect(() => {
-    if (!isUserMenuOpen) return;
-
-    const handleDocumentClick = (event: MouseEvent) => {
-      if (!userMenuRef.current) return;
-      if (userMenuRef.current.contains(event.target as Node)) return;
-      setIsUserMenuOpen(false);
-    };
-
-    const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setIsUserMenuOpen(false);
-      }
-    };
-
-    document.addEventListener("mousedown", handleDocumentClick);
-    document.addEventListener("keydown", handleEscape);
-
-    return () => {
-      document.removeEventListener("mousedown", handleDocumentClick);
-      document.removeEventListener("keydown", handleEscape);
-    };
-  }, [isUserMenuOpen]);
-
-  useEffect(() => {
-    setIsUserMenuOpen(false);
     setIsDrawerOpen(false);
   }, [location.pathname]);
 
@@ -231,6 +212,8 @@ export const AppShell = () => {
 
   const navItems = [
     { key: "library", label: t("appShell.nav.library"), to: "/", exact: true },
+    { key: "paths", label: t("quoti.paths"), to: "/paths" },
+    { key: "plan", label: t("quoti.plan"), to: "/plan" },
     ...(isAdmin
       ? [{ key: "admin", label: t("appShell.nav.admin"), to: "/admin" }]
       : []),
@@ -244,7 +227,10 @@ export const AppShell = () => {
   ];
 
   return (
-    <div className="studio-shell min-h-screen" data-scene={scene?.match ? scene.id : undefined}>
+    <div
+      className="studio-shell min-h-screen"
+      data-scene={scene?.match ? scene.id : undefined}
+    >
       <a className="studio-skip" href="#studio-main">
         {t("studio.skip")}
       </a>
@@ -261,59 +247,17 @@ export const AppShell = () => {
         />
       )}
       {!isAppShellHidden && (
-        <header className="studio-header sticky top-0 z-20 border-b border-white/5 bg-slate-950/80 backdrop-blur">
-          <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
-            <div className="studio-brand-lockup">
-              <img
-                src="/brand/studio-mark.svg"
-                alt=""
-                aria-hidden="true"
-                width="40"
-                height="40"
-              />
-              <div>
-                <p className="text-[10px] uppercase tracking-[0.2em] text-teal-300">
-                  {t("appShell.brand")}
-                </p>
-                <p className="studio-brand text-base font-semibold sm:text-lg">
-                  {t("appShell.title")}
-                </p>
-              </div>
-            </div>
-            <nav
-              className="flex items-center gap-1"
-              aria-label={t("studio.navigation")}
-            >
-              {isAuthenticated &&
-                settingsData?.studioCreditsAvailable &&
-                settingsData.aiMode === STUDIO_CREDITS_MODE && (
-                  <CreditBalanceLink />
-                )}
-              {isMobile ? (
-                <button
-                  type="button"
-                  onClick={() => setIsDrawerOpen(true)}
-                  className="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 text-slate-200 transition hover:border-white/20 hover:text-white"
-                  aria-label={t("appShell.nav.menu")}
-                >
-                  <svg
-                    viewBox="0 0 24 24"
-                    className="h-5 w-5"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.6"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      d="M4 6h16M4 12h16M4 18h16"
-                    />
-                  </svg>
-                </button>
-              ) : (
+        <header className="studio-header sticky top-0 z-20">
+          <div className="qt-frame qt-top">
+            <Wordmark />
+            <nav className="qt-navigation" aria-label={t("studio.navigation")}>
+              {!isMobile && (
                 <>
                   <NavLink to="/" className={linkClass} end>
                     {t("appShell.nav.library")}
+                  </NavLink>
+                  <NavLink to="/paths" className={linkClass}>
+                    {t("quoti.paths")}
                   </NavLink>
                   {isAdmin && (
                     <NavLink to="/admin" className={linkClass}>
@@ -323,174 +267,118 @@ export const AppShell = () => {
                   <button
                     type="button"
                     onClick={() => navigate("/minigames")}
-                    className="rounded-full px-4 py-2 text-sm font-semibold text-slate-300 transition hover:bg-white/10 hover:text-white"
+                    className={linkClass}
                   >
                     {t("appShell.nav.minigames")}
                   </button>
+                  <FamilyMenu />
+                  <span className="qt-nav-spacer" />
                   <Tooltip label={t("leaderboard.tooltip")}>
                     <NavLink
                       to="/leaderboard"
-                      className="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 text-slate-200 transition hover:border-white/20 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400/70"
+                      className="qt-icon-button"
                       aria-label={t("leaderboard.tooltip")}
                     >
-                      <svg
-                        viewBox="0 0 24 24"
-                        className="h-5 w-5"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.6"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          d="M8 21h8m-4-4v4m6-13V5a1 1 0 0 0-1-1h-1V3a1 1 0 1 0-2 0v1h-4V3a1 1 0 1 0-2 0v1H7a1 1 0 0 0-1 1v3a3 3 0 0 0 3 3h.2a5 5 0 0 0 9.6 0H19a3 3 0 0 0 3-3V8a1 1 0 0 0-1-1h-1Zm-1 0v1a1 1 0 0 1-1 1h-.4a5.02 5.02 0 0 0 .2-1.4V6h1Zm-12 0h1v1.6c0 .48.07.95.2 1.4H9a1 1 0 0 1-1-1V7Z"
-                        />
-                      </svg>
+                      <Icon name="award" />
                     </NavLink>
                   </Tooltip>
                   <NavLink
                     to="/help"
-                    className="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 text-slate-200 transition hover:border-white/20 hover:text-white"
+                    className="qt-icon-button"
                     aria-label={t("appShell.nav.help")}
                   >
-                    <svg
-                      viewBox="0 0 24 24"
-                      className="h-5 w-5"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.6"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        d="M9.09 9a3 3 0 1 1 5.83 1c0 2-3 2-3 4m.08 3.5h.02M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"
-                      />
-                    </svg>
+                    <Icon name="help" />
                   </NavLink>
-                  <label className="sr-only" htmlFor="language-select">
-                    {t("appShell.language.label")}
-                  </label>
-                  <select
-                    id="language-select"
-                    className="rounded-full border border-white/10 bg-slate-950/60 px-3 py-2 text-xs text-white"
-                    value={selectedLanguage}
-                    onChange={handleLanguageChange}
-                  >
-                    <option value="en">{t("appShell.language.english")}</option>
-                    <option value="fr">{t("appShell.language.french")}</option>
-                  </select>
-                  {authChecked && !isAuthenticated && !isAuthPage && (
-                    <NavLink
-                      to="/login"
-                      className="rounded-full bg-teal-400 px-4 py-2 text-sm font-semibold text-slate-950"
+                  <label className="qt-locale">
+                    <span className="sr-only">
+                      {t("appShell.language.label")}
+                    </span>
+                    <select
+                      id="language-select"
+                      value={selectedLanguage}
+                      onChange={handleLanguageChange}
                     >
-                      {t("appShell.nav.login")}
-                    </NavLink>
-                  )}
-                  {authChecked && isAuthenticated && (
-                    <div className="relative" ref={userMenuRef}>
-                      <button
-                        type="button"
-                        className="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 text-slate-200 transition hover:border-white/20 hover:text-white"
-                        aria-label={t("appShell.nav.profile")}
-                        aria-haspopup="menu"
-                        aria-expanded={isUserMenuOpen}
-                        onClick={() => setIsUserMenuOpen((open) => !open)}
+                      <option
+                        value="en"
+                        aria-label={t("appShell.language.english")}
                       >
-                        <svg
-                          viewBox="0 0 24 24"
-                          className="h-5 w-5"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="1.5"
-                        >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.5 20.118a7.5 7.5 0 0 1 15 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.5-1.632Z"
-                          />
-                        </svg>
-                      </button>
-                      {isUserMenuOpen && (
-                        <div
-                          className="absolute right-0 mt-3 w-56 rounded-2xl border border-white/10 bg-slate-950/95 p-2 shadow-xl shadow-black/30"
-                          role="menu"
-                        >
-                          <div className="px-3 py-2">
-                            <p className="text-xs uppercase tracking-[0.2em] text-teal-400">
-                              {t("appShell.nav.profile")}
-                            </p>
-                            <p className="text-sm font-semibold text-white">
-                              {displayName || " "}
-                            </p>
-                            <p className="text-xs text-slate-400">
-                              {email ?? " "}
-                            </p>
-                          </div>
-                          <div className="my-2 h-px bg-white/10" />
-                          <NavLink
-                            to="/profile"
-                            className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-slate-200 transition hover:bg-white/10"
-                            role="menuitem"
-                            onClick={() => setIsUserMenuOpen(false)}
-                          >
-                            {t("appShell.nav.profile")}
-                          </NavLink>
-                          <NavLink
-                            to="/settings"
-                            className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-slate-200 transition hover:bg-white/10"
-                            role="menuitem"
-                            onClick={() => setIsUserMenuOpen(false)}
-                          >
-                            {t("appShell.nav.settings")}
-                          </NavLink>
-                          <NavLink
-                            to="/history"
-                            className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-slate-200 transition hover:bg-white/10"
-                            role="menuitem"
-                            onClick={() => setIsUserMenuOpen(false)}
-                          >
-                            {t("appShell.nav.history")}
-                          </NavLink>
-                          <NavLink
-                            to="/help"
-                            className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-slate-200 transition hover:bg-white/10"
-                            role="menuitem"
-                            onClick={() => setIsUserMenuOpen(false)}
-                          >
-                            {t("appShell.nav.help")}
-                          </NavLink>
-                          <button
-                            type="button"
-                            className="mt-1 flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm font-medium text-slate-200 transition hover:bg-white/10"
-                            role="menuitem"
-                            onClick={() => {
-                              setIsUserMenuOpen(false);
-                              void handleLogout();
-                            }}
-                          >
-                            {t("appShell.nav.logout")}
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  )}
+                        {t("quoti.en")}
+                      </option>
+                      <option
+                        value="fr"
+                        aria-label={t("appShell.language.french")}
+                      >
+                        {t("quoti.fr")}
+                      </option>
+                    </select>
+                    <Icon name="chevron" size={13} />
+                  </label>
                 </>
+              )}
+              {!compact && <ThemeControl {...theme} />}
+              <NavLink
+                to="/plan"
+                className="qt-plan-link"
+                aria-label={t("quoti.plan")}
+              >
+                <Icon name="bookmark" size={18} />
+                <span>{t("quoti.plan")}</span>
+              </NavLink>
+              {isAuthenticated &&
+                settingsData?.studioCreditsAvailable &&
+                settingsData.aiMode === STUDIO_CREDITS_MODE && (
+                  <CreditBalanceLink />
+                )}
+              {authChecked && !isAuthenticated && !isAuthPage && (
+                <NavLink to="/login" className="qt-login">
+                  {t("appShell.nav.login")}
+                </NavLink>
+              )}
+              {isMobile ? (
+                <button
+                  type="button"
+                  onClick={() => setIsDrawerOpen(true)}
+                  className="qt-icon-button qt-mobile-menu"
+                  aria-label={t("appShell.nav.menu")}
+                >
+                  <Icon name="menu" size={22} />
+                </button>
+              ) : (
+                authChecked &&
+                isAuthenticated && (
+                  <AccountMenu
+                    key={sessionId}
+                    portrait={profileData?.portrait}
+                    email={email}
+                    displayName={displayName}
+                    logout={() => void handleLogout()}
+                  />
+                )
               )}
             </nav>
           </div>
-          {isAuthenticated && (
-            <nav
-              className="studio-toolbar mx-auto max-w-6xl border-t border-white/5 px-4 pb-2 pt-1 sm:px-6"
-              aria-label={t("studio.workspace")}
-            >
-              <NavLink to="/history">{t("appShell.nav.history")}</NavLink>
-              <NavLink to="/settings">{t("appShell.nav.settings")}</NavLink>
-              <span className="ml-auto hidden text-xs text-slate-400 sm:block">
-                {t("studio.practiceNote")}
-              </span>
-            </nav>
-          )}
+          {isAuthenticated &&
+            ["/history", "/settings", "/profile", "/credits"].includes(
+              location.pathname,
+            ) && (
+              <nav
+                className="studio-toolbar qt-frame"
+                aria-label={t("studio.workspace")}
+              >
+                <NavLink to="/profile">
+                  <Icon name="user" size={16} />
+                  {t("appShell.nav.profile")}
+                </NavLink>
+                <NavLink to="/history">
+                  <Icon name="clock" size={16} />
+                  {t("appShell.nav.history")}
+                </NavLink>
+                <NavLink to="/settings">
+                  <Icon name="settings" size={16} />
+                  {t("appShell.nav.settings")}
+                </NavLink>
+              </nav>
+            )}
         </header>
       )}
       <Drawer
@@ -498,20 +386,28 @@ export const AppShell = () => {
         onClose={() => setIsDrawerOpen(false)}
         ariaLabel={t("appShell.nav.menu")}
       >
-        <div className="flex h-full flex-col gap-6">
-          <div>
-            <p className="text-xs uppercase tracking-[0.3em] text-teal-400">
-              {t("appShell.brand")}
-            </p>
-            <h2 className="mt-1 text-xl font-semibold text-white">
-              {t("appShell.title")}
-            </h2>
+        <div className="qt-drawer flex flex-col gap-4">
+          <div className="flex items-center justify-between">
+            {isAuthenticated && (
+              <Portrait id={profileData?.portrait} size={36} />
+            )}
+            <h2 className="studio-heading text-2xl">{t("appShell.title")}</h2>
+            {compact && <ThemeControl {...theme} />}
+            <button
+              type="button"
+              className="qt-icon-button"
+              aria-label={t("drawer.close")}
+              onClick={() => setIsDrawerOpen(false)}
+            >
+              <Icon name="close" />
+            </button>
           </div>
           <div className="space-y-1">
             {navItems.map((item) =>
               item.to ? (
                 <NavLink
                   key={item.key}
+                  data-dialog-autofocus={item.key === "library" || undefined}
                   to={item.to}
                   end={item.exact}
                   className="flex items-center justify-between rounded-2xl border border-white/5 bg-white/5 px-4 py-3 text-sm font-semibold text-white/80 transition hover:border-white/20 hover:bg-white/10 hover:text-white"
@@ -602,6 +498,7 @@ export const AppShell = () => {
               </div>
             )}
           </div>
+          <FamilyMenu inline />
         </div>
       </Drawer>
       <main
@@ -610,7 +507,9 @@ export const AppShell = () => {
         className={
           isAppShellHidden
             ? "w-full p-0"
-            : "studio-main mx-auto max-w-6xl px-6 pb-16"
+            : location.pathname === "/"
+              ? "qt-home"
+              : "studio-main mx-auto max-w-6xl px-6 pb-16"
         }
       >
         {logoutFailed && (

@@ -1,6 +1,7 @@
 import { withLocalStorage } from "../utils/optionalStorage";
 import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react";
 import type {
+  PracticePlan,
   PracticeRunInput,
   PracticeRunResponse,
   DeliberatePracticeTaskV2,
@@ -23,6 +24,7 @@ export type AdminWhoami = {
 };
 
 export type UserProfile = {
+  portrait?: number | null;
   id: string;
   email: string | null;
   display_name: string;
@@ -91,6 +93,7 @@ export type LocalPracticePreparation = {
 };
 
 export type PublicProfile = {
+  portrait?: number | null;
   id: string;
   display_name: string;
   bio: string | null;
@@ -167,6 +170,30 @@ export type PracticeSessionItem = {
   example_id: string;
   target_difficulty: number;
   patient_text: string;
+};
+
+export type AttemptSummary = {
+  id: string;
+  task_id: string;
+  task_title: string;
+  example_id: string;
+  example_difficulty: number;
+  overall_score: number;
+  overall_pass: boolean;
+  score_trust: "cloud_trusted" | "local_unverified";
+  completed_at: string;
+  session_id: string | null;
+};
+export type AttemptFeedback = {
+  id: string;
+  taskId: string;
+  exampleId: string;
+  criteria: Array<{
+    id: string;
+    label: string;
+    score: number;
+    rationale: string;
+  }>;
 };
 
 export type PracticeSessionSummary = {
@@ -347,10 +374,47 @@ export const api = createApi({
     "UserSettings",
     "StudioCredits",
     "Profile",
+    "PracticePlan",
   ],
   endpoints: (builder) => ({
     getAdminWhoami: builder.query<AdminWhoami, void>({
       query: () => ({ url: "/admin/whoami", redirect: "manual" }),
+    }),
+    getPracticePlan: builder.query<PracticePlan, string>({
+      query: (owner) => ({
+        url: "/me/practice-plan",
+        headers: { "X-Practice-Owner": owner },
+        cache: "no-store",
+      }),
+      providesTags: (_r, _e, owner) => [{ type: "PracticePlan", id: owner }],
+      keepUnusedDataFor: 0,
+    }),
+    savePracticePlan: builder.mutation<
+      PracticePlan,
+      { owner: string; plan: PracticePlan; portraitChanged: boolean }
+    >({
+      query: ({ owner, plan }) => ({
+        url: "/me/practice-plan",
+        method: "PUT",
+        headers: { "X-Practice-Owner": owner },
+        body: plan,
+      }),
+      invalidatesTags: (result, error, { owner, portraitChanged }) => {
+        if (error) return [{ type: "PracticePlan", id: owner }];
+        return result && portraitChanged ? ["Profile"] : [];
+      },
+      async onQueryStarted({ owner }, { dispatch, queryFulfilled }) {
+        try {
+          const { data } = await queryFulfilled;
+          dispatch(
+            api.util.updateQueryData("getPracticePlan", owner, (current) =>
+              current.revision < data.revision ? data : undefined,
+            ),
+          );
+        } catch {
+          // Refetch the server's revision on conflicts or ambiguous network failures.
+        }
+      },
     }),
     getMe: builder.query<UserProfile, void>({
       query: () => "/me",
@@ -442,9 +506,15 @@ export const api = createApi({
         published?: 0 | 1;
         limit?: number;
         offset?: number;
+        allPages?: boolean;
       }
     >({
-      query: ({ tags, ...params }) => {
+      queryFn: async (
+        { tags, allPages, ...params },
+        _api,
+        _options,
+        request,
+      ) => {
         const normalizedParams: Record<string, string | number> = {};
         Object.entries(params).forEach(([key, value]) => {
           if (value !== undefined && value !== null && value !== "") {
@@ -460,7 +530,27 @@ export const api = createApi({
             normalizedParams.tags = normalizedTags.join(",");
           }
         }
-        return { url: "/tasks", params: normalizedParams };
+        // The API defaults to 50 rows. Reuse the first request for small catalogues.
+        const rows = new Map<string, Task>();
+        let offset = params.offset ?? 0;
+        let pageSize = params.limit ?? 50;
+        for (;;) {
+          const page = await request({
+            url: "/tasks",
+            params: normalizedParams,
+          });
+          if (page.error) return { error: page.error };
+          const batch = page.data as Task[];
+          const previous = rows.size;
+          for (const task of batch) rows.set(task.id, task);
+          if (!allPages || batch.length < pageSize || rows.size === previous)
+            break;
+          offset += batch.length;
+          normalizedParams.offset = offset;
+          pageSize = 200;
+          normalizedParams.limit = pageSize;
+        }
+        return { data: Array.from(rows.values()) };
       },
       providesTags: ["Task"],
     }),
@@ -536,6 +626,7 @@ export const api = createApi({
         task_id?: string;
         item_count: number;
         difficulty?: number;
+        retry_attempt_id?: string;
       }
     >({
       query: (body) => ({ url: "/sessions/start", method: "POST", body }),
@@ -965,21 +1056,19 @@ export const api = createApi({
         body,
       }),
     }),
-    getAttempts: builder.query<
-      Array<{
-        id: string;
-        task_id: string;
-        task_title: string;
-        example_id: string;
-        example_difficulty: number;
-        overall_score: number;
-        overall_pass: boolean;
-        score_trust: "cloud_trusted" | "local_unverified";
-        completed_at: string;
-        session_id: string | null;
-      }>,
-      { task_id?: string }
+    getAttemptFeedback: builder.query<
+      AttemptFeedback,
+      { owner: string; id: string }
     >({
+      query: ({ owner, id }) => ({
+        url: "/me/attempts/" + encodeURIComponent(id) + "/feedback",
+        headers: { "X-Practice-Owner": owner },
+        cache: "no-store",
+      }),
+      keepUnusedDataFor: 0,
+      providesTags: ["Attempt"],
+    }),
+    getAttempts: builder.query<AttemptSummary[], { task_id?: string }>({
       query: (params) => ({ url: "/attempts", params }),
       providesTags: ["Attempt"],
     }),
@@ -989,6 +1078,8 @@ export const api = createApi({
 export const {
   useGetAdminWhoamiQuery,
   useGetMeQuery,
+  useGetPracticePlanQuery,
+  useSavePracticePlanMutation,
   useGetMeSettingsQuery,
   useUpdateMeProfileMutation,
   useUpdateMeSettingsMutation,
@@ -1044,4 +1135,5 @@ export const {
   usePrefetchPatientAudioMutation,
   usePrefetchPatientAudioBatchMutation,
   useGetAttemptsQuery,
+  useGetAttemptFeedbackQuery,
 } = api;

@@ -1,0 +1,659 @@
+import { test, expect, type Page } from "@playwright/test";
+import type { PracticePlan } from "@deliberate/shared";
+import {
+  installAuthenticatedBrowser,
+  installAnonymousBrowser,
+  fulfillJson,
+  expectNoSeriousAccessibilityViolations,
+} from "./fixtures";
+
+const criteria = [
+  {
+    id: "name",
+    label: "Name the feeling",
+    description: "Reflect the concern.",
+  },
+  { id: "pause", label: "Leave space", description: "Make room for a reply." },
+];
+const tasks = [
+  "Reflect a feeling",
+  "Invite feedback",
+  "Name a goal",
+  "Écouter",
+].map((title, index) => ({
+  id: "task-" + index,
+  slug: ["alliance-framing", "feedback", "listening", "ecouter"][index],
+  title,
+  description: "Listen for what matters and offer a short response.",
+  skill_domain: "Common factors",
+  language: index === 3 ? "fr" : "en",
+  base_difficulty: index + 1,
+  is_published: true,
+  tags: [],
+  authors: [],
+  created_at: 2,
+  updated_at: 2,
+  criteria,
+}));
+
+function attempt(
+  id: string,
+  days: number,
+  example = "prompt-one",
+  task = tasks[0],
+) {
+  return {
+    id,
+    session_id: "session-" + id,
+    example_id: example,
+    task_id: task.id,
+    task_title: task.title,
+    score_trust: "cloud_trusted",
+    completed_at: new Date(Date.now() - days * 86400000).toISOString(),
+    overall_score: days ? 2 : 3,
+    overall_pass: days === 0,
+    example_difficulty: 2,
+  };
+}
+
+const button = (page: Page, name: string) =>
+  page.getByRole("button", { name, exact: true });
+const link = (page: Page, name: string) =>
+  page.getByRole("link", { name, exact: true });
+const noOverflow = async (page: Page) =>
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    ),
+  ).toBeLessThanOrEqual(1);
+
+async function catalogue(page: Page) {
+  await page.route("**/api/v1/tasks?*", (route) => fulfillJson(route, tasks));
+  await page.route("**/api/v1/tasks/languages", (route) =>
+    fulfillJson(route, { languages: ["fr", "en"] }),
+  );
+  await page.route("**/api/v1/tasks/tags", (route) =>
+    fulfillJson(route, { tags: [] }),
+  );
+  await page.route("**/api/v1/tasks/skill-domains", (route) =>
+    fulfillJson(route, { skill_domains: ["Common factors"] }),
+  );
+  for (const task of tasks)
+    await page.route("**/api/v1/tasks/" + task.id + "*", (route) =>
+      fulfillJson(route, task),
+    );
+}
+async function account(page: Page, overrides: Partial<PracticePlan> = {}) {
+  await installAuthenticatedBrowser(page, { hasOpenAiKey: true });
+  await catalogue(page);
+  let plan: PracticePlan = {
+    revision: 0,
+    portrait: null,
+    weeklyGoal: null,
+    saved: [],
+    queue: [],
+    ...overrides,
+  };
+  let conflict = false,
+    reads = 0,
+    writes = 0;
+  await page.route("**/api/v1/me/practice-plan", (route) => {
+    const request = route.request();
+    expect(request.headers()["x-practice-owner"]).toBe("user-1");
+    if (request.method() === "PUT") {
+      writes++;
+      const update = request.postDataJSON();
+      expect(update.revision).toBe(plan.revision);
+      if (conflict) {
+        conflict = false;
+        plan = { ...plan, revision: plan.revision + 1, saved: [tasks[1].id] };
+        return fulfillJson(route, { error: "practice_plan_conflict" }, 409);
+      }
+      plan = { ...update, revision: plan.revision + 1 };
+    } else reads++;
+    return fulfillJson(route, plan);
+  });
+  await page.route("**/api/v1/attempts*", (route) =>
+    fulfillJson(route, [attempt("a", 4)]),
+  );
+  return {
+    current: () => plan,
+    reads: () => reads,
+    writes: () => writes,
+    simulateConflict: () => {
+      conflict = true;
+    },
+  };
+}
+
+test("guests can explore the family, day and night themes and bilingual exercises without downloading private data or meshes", async ({
+  page,
+}) => {
+  await installAnonymousBrowser(page);
+  await page.route("**/api/v1/admin/whoami", (route) =>
+    fulfillJson(route, { isAuthenticated: false, isAdmin: false, email: null }),
+  );
+  await catalogue(page);
+  const requests: string[] = [];
+  page.on("request", (request) => {
+    if (/\/me\/practice-plan|\/attempts|\.glb(?:\?|$)/.test(request.url()))
+      requests.push(request.url());
+  });
+  await page.setViewportSize({ width: 1350, height: 900 });
+  await page.goto("/");
+  const menu = button(page, "QuotiFamily");
+  await menu.click();
+  const learn = page.getByRole("link", { name: /QuotiLearn/ });
+  await expect(learn).toHaveAttribute("href", "https://quotilearn.com/");
+  await learn.focus();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeFocused();
+  await expect(learn).toBeHidden();
+  await page.setViewportSize({ width: 360, height: 780 });
+  await button(page, "Menu").click();
+  await button(page, "Switch to night mode").click();
+  await page.keyboard.press("Escape");
+  await page.goto("/today");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "night");
+  await expect(link(page, "Practice today’s exercise")).toHaveAttribute(
+    "href",
+    /\/practice\/task-[012]$/,
+  );
+  await expect(
+    page.getByRole("link", { name: /Sign in to save/ }),
+  ).toHaveAttribute("href", /returnTo=%2Ftasks%2Ftask-/);
+  await noOverflow(page);
+  await expectNoSeriousAccessibilityViolations(page);
+  await page.goto("/plan");
+  await expect(link(page, "Sign in to build a plan")).toHaveAttribute(
+    "href",
+    "/login?returnTo=%2Fplan",
+  );
+  await page.goto("/paths/alliance");
+  await expect(link(page, "Start this path")).toHaveAttribute(
+    "href",
+    "/practice/task-0",
+  );
+  await page.evaluate(() => localStorage.setItem("i18nextLng", "fr"));
+  await page.goto("/today");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Écouter");
+  await noOverflow(page);
+  expect(requests).toEqual([]);
+});
+
+test("learning paths skip completed steps and saved, queued and goal changes survive reload", async ({
+  page,
+}) => {
+  const plan = await account(page);
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.goto("/paths/alliance");
+  await expect(page.getByText("1 of 3 practiced")).toBeVisible();
+  await expect(link(page, "Continue this path")).toHaveAttribute(
+    "href",
+    "/practice/task-1",
+  );
+  await button(page, "Add path to queue").click();
+  await expect(link(page, "In your queue")).toBeVisible();
+  expect(plan.current().queue).toEqual(["task-1", "task-2"]);
+  await button(page, "Save Reflect a feeling").click();
+  await expect(button(page, "Unsave Reflect a feeling")).toBeEnabled();
+  await noOverflow(page);
+  await link(page, "In your queue").click();
+  await expect(page).toHaveURL(/\/plan$/);
+  await expect(page.locator("#review").getByText(/Review today/)).toBeVisible();
+  await expect(page.locator("#saved h3")).toHaveText("Reflect a feeling");
+  await button(page, "Move Name a goal up").click();
+  await expect(link(page, "Start next exercise")).toHaveAttribute(
+    "href",
+    "/practice/task-2",
+  );
+  await button(page, "Set a goal").click();
+  const goal = page.getByRole("spinbutton", {
+    name: "Evaluated responses per week",
+  });
+  await goal.fill("5");
+  await button(page, "Save goal").click();
+  await expect(
+    page.getByRole("progressbar", { name: "Weekly goal" }),
+  ).toHaveAttribute("max", "5");
+  await page.reload();
+  await expect(
+    page.getByRole("progressbar", { name: "Weekly goal" }),
+  ).toHaveAttribute("max", "5");
+  await expect(page.locator("#queue h3")).toHaveText([
+    "Name a goal",
+    "Invite feedback",
+  ]);
+  expect(plan.current()).toMatchObject({
+    saved: ["task-0"],
+    queue: ["task-2", "task-1"],
+    weeklyGoal: 5,
+    revision: 4,
+  });
+  await noOverflow(page);
+  await expectNoSeriousAccessibilityViolations(page);
+  await page
+    .locator("#saved")
+    .getByRole("button", { name: "Unsave Reflect a feeling" })
+    .click();
+  await expect(page.locator("#saved h3")).toHaveCount(0);
+  await button(page, "Edit goal").click();
+  await button(page, "Remove goal").click();
+  await expect(button(page, "Set a goal")).toBeVisible();
+  expect(plan.current().weeklyGoal).toBeNull();
+});
+
+test("an outdated bookmark reloads the server revision and never overwrites a competing edit", async ({
+  page,
+}) => {
+  const plan = await account(page);
+  plan.simulateConflict();
+  await page.goto("/paths/alliance");
+  await button(page, "Save Reflect a feeling").click();
+  await expect(page.getByRole("alert")).toContainText("changed in another tab");
+  await expect(button(page, "Unsave Invite feedback")).toBeEnabled();
+  expect(plan.reads()).toBeGreaterThanOrEqual(2);
+  expect(plan.writes()).toBe(1);
+  await button(page, "Save Reflect a feeling").click();
+  await expect(button(page, "Unsave Reflect a feeling")).toBeEnabled();
+  expect(plan.current().saved).toEqual(["task-1", "task-0"]);
+});
+
+test("personalized path actions wait for available history while individual exercises stay open", async ({
+  page,
+}) => {
+  const plan = await account(page);
+  let release!: () => void;
+  const hold = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let failed = true;
+  await page.route("**/api/v1/attempts*", async (route) => {
+    await hold;
+    return failed
+      ? fulfillJson(route, { error: "unavailable" }, 503)
+      : fulfillJson(route, [attempt("previous", 2)]);
+  });
+  await page.goto("/paths/alliance");
+  await expect(button(page, "Save Reflect a feeling")).toBeEnabled();
+  await expect(page.getByText("Loading attempts...")).toBeVisible();
+  await expect(button(page, "Add path to queue")).toHaveCount(0);
+  await expect(link(page, "Start this path")).toHaveCount(0);
+  await expect(
+    page.locator(".plan-rows a[href='/practice/task-0']"),
+  ).toBeVisible();
+  release();
+  await expect(page.getByText(/Progress couldn’t load/)).toBeVisible();
+  await expect(button(page, "Add path to queue")).toHaveCount(0);
+  await expect(link(page, "Start this path")).toHaveCount(0);
+  failed = false;
+  await button(page, "Try again").click();
+  await expect(link(page, "Continue this path")).toHaveAttribute(
+    "href",
+    "/practice/task-1",
+  );
+  await button(page, "Add path to queue").click();
+  await expect.poll(() => plan.current().queue).toEqual(["task-1", "task-2"]);
+});
+
+test("saving the owl avatar preserves unsaved profile and privacy edits across refetches", async ({
+  page,
+}) => {
+  const plan = await account(page);
+  let profile = {
+    id: "user-1",
+    display_name: "Learner",
+    email: "learner@example.test",
+    bio: "Original",
+    is_profile_public: true,
+    hasOpenAiKey: true,
+  };
+  let saves = 0,
+    profileReads = 0;
+  await page.route("**/api/v1/me", (route) => {
+    profileReads++;
+    return fulfillJson(route, {
+      ...profile,
+      portrait: plan.current().portrait,
+    });
+  });
+  await page.route("**/api/v1/profiles/user-1?view=personal", (route) =>
+    fulfillJson(route, {
+      profile: {
+        ...profile,
+        stats: { average_score: null, tasks_played: 0, last_active_at: null },
+      },
+    }),
+  );
+  await page.route("**/api/v1/me/profile", (route) => {
+    saves++;
+    const { displayName, bio, isPublicProfile } = route
+      .request()
+      .postDataJSON();
+    profile = {
+      ...profile,
+      display_name: displayName,
+      bio,
+      is_profile_public: isPublicProfile,
+    };
+    return fulfillJson(route, { ...profile, ok: true });
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/profile");
+  const name = page.getByLabel("Display name", { exact: true });
+  const bio = page.getByRole("textbox", { name: "Short bio", exact: true });
+  const privacy = page.getByRole("switch", {
+    name: "Toggle public profile visibility",
+  });
+  await expect(name).toHaveValue("Learner");
+  await name.fill("Sam");
+  await bio.fill("Unsaved draft");
+  await expect(privacy).toBeChecked();
+  await privacy.click();
+  const open = button(page, "Choose an avatar");
+  await open.click();
+  const dialog = page.getByRole("dialog", { name: "Choose an avatar" });
+  await expect(dialog.getByRole("radio")).toHaveCount(33);
+  await dialog.getByRole("radio", { name: "Fox in a scarf" }).focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(
+    dialog.getByRole("radio", { name: "Owl with glasses" }),
+  ).toBeChecked();
+  await expectNoSeriousAccessibilityViolations(page);
+  await button(page, "Save avatar").click();
+  await expect(dialog).toHaveCount(0);
+  await expect.poll(() => profileReads).toBeGreaterThan(1);
+  await expect(page.locator(".portrait-preview img")).toHaveAttribute(
+    "src",
+    "/quoti/portraits/0.webp",
+  );
+  await expect(open).toBeFocused();
+  await expect(name).toHaveValue("Sam");
+  await expect(bio).toHaveValue("Unsaved draft");
+  await expect(privacy).not.toBeChecked();
+  await expect(
+    page.getByText("Save your profile to apply this visibility change."),
+  ).toBeVisible();
+  expect(plan.current().portrait).toBe(0);
+  expect(saves).toBe(0);
+  await noOverflow(page);
+  await button(page, "Save profile").click();
+  await expect.poll(() => profile.is_profile_public).toBe(false);
+  expect(profile).toMatchObject({ display_name: "Sam", bio: "Unsaved draft" });
+  await page.reload();
+  await expect(name).toHaveValue("Sam");
+  await expect(privacy).not.toBeChecked();
+  await expect(page.locator(".portrait-preview img")).toBeVisible();
+  await expectNoSeriousAccessibilityViolations(page);
+});
+
+test("review compares like prompts, separates incomparable results and retries just the selected prompt without spending", async ({
+  page,
+}) => {
+  await account(page);
+  const attempts = [
+    attempt("recent", 0),
+    attempt("different", 1, "other"),
+    attempt("same", 2),
+    { ...attempt("local", 3), score_trust: "local_unverified" },
+    attempt("unrelated", 4, "other", tasks[1]),
+  ];
+  const loaded: string[] = [];
+  const started: unknown[] = [];
+  const paid: string[] = [];
+  page.on("request", (request) => {
+    if (
+      /^\/api\/v1\/(?:me\/credits|practice\/|evaluate)/.test(
+        new URL(request.url()).pathname,
+      )
+    )
+      paid.push(request.url());
+  });
+  await page.route("**/api/v1/attempts*", (route) =>
+    fulfillJson(route, attempts),
+  );
+  await page.route("**/api/v1/me/attempts/*/feedback", (route) => {
+    const id = route.request().url().split("/").at(-2)!;
+    loaded.push(id);
+    const entry = attempts.find((row) => row.id === id)!;
+    return fulfillJson(route, {
+      id,
+      taskId: entry.task_id,
+      exampleId: entry.example_id,
+      criteria: criteria.map((item, i) => ({
+        ...item,
+        rationale: i ? "Pause for a response." : "Reflect a feeling.",
+        score: (id === "recent" ? 4 : 3) - i,
+      })),
+    });
+  });
+  const item = {
+    session_item_id: "new-item",
+    example_id: "prompt-one",
+    task_id: "task-0",
+    patient_text: "I wish I knew what to do.",
+    target_difficulty: 2,
+  };
+  const current = {
+    id: "retry",
+    source_task_id: item.task_id,
+    created_at: 3,
+    mode: "single_task",
+    item_count: 1,
+    completed_count: 0,
+    first_unfinished_item_id: "new-item",
+    items: [item],
+  };
+  await page.route("**/api/v1/sessions/start", (route) => {
+    started.push(route.request().postDataJSON());
+    return fulfillJson(route, { session_id: "retry", items: [item] });
+  });
+  let hasNewSession = false;
+  await page.route("**/api/v1/sessions?*", (route) =>
+    fulfillJson(
+      route,
+      hasNewSession
+        ? [current]
+        : [
+            {
+              ...current,
+              id: "wrong",
+              items: [{ ...item, patient_text: "Do not show this prompt." }],
+            },
+          ],
+    ),
+  );
+  await page.route("**/api/v1/sessions/retry/attempts", (route) =>
+    fulfillJson(route, []),
+  );
+  await page.setViewportSize({ width: 360, height: 844 });
+  await page.goto("/history");
+  const review = page.getByRole("button", { name: /^Review 1\./ });
+  await expect(review).toBeVisible();
+  expect(loaded).toHaveLength(0);
+  await review.click();
+  const other = page.getByLabel("Compare this attempt with");
+  await expect(other).toHaveValue("same");
+  await expect(other.getByRole("option")).toHaveCount(4);
+  await expect(page.getByText("Change +1.0")).toHaveCount(2);
+  expect(loaded.sort()).toEqual(["recent", "same"]);
+  const focus = page.getByLabel("Focus for the retry");
+  await expect(focus).toHaveValue("pause");
+  await other.selectOption("local");
+  await expect(page.getByText(/scoring mode differs/)).toBeVisible();
+  await expect(page.locator(".criterion-delta")).toHaveCount(0);
+  await other.selectOption("different");
+  await expect(page.getByText(/scoring mode differs/)).toBeVisible();
+  await expect(page.locator(".criterion-delta")).toHaveCount(0);
+  await noOverflow(page);
+  await expectNoSeriousAccessibilityViolations(page);
+  await focus.selectOption("name");
+  await button(page, "Retry this prompt").click();
+  await expect(page).toHaveURL(/\/practice\/task-0\?session=retry$/);
+  await expect(
+    page.getByText("That practice session isn’t available."),
+  ).toBeVisible();
+  await expect(page.getByText("Do not show this prompt.")).toHaveCount(0);
+  expect(started).toHaveLength(1);
+  hasNewSession = true;
+  await button(page, "Try again").click();
+  await expect(page.locator(".practice-target strong")).toHaveText(
+    "Name the feeling",
+  );
+  await expect(page.getByText(item.patient_text).first()).toBeVisible();
+  expect(started).toEqual([
+    {
+      mode: "single_task",
+      task_id: "task-0",
+      item_count: 1,
+      retry_attempt_id: "recent",
+    },
+  ]);
+  expect(paid).toHaveLength(0);
+  await noOverflow(page);
+});
+
+test("a removed prompt cannot open a paid session or leak prior feedback", async ({
+  page,
+}) => {
+  await account(page);
+  await page.route("**/api/v1/me/attempts/*/feedback", (route) =>
+    fulfillJson(route, { error: "unavailable" }, 404),
+  );
+  await page.goto("/history");
+  await page.getByRole("button", { name: /^Review 1\./ }).click();
+  await expect(
+    page.getByText(/couldn’t retrieve this evaluation/),
+  ).toBeVisible();
+  await expect(button(page, "Retry this prompt")).toHaveCount(0);
+});
+
+test("bookmarks and paths include published exercises past the first catalogue page", async ({
+  page,
+}) => {
+  const rows = Array.from({ length: 53 }, (_, i) => ({
+    ...tasks[0],
+    id: "extended-" + i,
+    title: "Exercise " + i,
+  }));
+  await account(page, { saved: ["extended-52"] });
+  const requests: number[] = [];
+  await page.route("**/api/v1/tasks?*", (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    const offset = Number(params.get("offset") ?? 0),
+      limit = Number(params.get("limit") ?? 50);
+    expect(params.has("allPages")).toBe(false);
+    requests.push(offset);
+    return fulfillJson(route, rows.slice(offset, offset + limit));
+  });
+  await page.goto("/plan#saved");
+  await expect(page.locator("#saved h3")).toHaveText("Exercise 52");
+  await expect(page.locator("#saved")).toBeInViewport();
+  expect(requests).toEqual([0, 50]);
+});
+
+test("a keyboard user can explore a long exercise and reach history through the account menu", async ({
+  page,
+}) => {
+  await account(page);
+  const description =
+    "Listen for a feeling before naming the goal and check that your words fit the moment. " +
+    "Ask one open question. ".repeat(10) +
+    "Leave space for a reply.";
+  await page.route("**/api/v1/tasks?*", (route) =>
+    fulfillJson(route, [
+      { ...tasks[0], description, tags: ["feeling", "goals", "collaboration"] },
+    ]),
+  );
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/");
+  const card = page.locator("article.studio-task");
+  const more = card.getByRole("button", {
+    name: "Show more — Reflect a feeling",
+  });
+  await expect(more).toHaveAttribute("aria-expanded", "false");
+  await expect(card.getByText(/Leave space for a reply/)).toHaveCount(0);
+  await more.press("Enter");
+  await expect(card.getByText(description)).toBeVisible();
+  await expect(card.getByText("collaboration")).toBeVisible();
+  await card.getByRole("button", { name: /Show less/ }).press("Space");
+  await expect(more).toBeFocused();
+  const profile = button(page, "Profile");
+  await profile.press("ArrowDown");
+  const item = (name: string) => page.getByRole("menuitem", { name });
+  await expect(item("Profile")).toBeFocused();
+  await page.keyboard.press("End");
+  await expect(item("Log out")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(profile).toBeFocused();
+  await profile.press("Enter");
+  await expect(item("Profile")).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await expect(item("History")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/history$/);
+});
+
+test("starting from the plan opens one fresh session if the most recent one is finished", async ({
+  page,
+}) => {
+  await account(page, { queue: ["task-0"] });
+  const cue = {
+    task_id: "task-0",
+    example_id: "old",
+    session_item_id: "old-item",
+    patient_text: "An old prompt.",
+    target_difficulty: 1,
+  };
+  const next = {
+    ...cue,
+    session_item_id: "fresh",
+    example_id: "fresh",
+    patient_text: "A fresh prompt.",
+  };
+  const session = {
+    id: "done",
+    created_at: 1,
+    source_task_id: cue.task_id,
+    mode: "single_task",
+    item_count: 1,
+    completed_count: 1,
+    first_unfinished_item_id: null,
+    items: [cue],
+  };
+  let starts = 0;
+  await page.route("**/api/v1/sessions?*", (route) =>
+    fulfillJson(
+      route,
+      starts
+        ? [
+            {
+              ...session,
+              id: "new",
+              created_at: 3,
+              completed_count: 0,
+              items: [next],
+            },
+            session,
+          ]
+        : [session],
+    ),
+  );
+  await page.route("**/api/v1/sessions/start", (route) => {
+    starts++;
+    return fulfillJson(route, { session_id: "new", items: [next] });
+  });
+  await page.route("**/api/v1/sessions/*/attempts", (route) =>
+    fulfillJson(route, []),
+  );
+  await page.goto("/plan#queue");
+  await link(page, "Start next exercise").click();
+  await expect(page.getByText("A fresh prompt.").first()).toBeVisible();
+  expect(starts).toBe(1);
+  await page.locator(".practice-page a[href='/plan#queue']").click();
+  await expect(page.locator("#queue")).toBeInViewport();
+  await link(page, "Start next exercise").click();
+  await expect(page.getByText("A fresh prompt.").first()).toBeVisible();
+  expect(starts).toBe(1);
+});

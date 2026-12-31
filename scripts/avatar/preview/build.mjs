@@ -38,7 +38,7 @@ if (castAudio) {
       );
     }
 } else await put(wav, "narration.wav");
-await put(join(web, "public/brand/studio-mark.svg"), "studio-mark.svg");
+await put(join(web, "public/quoti/mark.webp"), "mark.webp");
 for (const person of characters) {
   const id = "patient-" + person + ".glb";
   await put(join(assets, id), id);
@@ -62,7 +62,23 @@ const base = (await readdir(compiled)).find((file) =>
   /^index-.+\.css$/.test(file),
 );
 assert(base, "Build apps/web first");
-const css = await readFile(join(compiled, base), "utf8");
+let css = await readFile(join(compiled, base), "utf8");
+// The rehearsal also has to work from file:// without access to the site.
+const fonts = new Set(
+  Array.from(
+    css.matchAll(/\/quoti\/fonts\/([a-z-]+\.woff2)/g),
+    (match) => match[1],
+  ),
+);
+assert(fonts.size > 0, "Expected self-hosted Quoti fonts");
+for (const name of fonts) {
+  const data = await readFile(join(web, "public/quoti/fonts", name));
+  css = css.replaceAll(
+    "/quoti/fonts/" + name,
+    "data:font/woff2;base64," + data.toString("base64"),
+  );
+}
+assert(!css.includes("/quoti/fonts/"), "A preview font was not bundled");
 const [bundle] = await build({
   root: dir,
   configFile: false,
@@ -112,11 +128,11 @@ const styles = bundle.output
   .map((f) => f.source);
 assert(styles.length);
 const html = `<!doctype html>
-<html lang="en"><head>
+<html lang="en" data-theme="night"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob:; worker-src blob:; media-src blob:; img-src data: blob:; connect-src blob:; base-uri 'none'; form-action 'none'">
-<title>Therapy Studio · ${rehearsal ? "3D rehearsal" : "Scene preview"}</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob:; worker-src blob:; media-src blob:; img-src data: blob:; font-src data:; connect-src blob:; base-uri 'none'; form-action 'none'">
+<title>Quoti Therapy · ${rehearsal ? "3D rehearsal" : "Scene preview"}</title>
 <style>${css}\n${styles.join("\n")}</style>
 </head><body>
 <div id="root"><noscript>Open this file in a browser with JavaScript enabled.</noscript></div>

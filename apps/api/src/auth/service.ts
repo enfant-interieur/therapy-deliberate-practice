@@ -121,7 +121,7 @@ export function createApplicationAuth(
   };
   let auth: ApplicationAuth;
   const options: BetterAuthOptions = {
-    appName: "Therapy Studio",
+    appName: "Quoti Therapy",
     secret: env.authSecret,
     baseURL: env.authBaseUrl,
     basePath: "/api/auth",

@@ -67,7 +67,30 @@ export const useAccessibleDialog = <
 
       const focusable = Array.from(
         dialog.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
-      ).filter((element) => element.getClientRects().length > 0);
+      ).filter((element) => {
+        if (!element.getClientRects().length) return false;
+        // Arrow keys navigate a radio group. Tab should visit its selected option once.
+        if (
+          element instanceof HTMLInputElement &&
+          element.type === "radio" &&
+          element.name
+        ) {
+          const group = Array.from(
+            dialog.querySelectorAll<HTMLInputElement>(
+              'input[type="radio"]:not(:disabled)',
+            ),
+          ).filter(
+            (option) =>
+              option.name === element.name &&
+              option.form === element.form &&
+              option.getClientRects().length > 0,
+          );
+          return (
+            element === (group.find((option) => option.checked) ?? group[0])
+          );
+        }
+        return true;
+      });
       if (focusable.length === 0) {
         event.preventDefault();
         dialog.focus();

@@ -53,7 +53,7 @@ export default {
                   ...message,
                   from: {
                     email: runtimeEnv.authEmailFrom,
-                    name: "Therapy Studio",
+                    name: "Quoti Therapy",
                   },
                 });
               }

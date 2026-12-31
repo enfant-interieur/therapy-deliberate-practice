@@ -1,21 +1,38 @@
+import { useState } from "react";
+import { AttemptReview } from "./history/AttemptReview";
+import { chronological } from "./history/comparisons";
+import { formatDateTime } from "../utils/scoreFormatters";
+import { Icon } from "../components/quoti/Icon";
+import "./history/History.css";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { useGetAttemptsQuery } from "../store/api";
 
 export const HistoryPage = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const [selected, setSelected] = useState<string>();
+  const [taskFilter, setTaskFilter] = useState("");
   const { data, isLoading, isFetching, isError, refetch } = useGetAttemptsQuery(
     {},
   );
 
+  const ordered = isError
+    ? []
+    : [...(data ?? [])].sort((a, b) => chronological(b, a));
+  const tasks = new Map(ordered.map((item) => [item.task_id, item.task_title]));
+  const visible = tasks.has(taskFilter)
+    ? ordered.filter((item) => item.task_id === taskFilter)
+    : ordered;
   return (
-    <div className="space-y-8">
-      <section className="studio-hero">
-        <h2 className="studio-heading text-4xl sm:text-5xl">
-          {t("history.title")}
-        </h2>
-        <p className="mt-2 text-sm text-slate-300">{t("history.subtitle")}</p>
-      </section>
+    <div className="space-y-8 qt-history">
+      <header className="history-heading">
+        <div>
+          <p className="studio-eyebrow">{t("quoti.plan")}</p>
+          <h1>{t("history.title")}</h1>
+          <p>{t("history.subtitle")}</p>
+        </div>
+        <img width="135" height="110" src="/quoti/art/shell.webp" alt="" />
+      </header>
       {!isLoading && !isError && data && data.length > 0 && (
         <section
           className="grid gap-3 sm:grid-cols-3"
@@ -65,65 +82,111 @@ export const HistoryPage = () => {
         {!isLoading && !isError && (!data || data.length === 0) && (
           <p className="text-sm text-slate-400">{t("history.empty")}</p>
         )}
-        <div className="space-y-4">
-          {data?.map((attempt) => (
-            <div
-              key={attempt.id}
-              className="flex flex-wrap items-start justify-between gap-4 rounded-2xl border border-white/10 p-5"
+        {tasks.size > 1 && (
+          <label className="history-filter">
+            {t("review.filter")}
+            <select
+              value={tasks.has(taskFilter) ? taskFilter : ""}
+              onChange={(e) => {
+                setSelected(undefined);
+                setTaskFilter(e.target.value);
+              }}
             >
-              <div className="space-y-2">
+              <option value="">{t("review.all")}</option>
+              {[...tasks].map(([id, title]) => (
+                <option key={id} value={id}>
+                  {title}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {visible.map((attempt, index) => {
+          const date = formatDateTime(
+            Date.parse(attempt.completed_at),
+            i18n.language,
+          );
+          const open = selected === attempt.id;
+          return (
+            <article className="history-row" key={attempt.id}>
+              <div className="history-row-heading">
                 <div>
-                  <p className="text-sm font-semibold">{attempt.task_title}</p>
-                  <p className="text-xs text-slate-400">
-                    {t("history.completedLabel", {
-                      date: attempt.completed_at,
-                    })}
-                  </p>
-                  <p className="text-xs text-slate-400">
+                  <p>
+                    {t("history.completedLabel", { date })} ·{" "}
                     {t("history.exampleDifficulty", {
                       difficulty: attempt.example_difficulty,
                     })}
                   </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <Link
-                    to={`/tasks/${attempt.task_id}`}
-                    className="rounded-full border border-white/10 px-3 py-1 text-xs font-semibold text-slate-200 transition hover:border-white/30 hover:text-white"
-                  >
-                    {t("history.viewTask")}
-                  </Link>
-                  {attempt.session_id && (
+                  <h2>{attempt.task_title}</h2>
+                  <div className="history-refs">
                     <Link
-                      to={`/practice/${attempt.task_id}?session=${attempt.session_id}`}
-                      className="rounded-full border border-white/10 px-3 py-1 text-xs font-semibold text-slate-200 transition hover:border-white/30 hover:text-white"
+                      to={"/tasks/" + encodeURIComponent(attempt.task_id)}
+                      state={{ learningReturn: "/history" }}
                     >
-                      {t("history.viewSession")}
+                      {t("history.viewTask")}
                     </Link>
+                    {attempt.session_id && (
+                      <Link
+                        to={
+                          "/practice/" +
+                          encodeURIComponent(attempt.task_id) +
+                          "?session=" +
+                          encodeURIComponent(attempt.session_id)
+                        }
+                        state={{ learningReturn: "/history" }}
+                      >
+                        {t("history.viewSession")}
+                      </Link>
+                    )}
+                  </div>
+                </div>
+                <div className="history-score">
+                  <strong>
+                    {t("history.scoreLabel", {
+                      score: attempt.overall_score.toLocaleString(
+                        i18n.language,
+                        { minimumFractionDigits: 1, maximumFractionDigits: 1 },
+                      ),
+                    })}
+                  </strong>
+                  <span
+                    className={
+                      attempt.overall_pass
+                        ? "text-emerald-300"
+                        : "text-rose-300"
+                    }
+                  >
+                    {t(
+                      attempt.overall_pass
+                        ? "history.statusPassed"
+                        : "history.statusNeedsWork",
+                    )}
+                  </span>
+                  {attempt.score_trust === "local_unverified" && (
+                    <span className="text-amber-200">
+                      {t("history.localUnverified")}
+                    </span>
                   )}
                 </div>
-              </div>
-              <div className="text-right">
-                {attempt.score_trust === "local_unverified" ? (
-                  <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-amber-200">
-                    {t("history.localUnverified")}
-                  </p>
-                ) : null}
-                <p className="text-sm font-semibold">
-                  {t("history.scoreLabel", {
-                    score: attempt.overall_score.toFixed(1),
+                <button
+                  type="button"
+                  className="studio-secondary"
+                  aria-expanded={open}
+                  aria-label={t(open ? "review.closeFor" : "review.openFor", {
+                    title: attempt.task_title,
+                    date,
+                    position: index + 1,
                   })}
-                </p>
-                <p
-                  className={`text-xs ${attempt.overall_pass ? "text-emerald-300" : "text-rose-300"}`}
+                  onClick={() => setSelected(open ? undefined : attempt.id)}
                 >
-                  {attempt.overall_pass
-                    ? t("history.statusPassed")
-                    : t("history.statusNeedsWork")}
-                </p>
+                  {t(open ? "review.close" : "review.open")}
+                  <Icon name="chevron" size={16} />
+                </button>
               </div>
-            </div>
-          ))}
-        </div>
+              {open && <AttemptReview attempt={attempt} attempts={ordered} />}
+            </article>
+          );
+        })}
       </section>
     </div>
   );

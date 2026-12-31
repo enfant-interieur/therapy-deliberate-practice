@@ -1,3 +1,6 @@
+import { learningReturn } from "../practice/learningReturn";
+import { PlanActions, PlanNotice } from "../components/quoti/PlanActions";
+import { usePlan } from "../practice/usePlan";
 import { PracticeJourney } from "../components/PracticeJourney";
 import { useLocation, useParams, Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -6,7 +9,9 @@ import { useGetTaskQuery } from "../store/api";
 export const ExerciseDetailPage = () => {
   const { t } = useTranslation();
   const location = useLocation();
+  const origin = learningReturn(location.state);
   const { id } = useParams();
+  const controls = usePlan();
   const {
     currentData: data,
     isFetching,
@@ -43,7 +48,9 @@ export const ExerciseDetailPage = () => {
                 <span className="invisible">{t("exercise.startPractice")}</span>
               </span>
               <span className="studio-secondary opacity-25">
-                <span className="invisible">{t("exercise.backToLibrary")}</span>
+                <span className="invisible">
+                  {t(origin?.label ?? "exercise.backToLibrary")}
+                </span>
               </span>
             </div>
           </div>
@@ -75,10 +82,10 @@ export const ExerciseDetailPage = () => {
             </button>
           )}
           <Link
-            to={libraryReturnTo}
+            to={origin?.path ?? libraryReturnTo}
             className={missing ? "studio-primary" : "studio-secondary"}
           >
-            {t("exercise.backToLibrary")}
+            {t(origin?.label ?? "exercise.backToLibrary")}
           </Link>
         </div>
       </section>
@@ -132,15 +139,20 @@ export const ExerciseDetailPage = () => {
         <div className="mt-6 flex flex-wrap gap-3">
           <Link
             to={`/practice/${data.id}`}
-            state={{ libraryReturnTo }}
+            state={{ libraryReturnTo, learningReturn: origin?.path }}
             className="studio-primary"
           >
             {t("exercise.startPractice")}
           </Link>
-          <Link to={libraryReturnTo} className="studio-secondary">
-            {t("exercise.backToLibrary")}
+          <Link
+            to={origin?.path ?? libraryReturnTo}
+            className="studio-secondary"
+          >
+            {t(origin?.label ?? "exercise.backToLibrary")}
           </Link>
+          <PlanActions task={data} controls={controls} />
         </div>
+        <PlanNotice controls={controls} />
       </section>
 
       <PracticeJourney active={0} />

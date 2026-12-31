@@ -2,11 +2,6 @@
 @tailwind components;
 @tailwind utilities;
 
-body {
-  font-family: "Inter", system-ui, sans-serif;
-  font-weight: 300;
-}
-
 audio.audio-player {
   height: 52px;
   border-radius: 9999px;
@@ -53,29 +48,11 @@ audio.audio-player::-webkit-media-controls-timeline {
   }
 }
 
-:root {
-  color-scheme: dark;
-  --studio-canvas: #171322;
-  --studio-surface: #272038;
-  --studio-raised: #332943;
-  --studio-line: rgba(214, 196, 255, 0.16);
-  --studio-control-edge: #85769c;
-  --studio-accent: #d6c4ff;
-  --studio-accent-hover: #e5d8ff;
-  --studio-action: #ffc2a1;
-  --studio-action-hover: #ffddc4;
-  --studio-paper: #fcf5ef;
-  --studio-secondary-text: #ddd0e8;
-  --studio-muted: #bcaccd;
-  --studio-clay: #ffc2a1;
-  --studio-sand: #e8c885;
-}
-
 body {
   margin: 0;
   background: var(--studio-canvas);
   color: var(--studio-paper);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: Inter, system-ui, sans-serif;
   font-weight: 400;
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
@@ -123,38 +100,11 @@ textarea::placeholder {
   color: var(--studio-canvas);
 }
 .studio-shell {
-  background:
-    radial-gradient(ellipse at 95% 5%, #272f564d, transparent 56%),
-    radial-gradient(ellipse at 5% 30%, #5a34533b, transparent 50%),
-    var(--studio-canvas);
-}
-.studio-header {
-  background: #171322eb;
-  border-color: var(--studio-line);
-}
-.studio-header a,
-.studio-header button,
-.studio-header select {
-  min-height: 44px;
-}
-.studio-header button {
-  min-width: 44px;
-}
-.studio-brand-lockup {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-.studio-brand-lockup > img {
-  width: 2.5rem;
-  height: 2.5rem;
-  flex: none;
+  background: var(--studio-canvas);
+  color: var(--studio-paper);
 }
 .studio-main {
   padding-top: 2.5rem;
-}
-.studio-brand {
-  letter-spacing: -0.03em;
 }
 .studio-eyebrow {
   color: var(--studio-sand);
@@ -164,8 +114,8 @@ textarea::placeholder {
   text-transform: uppercase;
 }
 .studio-heading {
-  font-family: Georgia, "Times New Roman", serif;
-  font-weight: 400;
+  font-family: var(--qt-display);
+  font-weight: 560;
   line-height: 1.1;
   letter-spacing: -0.035em;
   text-wrap: balance;
@@ -175,9 +125,7 @@ textarea::placeholder {
   overflow: hidden;
   border: 1px solid var(--studio-line);
   border-radius: 1.5rem;
-  background:
-    radial-gradient(ellipse at 82% 12%, #65559659, transparent 62%),
-    linear-gradient(128deg, #32233e, #24243f 66%, #28354d);
+  background: linear-gradient(120deg, var(--qt-tint-bg), var(--studio-surface));
   padding: clamp(1.25rem, 4vw, 3rem);
 }
 .studio-hero::after {
@@ -234,8 +182,8 @@ textarea::placeholder {
   justify-content: center;
   gap: 0.6rem;
   min-height: 44px;
-  border-radius: 0.75rem;
-  padding: 0.65rem 1rem;
+  border-radius: 999px;
+  padding: 0.65rem 1.15rem;
   background: var(--studio-action);
   color: var(--studio-canvas);
   font-size: 0.875rem;
@@ -250,12 +198,12 @@ textarea::placeholder {
   justify-content: center;
   min-height: 44px;
   border: 1px solid var(--studio-control-edge);
-  border-radius: 0.75rem;
-  padding: 0.65rem 1rem;
+  border-radius: 999px;
+  padding: 0.65rem 1.15rem;
   font-size: 0.875rem;
 }
 .studio-secondary:hover {
-  background: #d6c4ff0c;
+  background: var(--studio-raised);
 }
 .studio-guidance {
   border-left: 2px solid var(--studio-accent);
@@ -406,6 +354,13 @@ textarea::placeholder {
   aspect-ratio: auto;
   height: clamp(120px, 36vw, 240px);
 }
+.studio-game-art img {
+  object-position: 50% 68%;
+}
+.studio-help-sidebar-art img,
+.studio-help-mobile-art img {
+  object-position: 50% 42%;
+}
 .studio-help-guidance {
   overflow: clip;
   border: 1px solid var(--studio-line);
@@ -488,7 +443,7 @@ textarea::placeholder {
 .patient-avatar-card {
   border: 1px solid var(--studio-line);
   border-radius: 1.5rem;
-  background: linear-gradient(110deg, #32233e, #262743 74%, #263448);
+  background: linear-gradient(110deg, var(--qt-tint-bg), var(--studio-surface));
   padding: clamp(1rem, 2.5vw, 1.5rem);
 }
 .patient-avatar-controls {
@@ -540,7 +495,7 @@ textarea::placeholder {
 .patient-audio-mode,
 .patient-play {
   background: var(--voice-highlight);
-  color: #231b32;
+  color: var(--studio-canvas);
 }
 .patient-audio-mode {
   gap: 0.55rem;
@@ -552,8 +507,8 @@ textarea::placeholder {
   color: var(--studio-accent);
 }
 .patient-replay {
-  border: 1px solid #ddceff59;
-  color: #f0e9ff;
+  border: 1px solid var(--studio-control-edge);
+  color: var(--studio-accent-hover);
 }
 .patient-playback button:hover:enabled {
   filter: brightness(1.12);

@@ -335,15 +335,13 @@ test("profile routes enforce ownership and validation and persist a save across 
         /private-session|private cue|private reply|unpublished|@example/,
       );
     }
-    await db
-      .insert(taskCriteria)
-      .values({
-        id: "listen",
-        task_id: "shared",
-        label: "Listen",
-        description: "Listen for emotion",
-        sort_order: 1,
-      });
+    await db.insert(taskCriteria).values({
+      id: "listen",
+      task_id: "shared",
+      label: "Listen",
+      description: "Listen for emotion",
+      sort_order: 1,
+    });
     await db
       .update(attempts)
       .set({

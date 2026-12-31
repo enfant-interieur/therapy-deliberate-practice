@@ -1,0 +1,162 @@
+.portrait-picker,
+.qt-picker-dialog header,
+.qt-picker-dialog footer,
+.portrait-remove,
+.portrait-preview {
+  display: flex;
+  align-items: center;
+  gap: 1.2rem;
+}
+.portrait-picker {
+  padding: 1.4rem 1.6rem;
+}
+.portrait-preview {
+  width: 5.5rem;
+  aspect-ratio: 1;
+  flex: none;
+  justify-content: center;
+  color: var(--studio-accent);
+  background: var(--qt-tint-bg);
+  border-radius: 50%;
+  overflow: hidden;
+}
+.portrait-picker h2,
+.qt-picker-dialog h2 {
+  font: 560 1.7rem/1.15 var(--qt-display);
+  letter-spacing: -0.028em;
+}
+.portrait-picker p {
+  font-size: 0.92rem;
+  color: var(--studio-secondary-text);
+  max-width: 38rem;
+}
+.portrait-picker > button {
+  margin-inline-start: auto;
+  flex: none;
+}
+.qt-picker-dialog {
+  border: 1px solid var(--studio-line);
+  margin: auto;
+  background: var(--studio-surface);
+  color: var(--studio-paper);
+  border-radius: 1.4rem;
+  width: min(42rem, calc(100vw - 1.6rem));
+  max-height: calc(100dvh - 2rem);
+  max-width: none;
+  box-shadow: var(--qt-shadow);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.qt-picker-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+.qt-picker-dialog::backdrop {
+  background: #231930aa;
+  backdrop-filter: blur(4px);
+}
+.qt-picker-dialog header,
+.qt-picker-dialog footer {
+  justify-content: space-between;
+  flex: none;
+  border-bottom: 1px solid var(--studio-line);
+  padding: 0.95rem 1.4rem;
+}
+.qt-picker-dialog footer {
+  border: none;
+  border-top: 1px solid var(--studio-line);
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.portrait-scroll {
+  padding: 1rem 1.45rem 0.6rem;
+  overflow: auto;
+  min-height: 7rem;
+  overscroll-behavior: contain;
+}
+.portrait-grid {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin: 1.25rem 0 0.8rem;
+}
+.portrait-grid label {
+  display: block;
+  position: relative;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.portrait-grid input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+.portrait-grid label:has(:checked) {
+  box-shadow:
+    0 0 0 2px var(--studio-surface),
+    0 0 0 5px var(--studio-accent);
+}
+.portrait-grid label:focus-within {
+  outline: 2px solid var(--studio-paper);
+  outline-offset: 5px;
+}
+.portrait-grid label:hover {
+  box-shadow: 0 0 0 3px var(--studio-accent);
+}
+.portrait-grid label span {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  background: var(--studio-action);
+  color: var(--studio-canvas);
+  padding: 3px;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.portrait-remove {
+  gap: 0.6rem;
+  cursor: pointer;
+  font-size: 0.9rem;
+  min-height: 44px;
+  color: var(--studio-secondary-text);
+}
+.portrait-remove input {
+  width: 1.16rem;
+  height: 1.16rem;
+}
+@media (max-width: 715px) {
+  .portrait-picker {
+    display: grid;
+    grid-template-columns: 4rem 1fr;
+    gap: 1rem;
+    padding: 1.1rem;
+  }
+  .portrait-preview {
+    width: 4rem;
+  }
+  .portrait-picker > button {
+    margin: 0;
+    grid-column: 1/-1;
+  }
+  .portrait-picker .qt-notice {
+    grid-column: 1/-1;
+  }
+  .portrait-grid {
+    grid-template-columns: repeat(auto-fit, minmax(3.12rem, 1fr));
+    gap: 0.88rem;
+  }
+  .qt-picker-dialog footer,
+  .qt-picker-dialog header {
+    padding: 0.7rem 0.95rem;
+  }
+  .qt-picker-dialog footer button {
+    padding-inline: 0.85rem;
+  }
+  .qt-picker-dialog h2 {
+    font-size: 1.42rem;
+  }
+}

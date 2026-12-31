@@ -728,7 +728,7 @@ test.describe("requirements-mapped learner routes", () => {
       await expect(page).toHaveURL(/\/help\/about$/);
       await expect(page.getByRole("dialog")).toHaveCount(0);
       await expect(
-        page.getByRole("heading", { name: "Therapy Studio" }),
+        page.getByRole("heading", { name: "Quoti Therapy" }),
       ).toBeVisible();
       await expectNoHorizontalOverflow(page);
     });

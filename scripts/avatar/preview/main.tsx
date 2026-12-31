@@ -64,14 +64,14 @@ function Preview() {
       <header className="preview-head">
         <div className="studio-brand-lockup">
           <img
-            src={asset("studio-mark.svg", "image/svg+xml")}
+            src={asset("mark.webp", "image/webp")}
             width="40"
             height="40"
             alt=""
           />
           <div>
             <p className="studio-eyebrow">Deliberate Practice</p>
-            <h1>Therapy Studio</h1>
+            <h1>Quoti Therapy</h1>
           </div>
         </div>
         <div className="preview-menu">

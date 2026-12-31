@@ -2,7 +2,7 @@
   margin-block-start: 1rem;
   border-radius: 0.95rem;
   color: var(--auth-ink);
-  background: #f0e9f4;
+  background: var(--qt-tint-bg);
   overflow-wrap: anywhere;
 }
 .registration-choice {
@@ -30,7 +30,7 @@
   color: var(--auth-link);
 }
 .registration-choice:hover:not(:disabled) {
-  background: #e8ddef;
+  background: var(--studio-raised);
 }
 .registration-options:not([hidden]) {
   display: grid;
@@ -41,7 +41,7 @@
   padding: 0.1rem 0.2rem 0.24rem;
   font-size: 0.87rem;
   line-height: 1.46;
-  color: #53435f;
+  color: var(--studio-secondary-text);
 }
 .registration-options .auth-link {
   justify-content: center;
@@ -49,8 +49,8 @@
 }
 .registration-option {
   padding: 0.65rem 0.8rem;
-  border: 1px solid #b4a4bc;
-  background: #fffdfa;
+  border: 1px solid var(--studio-control-edge);
+  background: var(--studio-canvas);
   border-radius: 0.7rem;
   text-align: start;
   display: grid;

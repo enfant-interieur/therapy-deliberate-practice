@@ -1,13 +1,21 @@
 import { useState } from "react";
 
-const ARTWORK_STEMS = {
-  shelter: "open-shelter",
-  horizon: "quiet-horizon",
-  rhythm: "shared-rhythm",
+const images = {
+  shelter: { src: "/quoti/art/chalet.webp", width: 625, height: 1250 },
+  horizon: { src: "/quoti/art/phone.webp", width: 625, height: 625 },
+  rhythm: { src: "/quoti/art/origami.webp", width: 625, height: 625 },
+  room: {
+    src: "/artwork/open-shelter-quoti-1600.webp",
+    width: 1600,
+    height: 711,
+  },
 } as const;
+const roomSizes = [600, 1000, 1600, 1880]
+  .map((width) => `/artwork/open-shelter-quoti-${width}.webp ${width}w`)
+  .join(", ");
 
 type StudioArtworkProps = {
-  scene: keyof typeof ARTWORK_STEMS;
+  scene: keyof typeof images;
   className?: string;
   priority?: boolean;
   sizes?: string;
@@ -17,12 +25,10 @@ export const StudioArtwork = ({
   scene,
   className = "",
   priority = false,
-  sizes = "(min-width: 1280px) 520px, (min-width: 768px) 45vw, calc(100vw - 64px)",
+  sizes,
 }: StudioArtworkProps) => {
-  const stem = ARTWORK_STEMS[scene];
-  const src = `/artwork/${stem}-1600.webp`;
+  const { src, width, height } = images[scene];
   const [failedSource, setFailedSource] = useState<string | null>(null);
-
   return (
     <div
       aria-hidden="true"
@@ -33,12 +39,10 @@ export const StudioArtwork = ({
         <img
           alt=""
           src={src}
-          srcSet={[600, 1000, 1600]
-            .map((width) => `/artwork/${stem}-${width}.webp ${width}w`)
-            .join(", ")}
-          sizes={sizes}
-          width={1600}
-          height={900}
+          srcSet={scene === "room" ? roomSizes : undefined}
+          sizes={scene === "room" ? sizes : undefined}
+          width={width}
+          height={height}
           draggable={false}
           loading={priority ? "eager" : "lazy"}
           fetchPriority={priority ? "high" : "auto"}

@@ -173,7 +173,7 @@ test("failed decorative image preserves the hero and library actions", async ({
   ).not.toBe("none");
   await expect(
     page.getByRole("heading", {
-      name: "Build confidence, one response at a time.",
+      name: "What would you say next?",
     }),
   ).toBeVisible();
   await expect(
@@ -214,7 +214,7 @@ test("French copy and long task text remain reachable with 200 percent text resi
   await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
   await expect(
     page.getByRole("heading", {
-      name: "Gagner en confiance, une réponse à la fois.",
+      name: "Que diriez-vous maintenant ?",
     }),
   ).toBeVisible();
   const search = page.locator("#library-search-input");

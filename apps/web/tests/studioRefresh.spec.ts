@@ -289,7 +289,7 @@ for (const width of [360, 768, 1280]) {
     );
 
     for (const [name, url, heading] of [
-      ["library", "/", "Build confidence, one response at a time."],
+      ["library", "/", "What would you say next?"],
       ["detail", `/tasks/${task.id}`, "Empathic reflection"],
       ["history", "/history", "Practice history"],
       ["settings", "/settings", "Practice settings"],
@@ -373,7 +373,7 @@ test("French studio copy, filters and model guidance retain narrow-screen fit", 
   await page.goto("/");
   await expect(
     page.getByRole("heading", {
-      name: "Gagner en confiance, une réponse à la fois.",
+      name: "Que diriez-vous maintenant ?",
     }),
   ).toBeVisible();
   await expectNoSeriousAccessibilityViolations(page);

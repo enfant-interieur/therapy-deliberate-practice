@@ -2,8 +2,8 @@
   display: flex;
   gap: 0.65rem;
   align-items: center;
-  background: #f0e9f4;
-  color: #402954;
+  background: var(--qt-tint-bg);
+  color: var(--studio-paper);
   padding: 0.65rem 0.95rem;
   margin-top: 1rem;
   border-radius: 0.9rem;
@@ -42,10 +42,10 @@
   min-height: 3.9rem;
 }
 .exercise-destination:has(a:hover) {
-  background: #e9def0;
+  background: var(--studio-raised);
 }
 .ai-setup-dialog .exercise-destination {
-  background: #ffffff0c;
+  background: var(--qt-tint-bg);
   color: var(--studio-paper);
   border: 1px solid var(--studio-line);
 }
@@ -76,7 +76,7 @@
   width: 1.45rem;
   height: 1.45rem;
   border-radius: 50%;
-  background: #ede6ee;
+  background: var(--qt-tint-bg);
   font-weight: 650;
 }
 .account-progress [aria-current] {

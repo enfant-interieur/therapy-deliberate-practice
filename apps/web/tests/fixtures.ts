@@ -56,6 +56,15 @@ export const installManagedBrowser = async (
   page: Page,
   { authenticated = true }: { authenticated?: boolean } = {},
 ) => {
+  await page.route("**/api/v1/me/practice-plan", (route) =>
+    fulfillJson(route, {
+      revision: 0,
+      portrait: null,
+      weeklyGoal: null,
+      saved: [],
+      queue: [],
+    }),
+  );
   await page.route("**/api/v1/me/practice-resume", (route) =>
     fulfillJson(route, null),
   );

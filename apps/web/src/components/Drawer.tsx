@@ -37,7 +37,7 @@ export const Drawer = ({ open, onClose, children, ariaLabel }: DrawerProps) => {
         aria-modal="true"
         aria-label={ariaLabel ?? t("drawer.navigation")}
         tabIndex={-1}
-        className="absolute inset-y-0 right-0 flex w-full max-w-md flex-col border-l border-white/10 bg-slate-950/95 px-6 py-6 shadow-2xl shadow-black/40 transition-transform duration-300 ease-out sm:max-w-sm"
+        className="absolute inset-y-0 right-0 flex overflow-y-auto overscroll-contain w-full max-w-md flex-col border-l border-white/10 bg-slate-950/95 px-6 py-6 shadow-2xl shadow-black/40 transition-transform duration-300 ease-out sm:max-w-sm"
       >
         {children}
       </div>

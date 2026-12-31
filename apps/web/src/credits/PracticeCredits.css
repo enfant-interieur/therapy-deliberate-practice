@@ -1,15 +1,17 @@
 .credit-page {
   max-width: 950px;
   margin: 0 auto;
-  color: #f2e9ef;
+  color: var(--studio-paper);
   padding: 0.35rem 0 4rem;
 }
 
 .credit-return {
   display: inline-block;
   margin: 0 0 1rem;
-  padding: 0.4rem 0;
-  color: #decee8;
+  padding: 0.6rem 0;
+  min-height: 44px;
+  font-weight: 600;
+  color: var(--studio-accent-hover);
   font-size: 0.86rem;
   text-underline-offset: 0.22rem;
 }
@@ -31,11 +33,11 @@
   border-radius: 1.8rem;
   color: #2d2132;
   background: linear-gradient(120deg, #fff5e9 0%, #f8e9ea 51%, #decde6 100%);
-  box-shadow: 0 18px 55px #0d081a45;
+  box-shadow: var(--qt-shadow);
 }
 
 .credit-hero h1 {
-  font-family: "Instrument Serif", Georgia, serif;
+  font-family: var(--qt-display);
   font-size: clamp(2.45rem, 7vw, 4.2rem);
   line-height: 0.96;
   letter-spacing: -0.022em;
@@ -137,8 +139,8 @@
 }
 .credit-purchase h2,
 .credit-activity h2 {
-  color: #fff3ed;
-  font-size: 1.28rem;
+  color: var(--studio-paper);
+  font-size: clamp(1.5rem, 3vw, 1.85rem);
   font-weight: 640;
   margin-bottom: 0.9rem;
 }
@@ -158,32 +160,32 @@
   min-height: 190px;
   cursor: pointer;
   border-radius: 1.28rem;
-  background: #201926;
-  border: 1px solid #7f638774;
+  background: var(--studio-surface);
+  border: 1px solid var(--studio-line);
   transition:
     border-color 0.22s ease,
     background-color 0.22s ease;
 }
 .credit-pack:hover {
-  border-color: #d4add7;
+  border-color: var(--studio-control-edge);
 }
 .credit-pack:has(input:checked) {
-  background: #3b2b42;
-  border-color: #f4bbaf;
-  box-shadow: inset 0 0 0 1px #f4bbaf35;
+  background: var(--qt-tint-bg);
+  border-color: var(--studio-accent);
+  box-shadow: inset 0 0 0 1px var(--studio-accent);
 }
 .credit-pack:has(input:focus-visible),
 .credit-pay:focus-visible,
 .credit-return:focus-visible,
 .credit-balance-link:focus-visible,
 .credit-pricing summary:focus-visible {
-  outline: 2px solid #f8c4b2;
+  outline: 2px solid var(--studio-accent);
   outline-offset: 4px;
 }
 .credit-pack input {
   position: absolute;
   inset: 1.14rem 1.06rem auto auto;
-  accent-color: #ffbfaa;
+  accent-color: var(--studio-accent);
   width: 1.04rem;
   height: 1.04rem;
 }
@@ -196,22 +198,22 @@
   --counter-size: 69px;
 }
 .credit-pack-name {
-  color: #e9d5ef;
+  color: var(--studio-secondary-text);
   font-size: 0.82rem;
 }
 .credit-pack strong {
   display: block;
   font-size: clamp(1.06rem, 2.9vw, 1.37rem);
   line-height: 1.2;
-  color: #fff2ee;
+  color: var(--studio-paper);
 }
 .credit-pack-price {
-  color: #ffd1bd;
+  color: var(--studio-accent-hover);
   margin-top: 0.12rem;
   font-weight: 680;
 }
 .credit-pack-rounds {
-  color: #e0d2e2;
+  color: var(--studio-muted);
   font-size: 0.76rem;
   max-width: 24ch;
 }
@@ -232,14 +234,14 @@
   min-height: 46px;
   padding: 0.62rem 1.4rem;
   font-weight: 730;
-  color: #241a24;
-  background: #fbc3ae;
-  border-radius: 0.88rem;
+  color: var(--studio-canvas);
+  background: var(--studio-action);
+  border-radius: 999px;
   transition: background-color 0.2s ease;
 }
 .credit-pay:hover:enabled,
 .credit-pay[href]:hover {
-  background: #ffdac8;
+  background: var(--studio-action-hover);
 }
 .credit-pay:disabled {
   opacity: 0.55;
@@ -248,7 +250,7 @@
 .credit-checkout p,
 .credit-pricing,
 .credit-test {
-  color: #e1cfe6;
+  color: var(--studio-muted);
   font-size: 0.84rem;
 }
 .credit-pricing {
@@ -265,11 +267,11 @@
 }
 .credit-note {
   border-radius: 0.85rem;
-  border: 1px solid #987ba4;
+  border: 1px solid var(--studio-control-edge);
   padding: 0.76rem 0.92rem;
   margin-top: 0.8rem;
-  color: #f6e4f6;
-  background: #372843;
+  color: var(--studio-secondary-text);
+  background: var(--qt-tint-bg);
   font-size: 0.9rem;
 }
 .credit-note button {
@@ -316,7 +318,7 @@
   display: flex;
   justify-content: space-between;
   gap: 1rem;
-  border-top: 1px solid #8d739447;
+  border-top: 1px solid var(--studio-line);
   padding: 0.7rem 0;
   font-size: 0.91rem;
   font-variant-numeric: tabular-nums;
@@ -325,7 +327,7 @@
 .credit-activity small {
   display: block;
   font-size: 0.78rem;
-  color: #d4c2db;
+  color: var(--studio-muted);
 }
 .credit-balance-link {
   display: inline-flex;
@@ -335,16 +337,16 @@
   min-height: 42px;
   gap: 0.25rem;
   padding: 0.2rem 0.52rem;
-  border: 1px solid #a281a47a;
+  border: 1px solid var(--studio-line);
   border-radius: 999px;
-  color: #fde6db;
-  background: #34263c;
+  color: var(--studio-paper);
+  background: var(--qt-tint-bg);
   white-space: nowrap;
   font-size: 0.8rem;
   font-variant-numeric: tabular-nums;
 }
 .credit-balance-link:hover {
-  background: #4c3753;
+  background: var(--studio-raised);
 }
 .credit-balance-link img {
   flex: 0 0 20px;
@@ -353,11 +355,17 @@
 .credit-practice-note {
   margin: 0.85rem 0;
   padding: 0.65rem 0.8rem;
-  background: #32243e;
-  border: 1px solid #a17c9e80;
+  background: var(--qt-tint-bg);
+  border: 1px solid var(--studio-line);
   border-radius: 0.8rem;
-  color: #f5e0ec;
+  color: var(--studio-secondary-text);
   font-size: 0.88rem;
+}
+.credit-practice-note p + p {
+  margin-top: 0.45rem;
+}
+.credit-practice-note :is(a, button) {
+  color: var(--studio-accent-hover);
 }
 .credit-practice-note a {
   display: inline-block;

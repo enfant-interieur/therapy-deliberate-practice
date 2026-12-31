@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { signOut } from "../auth/client";
+import { PortraitPicker } from "../components/profile/PortraitPicker";
 import { AccountSecurity } from "../components/profile/AccountSecurity";
 import {
   useGetMeQuery,
@@ -26,12 +27,21 @@ export const ProfilePage = () => {
   );
   const copyTimeoutRef = useRef<number | null>(null);
 
+  // A portrait-only refresh must never discard pending name, biography or privacy edits.
+  const savedId = data?.id;
+  const savedName = data?.display_name ?? "";
+  const savedBio = data?.bio ?? "";
+  const savedVisibility = Boolean(data?.is_profile_public);
+  const dirty =
+    savedName !== displayName ||
+    savedBio !== bio ||
+    savedVisibility !== isProfilePublic;
   useEffect(() => {
-    if (!data) return;
-    setDisplayName(data.display_name ?? "");
-    setBio(data.bio ?? "");
-    setIsProfilePublic(Boolean(data.is_profile_public));
-  }, [data]);
+    if (!savedId) return;
+    setDisplayName(savedName);
+    setBio(savedBio);
+    setIsProfilePublic(savedVisibility);
+  }, [savedId, savedName, savedBio, savedVisibility]);
 
   useEffect(
     () => () => {
@@ -170,11 +180,12 @@ export const ProfilePage = () => {
         <p className="text-xs uppercase tracking-[0.3em] text-teal-300">
           {t("profile.tagline")}
         </p>
-        <h2 className="mt-3 studio-heading text-4xl sm:text-5xl">
+        <h1 className="mt-3 studio-heading text-4xl sm:text-5xl">
           {t("profile.title")}
-        </h2>
+        </h1>
         <p className="mt-3 text-sm text-slate-300">{t("profile.subtitle")}</p>
       </section>
+      {data && <PortraitPicker current={data.portrait} />}
       <section className="rounded-3xl border border-white/10 bg-slate-900/40 p-8">
         {isLoading && (
           <p className="text-sm text-slate-400">{t("profile.loading")}</p>
@@ -228,7 +239,7 @@ export const ProfilePage = () => {
               {t("profile.profileSubtitle")}
             </p>
           </div>
-          {updateState.isSuccess && (
+          {updateState.isSuccess && !dirty && (
             <span className="rounded-full border border-teal-400/40 bg-teal-400/10 px-3 py-1 text-xs font-semibold text-teal-200">
               {t("profile.profileSaved")}
             </span>
@@ -302,7 +313,7 @@ export const ProfilePage = () => {
               </button>
             </div>
             <p className="mt-3 text-xs text-slate-400">
-              {isProfilePublic
+              {savedVisibility
                 ? t("profile.privacy.helperOn")
                 : t("profile.privacy.helperOff")}
             </p>
@@ -331,7 +342,7 @@ export const ProfilePage = () => {
             ) : (
               <p className="mt-4 rounded-2xl border border-white/5 bg-slate-950/40 px-4 py-3 text-xs text-slate-400">
                 {t(
-                  isProfilePublic !== data?.is_profile_public
+                  isProfilePublic !== savedVisibility
                     ? "profile.privacy.unsaved"
                     : "profile.privacy.privateHint",
                 )}

@@ -1,0 +1,29 @@
+.qt-summary {
+  min-width: 0;
+}
+.qt-read-more {
+  color: var(--studio-accent-hover);
+  font-size: 0.84rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  min-height: 44px;
+}
+.qt-read-more[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.qt-read-more:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.23rem;
+}
+.studio-task:has(.qt-read-more) .studio-task-actions {
+  padding-top: 0.55rem;
+}
+.qt-task-tags > span {
+  font-size: 0.77rem;
+  border: 1px solid var(--studio-line);
+  padding: 0.2rem 0.62rem;
+  max-width: 100%;
+  border-radius: 1.3rem;
+}

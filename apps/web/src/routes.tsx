@@ -40,6 +40,7 @@ const LibraryPage = lazy(() =>
     default: module.LibraryPage,
   })),
 );
+const LearningPage = lazy(() => import("./pages/learning/LearningPage"));
 const RehearsalPage = lazy(() => import("./pages/rehearsal/RehearsalPage"));
 const ExerciseDetailPage = lazy(() =>
   import("./pages/ExerciseDetailPage").then((module) => ({
@@ -193,6 +194,12 @@ export const router = createBrowserRouter([
     errorElement: <RouteErrorPage />,
     children: [
       { index: true, element: <HomeRoute /> },
+      {
+        path: "paths/:name?",
+        element: loadRoute(<LearningPage view="paths" />),
+      },
+      { path: "plan", element: loadRoute(<LearningPage view="plan" />) },
+      { path: "today", element: loadRoute(<LearningPage view="today" />) },
       { path: "rehearsal", element: loadRoute(<RehearsalPage />) },
       { path: "tasks/:id", element: loadRoute(<ExerciseDetailPage />) },
       { path: "login", element: loadRoute(<LoginPage key="signin" />) },

@@ -7,10 +7,10 @@
   overscroll-behavior: contain;
   border: 1px solid var(--studio-control-edge);
   border-radius: 1.4rem;
-  background: linear-gradient(135deg, #31243e, #232137);
+  background: linear-gradient(135deg, var(--qt-tint-bg), var(--studio-surface));
   color: var(--studio-paper);
   padding: clamp(1.25rem, 4vw, 2rem);
-  box-shadow: 0 2rem 5rem #10091cb0;
+  box-shadow: 0 2rem 5rem #10091c50;
 }
 .sound-check::backdrop {
   background: #140d22c9;

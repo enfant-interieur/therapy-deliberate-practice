@@ -8,7 +8,9 @@ import {
   useRef,
   useState,
 } from "react";
-import { useParams, useSearchParams } from "react-router-dom";
+import { learningReturn, retryTarget } from "../practice/learningReturn";
+import { Icon } from "../components/quoti/Icon";
+import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
   OPENAI_ACCESS_ISSUES,
@@ -125,6 +127,8 @@ export const PracticePage = () => {
   const { taskId } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedSessionId = searchParams.get("session");
+  const location = useLocation();
+  const origin = learningReturn(location.state);
   const {
     currentData: task,
     isError: taskError,
@@ -197,9 +201,16 @@ export const PracticePage = () => {
   const [sessionFailure, setSessionFailure] = useState<string>();
   const [target, setTarget] = useState<{ scope: string; id: string }>();
   const targetScope = JSON.stringify([userId, taskId, practice.sessionId]);
-  const targetId = target?.scope === targetScope ? target.id : undefined;
-  const chooseTarget = (id: string) =>
-    setTarget(id ? { scope: targetScope, id } : undefined);
+  const targetId =
+    target?.scope === targetScope
+      ? target.id
+      : retryTarget(
+          location.state,
+          practice.sessionId,
+          requestedSessionId,
+          task?.criteria,
+        );
+  const chooseTarget = (id: string) => setTarget({ scope: targetScope, id });
   const writtenDraft = useRef<{ key: string; value: string } | null>(null);
   const [unsavedDraftKey, setUnsavedDraftKey] = useState<string | null>(null);
   const draftKey = JSON.stringify([targetScope, practice.currentSessionItemId]);
@@ -546,6 +557,14 @@ export const PracticePage = () => {
   }, [invalidateActiveWork, patientAudioBank, practiceMode]);
 
   const route = JSON.stringify([userId, taskId, requestedSessionId]);
+  const fromHistory =
+    origin?.path === "/history" && Boolean(requestedSessionId);
+  const plannedPractice = Boolean(origin && !requestedSessionId);
+  const requested = requestedSessionId
+    ? sessionHistory.find((session) => session.id === requestedSessionId)
+    : undefined;
+  const missingSession =
+    fromHistory && (!requested || isSessionCorrupted(requested));
   const openedRoute = useRef<string | null>(null);
   const startingFor = useRef<{ route: string; abort: () => void } | null>(null);
   // A request can outlive the URL that triggered it, including browser Back to
@@ -680,10 +699,14 @@ export const PracticePage = () => {
   useEffect(() => {
     if (!taskId || !userId || isLoadingSessions || sessionsUnavailable) return;
     if (openedRoute.current === route && practice.sessionId) return;
-    const requested = requestedSessionId
-      ? sessionHistory.find((s) => s.id === requestedSessionId)
-      : null;
-    const selection = requested ?? latestSession;
+    // A link from History must never open a different prompt or start a second session.
+    if (missingSession) return;
+    const startFresh =
+      plannedPractice &&
+      latestSession &&
+      latestSession.item_count > 0 &&
+      latestSession.completed_count >= latestSession.item_count;
+    const selection = requested ?? (startFresh ? null : latestSession);
     if (
       practice.sessionId &&
       (!requested || requested.id === practice.sessionId)
@@ -701,13 +724,14 @@ export const PracticePage = () => {
   }, [
     isLoadingSessions,
     sessionsUnavailable,
+    requested,
+    missingSession,
+    plannedPractice,
     isSessionCorrupted,
     latestSession,
     loadSession,
     practice.sessionId,
-    requestedSessionId,
     route,
-    sessionHistory,
     startNewSession,
     taskId,
     userId,
@@ -1891,9 +1915,41 @@ export const PracticePage = () => {
   const transcriptionFailed =
     transcriptionStatus === "error" && responseInputMode === "spoken";
   const retryFeedback = evaluationStatus === "error" && !usingStudioCredits;
+  if (missingSession && !isLoadingSessions && !sessionsUnavailable) {
+    return (
+      <section className="studio-card space-y-4 p-6">
+        <h1>{task?.title ?? t("history.title")}</h1>
+        <p role="alert">{t("review.sessionMissing")}</p>
+        <div className="flex flex-wrap items-center gap-4">
+          <button
+            className="studio-secondary"
+            type="button"
+            onClick={() => void refetchSessions()}
+          >
+            {t("history.retry")}
+          </button>
+          <Link
+            className="text-sm font-semibold text-teal-300 underline"
+            to="/history"
+          >
+            {t("history.title")}
+          </Link>
+        </div>
+      </section>
+    );
+  }
   return (
     <div className="practice-page space-y-8">
       <div className="studio-hero">
+        {origin && (
+          <Link
+            className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-teal-300 hover:underline"
+            to={origin.path}
+          >
+            <Icon name="back" size={18} />
+            {t(origin.label)}
+          </Link>
+        )}
         <p className="studio-eyebrow">{t("studio.practice.kicker")}</p>
         <h1 className="studio-heading mt-3 text-3xl sm:text-4xl">
           {task?.title ?? t("practice.loadingExercise")}

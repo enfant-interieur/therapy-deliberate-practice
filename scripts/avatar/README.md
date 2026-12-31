@@ -1,4 +1,4 @@
-# Seated patients in Therapy Studio
+# Seated patients in Quoti Therapy
 
 In practice, choose **Show 3D patient**. Choose Violet, Malik, Élise, Kenji,
 Nadia or Rafael below the picture. The appearance, setting and shot can change

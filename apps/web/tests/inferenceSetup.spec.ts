@@ -145,7 +145,7 @@ test("signup explains the choice and verified sign-in can use the shared Studio 
 
   await page.reload();
   await expect(
-    page.getByRole("heading", { name: "Task library" }),
+    page.getByRole("heading", { level: 1, name: "What would you say next?" }),
   ).toBeVisible();
   await expect(dialog).toHaveCount(0);
   await page.goto("/settings");
@@ -172,7 +172,7 @@ test("dismissal lasts for the authenticated browser session and opens again at a
 
   await page.reload();
   await expect(
-    page.getByRole("heading", { name: "Task library" }),
+    page.getByRole("heading", { level: 1, name: "What would you say next?" }),
   ).toBeVisible();
   await expect(dialog).toHaveCount(0);
 
@@ -305,7 +305,7 @@ test("local pairing verifies the gateway and keeps its credential out of hosted 
 
   await page.reload();
   await expect(
-    page.getByRole("heading", { name: "Task library" }),
+    page.getByRole("heading", { level: 1, name: "What would you say next?" }),
   ).toBeVisible();
   await expect(setup(page)).toHaveCount(0);
 });

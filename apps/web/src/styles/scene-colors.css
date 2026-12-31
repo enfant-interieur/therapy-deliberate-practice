@@ -92,11 +92,7 @@
   box-shadow: 0 0 0 3rem var(--scene-tint);
 }
 .studio-shell[data-scene]
-  :is(
-    .studio-toolbar a[aria-current],
-    .studio-header nav a[aria-current],
-    .practice-target
-  ) {
+  :is(.studio-header nav a[aria-current], .practice-target) {
   background: var(--scene-tint);
   color: var(--studio-paper);
   border-color: var(--studio-line);

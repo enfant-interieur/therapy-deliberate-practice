@@ -6,7 +6,7 @@
   overflow: auto;
   overscroll-behavior: contain;
   padding: clamp(1.1rem, 4vw, 2rem);
-  background: linear-gradient(150deg, #382b46, #211d33 72%);
+  background: var(--studio-surface);
   color: var(--studio-paper);
   text-align: left;
   border: 1px solid var(--studio-control-edge);
@@ -30,7 +30,7 @@
   height: 44px;
   display: grid;
   place-items: center;
-  border: 1px solid #ffffff44;
+  border: 1px solid var(--studio-line);
   border-radius: 50%;
 }
 .guided-sample h2 {
@@ -45,7 +45,7 @@
 .guided-sample figure {
   padding: 1rem 1.2rem;
   margin: 1.1rem 0;
-  background: #16132790;
+  background: var(--qt-tint-bg);
   border-left: 3px solid var(--studio-accent);
   border-radius: 0.25rem 1rem 1rem 0.25rem;
 }
@@ -55,7 +55,7 @@
   font-weight: 600;
 }
 .guided-sample blockquote {
-  font-family: Georgia, serif;
+  font-family: var(--qt-display);
   font-size: 1.25rem;
   margin-top: 0.35rem;
   line-height: 1.4;
@@ -67,7 +67,7 @@
 .guided-sample fieldset button,
 .guided-sample textarea {
   border-radius: 1rem;
-  border: 1px solid #ffffff38;
+  border: 1px solid var(--studio-control-edge);
   background: #ffffff08;
   display: flex;
   align-items: center;
@@ -96,17 +96,17 @@
   padding: 1rem;
   background: #74eddc19;
   border-radius: 1rem;
-  color: white;
+  color: var(--studio-paper);
 }
 .guided-sample :is(label, h3, footer) {
   margin-top: 1.15rem;
 }
 .guided-sample textarea {
   resize: vertical;
-  background: #130e2280;
+  background: var(--studio-canvas);
 }
 .guided-sample textarea::placeholder {
-  color: #c0b9d0;
+  color: var(--studio-muted);
 }
 .guided-sample summary {
   cursor: pointer;

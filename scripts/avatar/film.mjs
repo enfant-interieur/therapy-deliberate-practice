@@ -250,7 +250,7 @@ async function encode(title, actors) {
       "-metadata:s:a:0",
       "language=eng",
       "-metadata",
-      "title=Therapy Studio · " + (actors.length === 1 ? "Dialogue" : "Cast"),
+      "title=Quoti Therapy · " + (actors.length === 1 ? "Dialogue" : "Cast"),
       "-metadata",
       "comment=Fictional characters and synthetic voices. Captured in WebGL.",
       "-disposition:s:0",

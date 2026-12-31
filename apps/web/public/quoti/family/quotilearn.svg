@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 84 72" fill="none">
+<title>QuotiLearn</title>
+<path d="M8 47V33a34 32 0 0 1 68 0v14L42 69Z" fill="#3F245E"/>
+<path d="M12 43V33a30 28 0 0 1 60 0v10L42 62Z" fill="#FFD6A5"/>
+<circle cx="42" cy="23.5" r="12" fill="#FF853E"/>
+<path d="m12 28 11-7 18 16 16-20 15 11v17H12Z" fill="#9864BC"/>
+<path d="m12 33 14-6 14 14 8-6 12-9 12 8v14H12Z" fill="#522F79"/>
+<path d="M1 32c17 1 29 5 41 14 12-9 24-13 41-14v29c-18 0-29 3-41 11C29 64 18 61 1 61Z" fill="#37214F"/>
+<path d="M4 35c15 1 25 5 36 13v17C30 59 17 56 4 55Zm76 0c-15 1-25 5-36 13v17c10-6 23-9 36-10Z" fill="#FFF6DA"/>
+<path d="M5 40c11 1 22 4 33 12L5 47Zm74 0c-11 1-22 4-33 12l33-5Z" fill="#DE93AE"/>
+<path d="M5 47c11 0 22 3 33 11-12-5-24-6-33-6Zm74 0c-11 0-22 3-33 11 12-5 24-6 33-6Z" fill="#7652A3"/>
+<path d="M57 7v8M53 11h8" stroke="#FFF6DA" stroke-width="1.7" stroke-linecap="round"/>
+</svg>

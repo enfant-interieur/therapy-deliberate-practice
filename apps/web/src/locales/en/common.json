@@ -280,7 +280,7 @@
   },
   "appShell": {
     "brand": "Deliberate Practice",
-    "title": "Therapy Studio",
+    "title": "Quoti Therapy",
     "nav": {
       "library": "Library",
       "history": "History",
@@ -352,10 +352,10 @@
     }
   },
   "library": {
-    "title": "Task Library",
+    "title": "Exercise library",
     "subtitle": "Choose a deliberate practice task and refine micro-skills with guided feedback.",
     "searchLabel": "Search tasks",
-    "searchPlaceholder": "Search tasks",
+    "searchPlaceholder": "Skills, situations, approaches…",
     "clearSearch": "Clear search",
     "languageLabel": "Language",
     "languageAll": "All languages",
@@ -408,11 +408,12 @@
     "difficulty": "Difficulty {{difficulty}}",
     "viewDetails": "View details",
     "startPractice": "Start practice",
-    "noResults": "No tasks found. Try a different search."
+    "noResults": "No tasks found. Try a different search.",
+    "mobilePlaceholder": "Skills or situations…"
   },
   "history": {
     "title": "Practice history",
-    "subtitle": "Track your progress across tasks and revisit past coaching highlights.",
+    "subtitle": "Compare feedback from two attempts or retry a prompt with one skill in mind.",
     "loading": "Loading attempts...",
     "error": "We couldn't load your practice history.",
     "retry": "Try again",
@@ -851,7 +852,7 @@
       "purpose": {
         "title": "What this app is for",
         "subtitle": "A premium practice studio built for therapy micro-skills.",
-        "bodyOne": "Therapy Studio helps you rehearse high-stakes client conversations by simulating realistic scenarios and scoring your response against the criteria you care about. Every session is designed to feel intentional, measurable, and repeatable.",
+        "bodyOne": "Quoti Therapy helps you rehearse high-stakes client conversations by simulating realistic scenarios and scoring your response against the criteria you care about. Every session is designed to feel intentional, measurable, and repeatable.",
         "bodyTwo": "Each practice is centered on a task from the Library. You speak your response, review the AI evaluation, and then iterate with purpose. The result is deliberate, evidence-informed growth without the overhead of scheduling a full supervision session."
       },
       "quickStart": {
@@ -970,13 +971,13 @@
     "about": {
       "header": {
         "kicker": "About",
-        "title": "Therapy Studio",
+        "title": "Quoti Therapy",
         "subtitle": "A deliberate practice environment for therapists who want consistent, actionable feedback between supervision sessions."
       },
       "product": {
         "title": "Product statement",
         "subtitle": "Built for clarity, repeatability, and autonomy.",
-        "bodyOne": "Therapy Studio blends guided simulations with structured evaluation so practitioners can rehearse difficult moments before they happen in real client care. Every session keeps you in control of the AI stack, the content, and the pace of practice.",
+        "bodyOne": "Quoti Therapy blends guided simulations with structured evaluation so practitioners can rehearse difficult moments before they happen in real client care. Every session keeps you in control of the AI stack, the content, and the pace of practice.",
         "bodyTwo": "The experience is designed to feel premium and focused: a calm environment for reflection, with clear next steps and measurable progress."
       },
       "privacy": {
@@ -2032,9 +2033,10 @@
       }
     },
     "library": {
-      "kicker": "Your practice studio",
-      "title": "Build confidence, one response at a time.",
-      "body": "Work on the moments that matter in therapy. Choose a skill, rehearse a patient interaction, and turn specific feedback into your next step."
+      "kicker": "Deliberate practice for therapists",
+      "title": "What would you",
+      "body": "Rehearse a conversation with a fictional client and get feedback on your reply.",
+      "emphasis": "say next?"
     },
     "practice": {
       "kicker": "Focused rehearsal",
@@ -2214,5 +2216,216 @@
     "coverage": "How many responses can I practise?",
     "coverageExplanation": "At the maximum charge, your available credits cover {{typed}} written responses or {{audio}} recordings. You may be able to practise more if a response costs less.",
     "refreshBalance": "Refresh balance"
+  },
+  "quoti": {
+    "first": "Quoti",
+    "second": "Therapy",
+    "family": "QuotiFamily",
+    "therapy": {
+      "name": "Quoti Therapy",
+      "description": "Therapy skills practice"
+    },
+    "learn": {
+      "name": "QuotiLearn",
+      "description": "Courses and learning paths"
+    },
+    "psy": {
+      "name": "QuotiPsy",
+      "description": "Mental health"
+    },
+    "doc": {
+      "name": "QuotiDoc",
+      "description": "Clinical medicine"
+    },
+    "dark": "Switch to night mode",
+    "light": "Switch to day mode",
+    "leaveScene": "Return to day mode and turn off matching scene colors",
+    "en": "EN",
+    "fr": "FR",
+    "paths": "Practice paths",
+    "plan": "My practice",
+    "results": "Show exercises",
+    "today": "Today’s exercise",
+    "todayNote": "A different exercise each day at midnight in Zurich.",
+    "noToday": "No exercise is available in this language today.",
+    "allPaths": "All paths",
+    "footer": "For learning with fictional clients. Keep real client details out of your responses.",
+    "browse": "Browse exercises",
+    "minute": "Daily practice",
+    "threeShort": "3D practice",
+    "sampleShort": "Guided sample",
+    "more": "Show more",
+    "less": "Show less"
+  },
+  "paths": {
+    "alliance": {
+      "label": "Common factors",
+      "title": "Build a working alliance",
+      "description": "Agree on how to work together, invite disagreement and make room for repair."
+    },
+    "systemic": {
+      "label": "Systemic therapy",
+      "title": "Make room for every voice",
+      "description": "Help several people speak and listen when a conversation gets tense."
+    },
+    "schema": {
+      "label": "Schema therapy",
+      "title": "Respond to the inner critic",
+      "description": "Recognize a critical voice and respond to the need underneath it."
+    },
+    "act": {
+      "label": "ACT",
+      "title": "Find an anchor",
+      "description": "Practice bringing attention back to the room when feelings run high."
+    },
+    "steps_one": "{{count}} step",
+    "steps_other": "{{count}} steps",
+    "intro": "Follow a sequence of short exercises in your language. Each completed response marks a step as practiced.",
+    "start": "Start this path",
+    "next": "Continue this path",
+    "again": "Practice again",
+    "done": "Practiced",
+    "progress": "{{done}} of {{total}} practiced",
+    "none": "No paths are available in this language yet.",
+    "missing": "This path isn’t available in this language."
+  },
+  "plan": {
+    "loginSave": "Sign in to save {{title}}",
+    "add": {
+      "saved": "Save {{title}}",
+      "queue": "Add {{title}} to queue"
+    },
+    "remove": {
+      "saved": "Unsave {{title}}",
+      "queue": "Remove {{title}} from queue"
+    },
+    "loadFailed": "Your practice plan couldn’t load. Your exercises are still available.",
+    "failed": "We couldn’t confirm this change. Check your plan before trying again.",
+    "conflict": "Your plan changed in another tab. We refreshed it. Check the list and try again.",
+    "switched": "Your account changed. Sign in again to save your plan.",
+    "unavailable": "An exercise is no longer available. We refreshed your list.",
+    "limit": {
+      "saved": "Your bookmarks are full. Remove an exercise to save another.",
+      "queue": "Your queue is full. Remove an exercise to add another."
+    },
+    "reload": "Refresh plan",
+    "guestTitle": "A little practice, at your pace",
+    "guestText": "Save exercises, put them in order and set a weekly goal. Your practice plan is private to your account.",
+    "signIn": "Sign in to build a plan",
+    "subtitle": "Save a skill, plan your next session or revisit a response.",
+    "saved": "Saved exercises",
+    "queue": "Practice queue",
+    "reviews": "Spaced review",
+    "emptySaved": "Use the bookmark beside an exercise to keep it here.",
+    "emptyQueue": "Add exercises with the list button. Put them in the order you’d like to practice.",
+    "emptyReviews": "After you get feedback, the exercise will appear here with a suggested review date.",
+    "moveUp": "Move {{title}} up",
+    "moveDown": "Move {{title}} down",
+    "due": "Review today",
+    "later": "Review on {{date}}",
+    "dueCount_one": "{{count}} due",
+    "dueCount_other": "{{count}} due",
+    "first": "Start next exercise",
+    "how": "How review dates work",
+    "howNote": "Try again tomorrow after a miss. After a pass, review in 3 days, then 7, then 14. Same-day retries count once toward the interval. These dates are suggestions.",
+    "noResults": "No completed responses yet",
+    "history": "Compare attempts",
+    "week": "This week",
+    "goal": "Weekly goal",
+    "target": "Evaluated responses per week",
+    "scheduled": "{{count}} of {{goal}} responses",
+    "done_one": "{{count}} response",
+    "done_other": "{{count}} responses",
+    "goalReached": "Goal reached",
+    "set": "Set a goal",
+    "edit": "Edit goal",
+    "save": "Save goal",
+    "cancel": "Cancel",
+    "clear": "Remove goal",
+    "goalDetail": "Each evaluated response counts, including retries and local feedback. The week starts Monday in Zurich.",
+    "days": "Days practiced",
+    "dayDone": "{{day}}, practiced",
+    "dayBlank": "{{day}}, no practice",
+    "ready": "Practiced today",
+    "private": "Only you can see these lists.",
+    "addPath": "Add path to queue",
+    "inQueue": "In your queue",
+    "queueNote": "Remove a step when you’re done, or keep it for another round.",
+    "queueFull": "There isn’t enough room for the whole path. Remove a few exercises and try again.",
+    "historyFailed": "Progress couldn’t load. You can still practice.",
+    "exercise": "Practice",
+    "startToday": "Practice today’s exercise"
+  },
+  "portraits": {
+    "title": "Your avatar",
+    "note": "Choose a Quoti portrait. Other learners only see it if you share your profile.",
+    "open": "Choose an avatar",
+    "close": "Close avatar picker",
+    "none": "Use my initials",
+    "confirm": "Save avatar",
+    "options": [
+      "Owl with glasses",
+      "Fox in a scarf",
+      "Octopus with books",
+      "Magician cat",
+      "Astronomer rabbit",
+      "Panda chef",
+      "Bear carpenter",
+      "Botanist frog",
+      "Badger with goggles",
+      "Crane in uniform",
+      "Squirrel with a manuscript",
+      "Boxing tiger",
+      "Sailor otter",
+      "Raccoon painter",
+      "Tortoise in a waistcoat",
+      "Canary in headphones",
+      "Explorer in a coral scarf",
+      "Reader with glasses",
+      "Bearded astronomer",
+      "Architect with a plan",
+      "Martial artist",
+      "Baker",
+      "Mountaineer",
+      "Brass player",
+      "Reader in purple glasses",
+      "Painter in a beret",
+      "Metalworker",
+      "Investigator",
+      "Magician with cards",
+      "Curator in teal",
+      "Professor",
+      "Photographer"
+    ]
+  },
+  "review": {
+    "title": "Review and retry",
+    "open": "Review",
+    "close": "Close",
+    "openFor": "Review {{position}}. {{title}}, {{date}}",
+    "closeFor": "Close review {{position}}. {{title}}, {{date}}",
+    "compare": "Compare this attempt with",
+    "only": "Show just this attempt",
+    "first": "Try this exercise again to compare the two responses here.",
+    "sameOption": "{{index}}. Same prompt · {{date}} · {{score}}/4",
+    "otherOption": "{{index}}. Different prompt · {{date}} · {{score}}/4",
+    "separate": "The prompt, difficulty or scoring mode differs. Read each result separately.",
+    "this": "This attempt",
+    "later": "Later attempt",
+    "earlier": "Earlier attempt",
+    "score": "{{score}} out of 4",
+    "cloud": "Cloud evaluation",
+    "loading": "Loading feedback…",
+    "unavailable": "We couldn’t retrieve this evaluation. The exercise may no longer be available.",
+    "noCriteria": "This attempt has no detailed scores for the current criteria.",
+    "change": "Change {{change}}",
+    "noRating": "This criterion wasn’t rated.",
+    "focus": "Focus for the retry",
+    "retry": "Retry this prompt",
+    "retryNote": "Opens a fresh session with this one prompt. No credits are used until you request a paid evaluation.",
+    "failed": "The prompt couldn’t be opened. Check your connection and try again.",
+    "filter": "Filter by exercise",
+    "all": "All exercises",
+    "sessionMissing": "That practice session isn’t available."
   }
 }
