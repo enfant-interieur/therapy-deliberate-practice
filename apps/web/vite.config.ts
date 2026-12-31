@@ -44,6 +44,9 @@ export default defineConfig(({ command }) => {
     },
     server: {
       port: 5173,
+      // A hot refresh can replace the media element halfway through playback.
+      // Only freeze the dev server launched by the browser test runner.
+      ...(process.env.PRACTICE_E2E === "1" ? { hmr: false, watch: null } : {}),
       ...(command === "serve"
         ? {
             proxy: {

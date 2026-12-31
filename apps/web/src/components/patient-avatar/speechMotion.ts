@@ -136,22 +136,19 @@ export function followNarration(
     }
     started = true;
     options?.onState?.("analyzing");
-    const deadline = performance.now() + 5000;
-    timer = setTimeout(fail, 5000);
     try {
-      const bytes = await blob.arrayBuffer();
-      if (!current()) return;
-      // The published examples already have mouth weights synchronized to
-      // their own audio. Older examples use the exercise analyzer instead.
+      // Rehearsal timing was extracted during download. Only uncued clips
+      // need a bounded read, PCM decode and analysis.
       let track = options?.rehearsal
-        ? readRecordedMotion(bytes, audio.duration)
+        ? readRecordedMotion(blob, audio.duration)
         : undefined;
       if (!track) {
-        if (
-          performance.now() >= deadline ||
-          typeof OfflineAudioContext === "undefined"
-        )
-          return fail();
+        if (typeof OfflineAudioContext === "undefined") return fail();
+        const deadline = performance.now() + 5000;
+        timer = setTimeout(fail, 5000);
+        const bytes = await blob.arrayBuffer();
+        if (!current()) return;
+        if (performance.now() >= deadline) return fail();
         // No live audio graph, media capture, extra network read or second player.
         const decoded = await new OfflineAudioContext(
           1,

@@ -65,6 +65,10 @@ it.each(
       const duration = marks[marks.length - 1];
       const motion = readRecordedMotion(await bytes.arrayBuffer(), duration);
       expect(motion?.poses.some((value) => value > 0.3)).toBe(true);
+      expect(readRecordedMotion(bytes, duration)).toEqual(motion);
+      expect(readRecordedMotion(bytes, duration + 0.5)).toBeUndefined();
+      // Private training audio created from the same byte sequence is not a rehearsal asset.
+      expect(readRecordedMotion(new Blob([clip]), duration)).toBeUndefined();
       // The last playing frame must already agree with the idle rig when
       // the media element dispatches "ended". Check every localized take.
       const at = sampleTrack(motion!, duration);

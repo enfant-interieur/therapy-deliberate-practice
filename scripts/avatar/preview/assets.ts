@@ -8,6 +8,7 @@ import {
   rehearsalFile,
   type StoryPart,
 } from "../../../apps/web/src/components/patient-avatar/rehearsalFile";
+import { rehearsalClip } from "../../../apps/web/src/components/patient-avatar/rehearsalClip";
 import type { Character } from "../../../apps/web/src/components/patient-avatar/cast";
 // This module replaces the network adapter only in the standalone preview.
 const files: Record<string, string> = JSON.parse(
@@ -55,5 +56,5 @@ export async function loadRehearsalClip(
 ) {
   signal.throwIfAborted();
   const name = rehearsalFile(id, language, part);
-  return new Blob([bytes(name)], { type: "audio/mpeg" });
+  return rehearsalClip(bytes(name).buffer);
 }

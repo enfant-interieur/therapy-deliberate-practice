@@ -17,12 +17,17 @@ export default defineConfig({
     baseURL: externalBaseUrl ?? localBaseUrl,
     ignoreHTTPSErrors: Boolean(process.env.REAL_HTTPS_APP_URL),
     trace: "retain-on-failure",
+    launchOptions:
+      process.platform === "darwin" && process.env.AVATAR_METAL === "1"
+        ? { args: ["--use-gl=angle", "--use-angle=metal"] }
+        : undefined,
   },
   webServer: externalBaseUrl
     ? undefined
     : {
         command: `"${process.execPath}" "${viteCli}" --host 127.0.0.1 --port 5174 --strictPort`,
         url: localBaseUrl,
+        env: { PRACTICE_E2E: "1" },
         reuseExistingServer: !process.env.CI,
         timeout: 120_000,
       },

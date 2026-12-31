@@ -722,8 +722,19 @@ test("phrase replay respects the hidden patient text and uses the existing exerc
   await expect(page.locator(".patient-phrases")).toContainText(
     "Timing is estimated",
   );
+  // The short clip can finish between two Playwright polls while the GPU is
+  // busy. Observe the native transition and keep checking the exact stop.
+  await media.evaluate((audio: HTMLAudioElement) => {
+    audio.addEventListener(
+      "playing",
+      () => {
+        audio.dataset.phrasePlayed = String(!audio.paused);
+      },
+      { once: true },
+    );
+  });
   await page.locator(".phrase-line").press("Enter");
-  await expect(media).toHaveJSProperty("paused", false);
+  await expect(media).toHaveAttribute("data-phrase-played", "true");
   await expect(media).toHaveJSProperty("paused", true);
   expect(
     await media.evaluate((a: HTMLAudioElement) => a.currentTime),

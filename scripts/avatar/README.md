@@ -89,9 +89,12 @@ speech and the animation data. Running the packer again replaces the
 metadata. Use it on these project examples only.
 
 The 10 ms frames contain one level and fourteen mouth weights, each on
-a 0–127 scale. The player reads them only for the public examples, which
-avoids a second decode and a worker at scene startup. If the tag is absent
-or invalid it falls back to the ordinary practice analyzer.
+a 0–127 scale. Only the public rehearsal loader extracts the tag from the
+download buffer. It keeps a small copy with a weak reference to the clip,
+so the first frame can use it without rereading the Blob during WebGL startup.
+The player checks the duration and number of shapes before using the data.
+Missing or invalid tags fall back to the ordinary practice analyzer. Private
+recordings always follow the bounded audio analysis path.
 
 Each file must fit in 160 KiB. The recordings and translated prompts are
 paired by character ID, language and part. Keep `rehearsal3d.stories`
@@ -223,7 +226,8 @@ node scripts/avatar/render-scenes.mjs "$WORK/shots" 5187 \
 node scripts/avatar/prepare-stills.mjs "$TOOLS" "$WORK/shots" "$PUB"
 ```
 
-On macOS, `export AVATAR_METAL=1` before captures to use Metal. These scripts
+On macOS, `export AVATAR_METAL=1` before captures or Playwright tests to use
+Metal with Chromium. Leave it unset for software rendering coverage. The scripts
 otherwise use Chromium’s software renderer. Captures run against an intercepted
 local origin. A shot named `nadia:bench-dialogue` produces `nadia-bench-dialogue.png`.
 Plain `nadia:bench` produces the full-body view. For still generation only, use

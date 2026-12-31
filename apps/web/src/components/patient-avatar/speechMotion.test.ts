@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { rehearsalClip } from "./rehearsalClip";
 import { afterEach, expect, it, vi } from "vitest";
 import {
   getPatientBlob,
@@ -146,6 +148,27 @@ it("survives outgoing media events while a reused player loads the next prompt",
   track.dispose();
 });
 
+it("uses the selected rehearsal clip's animation without a second read or a decoder", () => {
+  const audioBytes = readFileSync(
+    new URL("../../../public/rehearsal/violet-en.mp3", import.meta.url),
+  );
+  const clip = rehearsalClip(Uint8Array.from(audioBytes).buffer);
+  const read = vi.spyOn(clip, "arrayBuffer");
+  const source = toBlobUrl("rehearsal", clip);
+  const audio = player(source);
+  Object.assign(audio, { duration: 10.82 });
+  const onState = vi.fn();
+  const wave = vi.fn();
+  const track = followNarration(audio, source, vi.fn(), wave, {
+    rehearsal: true,
+    onState,
+  });
+  expect(onState).toHaveBeenLastCalledWith("synced");
+  expect(wave).toHaveBeenCalledOnce();
+  expect(read).not.toHaveBeenCalled();
+  expect(track.pose().motion).toBeDefined();
+  track.dispose();
+});
 it.each(["source change", "opt out", "timeout", "error"])(
   "drops a late result after %s",
   async (reason) => {

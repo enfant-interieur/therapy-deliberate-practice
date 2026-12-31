@@ -1,3 +1,4 @@
+import { rehearsalClip } from "./rehearsalClip";
 import { rehearsalFile, type StoryPart } from "./rehearsalFile";
 import { isCharacter, type Character } from "./cast";
 import { sceneFile, type Environment, type SceneAsset } from "./locations";
@@ -31,7 +32,7 @@ export async function loadRehearsalClip(
     160 * 1024,
     true,
   );
-  return new Blob([bytes], { type: "audio/mpeg" });
+  return rehearsalClip(bytes);
 }
 
 async function readAsset(
