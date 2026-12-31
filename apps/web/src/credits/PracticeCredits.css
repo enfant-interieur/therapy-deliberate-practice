@@ -438,3 +438,27 @@
     animation: none;
   }
 }
+
+.credit-coverage,
+.credit-reserved {
+  font-size: 0.875rem;
+  margin-top: 0.65rem;
+  max-width: 44ch;
+  line-height: 1.5;
+}
+.credit-coverage summary,
+.credit-refresh {
+  font-weight: 650;
+  color: #553078;
+  cursor: pointer;
+  padding-block: 0.65rem;
+  min-height: 44px;
+}
+.credit-refresh {
+  font-size: 0.85rem;
+  text-underline-offset: 3px;
+  text-decoration: underline;
+}
+.credit-hero-copy :focus-visible {
+  outline-color: #553078;
+}

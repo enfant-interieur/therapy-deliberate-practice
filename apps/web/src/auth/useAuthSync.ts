@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { withLocalStorage } from "../utils/optionalStorage";
 import { authClient } from "./client";
 import { api } from "../store/api";
 import { setUser } from "../store/authSlice";
@@ -13,12 +14,14 @@ export function useAuthSync() {
   const previousUser = useRef<string | null>(null);
   useEffect(() => {
     // Only remove the obsolete auth credentials owned by this origin, preserving app preferences.
-    for (const key of Object.keys(window.localStorage)) {
-      if (/^sb-[a-z0-9]+-auth-token(?:-code-verifier)?$/.test(key))
-        window.localStorage.removeItem(key);
-    }
-    window.localStorage.removeItem("authReturnTo");
-    window.localStorage.removeItem("authError");
+    withLocalStorage((storage) => {
+      for (const key of Object.keys(storage)) {
+        if (/^sb-[a-z0-9]+-auth-token(?:-code-verifier)?$/.test(key))
+          storage.removeItem(key);
+      }
+      storage.removeItem("authReturnTo");
+      storage.removeItem("authError");
+    });
   }, []);
   useEffect(() => {
     if (isPending) return;

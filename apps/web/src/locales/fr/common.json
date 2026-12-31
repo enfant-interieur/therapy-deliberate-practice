@@ -1250,7 +1250,8 @@
       "submit": "Évaluer la réponse écrite",
       "required": "Rédigez une réponse avant de demander une évaluation.",
       "localUnavailable": "L’évaluation locale est indisponible : {{detail}}",
-      "localFallback": "L’évaluateur local était indisponible ; OpenAI a donc évalué cette réponse écrite."
+      "localFallback": "L’évaluateur local était indisponible ; OpenAI a donc évalué cette réponse écrite.",
+      "temporary": "Le navigateur n’a pas pu enregistrer ce brouillon. Gardez cette page ouverte jusqu’à la fin de l’exercice."
     },
     "microphone": {
       "allow": "Autorisez l’accès au microphone dans votre navigateur ou dans les réglages de votre appareil.",
@@ -2204,6 +2205,13 @@
     "statusUnavailable": "Le feedback n’a pas pu être vérifié. Réessayez dans un instant.",
     "groupTitle": "Choisissez une connexion pour pratiquer en groupe",
     "groupDetail": "Les crédits du Studio couvrent les évaluations individuelles. Pour pratiquer en groupe, utilisez votre clé API ou l’application locale.",
-    "connectionSettings": "Ouvrir les réglages de connexion"
+    "connectionSettings": "Ouvrir les réglages de connexion",
+    "availableLink": "Crédits de pratique. Disponibles actuellement {{amount}}",
+    "reserved": "{{available}} disponibles. {{amount}} temporairement réservés pour un retour en cours.",
+    "reservedQuote": "Des crédits sont réservés pour un retour en cours. Vérifiez votre solde avant de réessayer.",
+    "noTopUp": "Votre solde disponible est insuffisant. Les achats sont suspendus.",
+    "coverage": "Combien de réponses puis-je travailler ?",
+    "coverageExplanation": "Au tarif maximal, vos crédits disponibles couvrent {{typed}} réponses écrites ou {{audio}} enregistrements. Vous pourrez en faire davantage si le coût réel est inférieur.",
+    "refreshBalance": "Actualiser le solde"
   }
 }

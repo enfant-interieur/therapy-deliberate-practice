@@ -8,31 +8,42 @@ export const PracticeCreditQuote = ({
   wallet,
   inputMode,
   unavailable,
+  refresh,
   receiptMicros,
 }: {
   wallet?: StudioCreditWallet;
   inputMode: CreditInputMode;
   unavailable: boolean;
+  refresh?: () => void;
   receiptMicros?: number;
 }) => {
   const { t, i18n } = useTranslation();
   const maximum = wallet?.ceilingMicros[inputMode];
   return (
     <div className="credit-practice-note">
-      {unavailable || wallet?.blocked ? (
-        <p>
-          {t(
-            wallet?.blocked ? "credits.blocked" : "credits.practiceUnavailable",
-          )}
-        </p>
-      ) : !wallet || maximum === undefined ? (
-        <p role="status">{t("credits.loadingQuote")}</p>
-      ) : typeof receiptMicros === "number" ? (
+      {typeof receiptMicros === "number" ? (
         <p role="status">
           {t("credits.receipt", {
             amount: formatCredits(receiptMicros, i18n.language),
           })}
         </p>
+      ) : unavailable || wallet?.blocked ? (
+        <p role="status">
+          {t(
+            wallet?.blocked ? "credits.blocked" : "credits.practiceUnavailable",
+          )}{" "}
+          {refresh && (
+            <button
+              className="min-h-11 underline"
+              type="button"
+              onClick={refresh}
+            >
+              {t("credits.refresh")}
+            </button>
+          )}
+        </p>
+      ) : !wallet || maximum === undefined ? (
+        <p role="status">{t("credits.loadingQuote")}</p>
       ) : (
         <>
           <p>
@@ -48,7 +59,20 @@ export const PracticeCreditQuote = ({
             </p>
           )}
           {wallet.availableMicros < maximum && (
-            <Link to="/credits">{t("credits.topUp")}</Link>
+            <p>
+              {wallet.balanceMicros >= maximum
+                ? t("credits.reservedQuote")
+                : !wallet.packs.length
+                  ? t("credits.noTopUp")
+                  : null}{" "}
+              <Link to="/credits">
+                {t(
+                  wallet.balanceMicros < maximum && wallet.packs.length
+                    ? "credits.topUp"
+                    : "credits.manage",
+                )}
+              </Link>
+            </p>
           )}
         </>
       )}

@@ -8,7 +8,9 @@ export const formatCredits = (
   const credits = micros / MICROS_PER_CREDIT;
   return new Intl.NumberFormat(language, {
     maximumFractionDigits: maximum ? 2 : 4,
-  }).format(maximum ? Math.ceil(credits * 100) / 100 : credits);
+  }).format(
+    maximum ? Math.ceil(micros / (MICROS_PER_CREDIT / 100)) / 100 : credits,
+  );
 };
 
 export const formatCreditDollars = (cents: number, language: string) =>

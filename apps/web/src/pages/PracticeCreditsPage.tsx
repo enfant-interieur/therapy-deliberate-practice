@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { practiceTaskId } from "../utils/exerciseDestination";
 import { Link, Navigate, useLocation, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -14,7 +14,7 @@ import {
   useGetMeSettingsQuery,
   useGetStudioCreditsQuery,
 } from "../store/api";
-import { useAppDispatch } from "../store/hooks";
+import { useAppDispatch, useAppSelector } from "../store/hooks";
 import { CreditTokenStack } from "../credits/CreditTokenStack";
 import {
   formatCreditDollars,
@@ -24,6 +24,12 @@ import {
 import "../credits/PracticeCredits.css";
 
 export const PracticeCreditsPage = () => {
+  const sessionId = useAppSelector((state) => state.auth.sessionId);
+  const location = useLocation();
+  return <AccountCredits key={JSON.stringify([sessionId,location.key])} />;
+};
+
+const AccountCredits = () => {
   const { t, i18n } = useTranslation();
   const language = i18n.language;
   const dispatch = useAppDispatch();
@@ -43,6 +49,7 @@ export const PracticeCreditsPage = () => {
   const {
     currentData: wallet,
     isError,
+    isFetching,
     refetch,
   } = useGetStudioCreditsQuery(order ? { order } : undefined, {
     skip: !selectedMode,
@@ -54,9 +61,13 @@ export const PracticeCreditsPage = () => {
   const [checkoutIssue, setCheckoutIssue] = useState<string | null>(null);
   const pending = useRef<CreditCheckoutRequest | null>(null);
   const busy = useRef(false);
+  const activeRequest = useRef<AbortController | null>(null);
   const radioName = useId();
   const fromCheckout = checkout === "returned" || checkout === "cancelled";
-  const orderStatus = fromCheckout ? wallet?.order?.status : undefined;
+  const orderStatus =
+    fromCheckout && !isError && order && wallet?.order?.id === order
+      ? wallet.order.status
+      : undefined;
   const waiting = checkout === "returned" && orderStatus === "pending";
   const inReview = orderStatus === "in_review";
   const needsStatusCheck = waiting || inReview;
@@ -77,23 +88,31 @@ export const PracticeCreditsPage = () => {
     };
   }, [needsStatusCheck, refetch]);
 
+  useLayoutEffect(() => {
+    return () => {
+      activeRequest.current?.abort();
+    };
+  }, [selectedMode]);
+
   useEffect(() => {
     const unlockOnRestore = (event: PageTransitionEvent) => {
       if (!event.persisted) return;
+      activeRequest.current?.abort();
       busy.current = false;
       setCheckoutLoading(false);
       setCheckoutLink(null);
+      if (selectedMode) void refetch();
     };
     window.addEventListener("pageshow", unlockOnRestore);
     return () => window.removeEventListener("pageshow", unlockOnRestore);
-  }, []);
+  }, [refetch, selectedMode]);
 
   if (!settings && loadingSettings)
     return <p role="status">{t("credits.loading")}</p>;
   if (!selectedMode) return <Navigate replace to="/settings" />;
-  if (!wallet) {
+  if (!wallet || isError) {
     return (
-      <main className="credit-page">
+      <div className="credit-page">
         <h1>{t("credits.title")}</h1>
         <p role="status">
           {t(isError ? "credits.loadError" : "credits.loading")}
@@ -103,23 +122,27 @@ export const PracticeCreditsPage = () => {
             {t("credits.refresh")}
           </button>
         )}
-      </main>
+      </div>
     );
   }
   const selectedPack = wallet.packs.find((pack) => pack.id === selectedId);
 
+  const reserved = Math.max(0, wallet.balanceMicros - wallet.availableMicros);
   const canPractise =
     !wallet.blocked &&
     wallet.availableMicros >=
       Math.min(wallet.ceilingMicros.typed, wallet.ceilingMicros.audio);
   const checkoutDisabled =
+    isFetching ||
     checkoutLoading ||
     Boolean(checkoutLink) ||
     wallet.blocked ||
     needsStatusCheck;
 
   const beginCheckout = async () => {
-    if (!selectedPack || busy.current) return;
+    if (!selectedPack || busy.current || checkoutDisabled) return;
+    const requestScope = new AbortController();
+    activeRequest.current = requestScope;
     setCheckoutIssue(null);
     busy.current = true;
     setCheckoutLoading(true);
@@ -138,13 +161,19 @@ export const PracticeCreditsPage = () => {
     let checkoutOpened = false;
     try {
       const result = await checkoutMutation(request).unwrap();
+      if (requestScope.signal.aborted) return;
       const url = new URL(result.checkoutUrl);
-      if (url.origin !== "https://checkout.stripe.com")
+      if (
+        url.origin !== "https://checkout.stripe.com" ||
+        url.username ||
+        url.password
+      )
         throw new Error(t("credits.checkoutError"));
       checkoutOpened = true;
       setCheckoutLink(url.href);
       window.location.assign(url.href);
     } catch (error) {
+      if (requestScope.signal.aborted) return;
       const code = readCreditError(error);
       if (code === "CREDIT_PACK_CHANGED" || code === "CREDIT_CHECKOUT_PAUSED") {
         pending.current = null;
@@ -163,8 +192,10 @@ export const PracticeCreditsPage = () => {
         );
       }
     } finally {
-      if (!checkoutOpened) busy.current = false;
-      setCheckoutLoading(false);
+      if (activeRequest.current === requestScope) {
+        if (!checkoutOpened) busy.current = false;
+        setCheckoutLoading(false);
+      }
     }
   };
 
@@ -186,6 +217,39 @@ export const PracticeCreditsPage = () => {
             <strong>{formatCredits(wallet.balanceMicros, language)}</strong>
             <span>{t("credits.balanceLabel")}</span>
           </p>
+          {reserved > 0 && !wallet.blocked && (
+            <p className="credit-reserved" role="status">
+              {t("credits.reserved", {
+                available: formatCredits(wallet.availableMicros, language),
+                amount: formatCredits(reserved, language),
+              })}
+            </p>
+          )}
+          {!wallet.blocked && wallet.availableMicros > 0 && (
+            <details className="credit-coverage">
+              <summary>{t("credits.coverage")}</summary>
+              <p>
+                {t("credits.coverageExplanation", {
+                  typed: Math.floor(
+                    wallet.availableMicros / wallet.ceilingMicros.typed,
+                  ),
+                  audio: Math.floor(
+                    wallet.availableMicros / wallet.ceilingMicros.audio,
+                  ),
+                })}
+              </p>
+            </details>
+          )}
+          {!needsStatusCheck && (
+            <button
+              className="credit-refresh"
+              disabled={isFetching || checkoutLoading}
+              type="button"
+              onClick={() => void refetch()}
+            >
+              {t("credits.refreshBalance")}
+            </button>
+          )}
         </div>
         <div className="credit-hero-art">
           <CreditTokenStack

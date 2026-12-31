@@ -1,3 +1,4 @@
+import { withLocalStorage } from "../utils/optionalStorage";
 import { PracticeTarget } from "../components/practice/PracticeTarget";
 import {
   useCallback,
@@ -149,10 +150,14 @@ export const PracticePage = () => {
   const settings = useAppSelector((state) => state.settings);
   const userId = useAppSelector((state) => state.auth.userId);
   const usingStudioCredits = settings.aiMode === STUDIO_CREDITS_MODE;
-  const { currentData: creditWallet, isError: creditWalletError } =
-    useGetStudioCreditsQuery(undefined, {
-      skip: !usingStudioCredits || !settings.studioCreditsAvailable,
-    });
+  const {
+    currentData: creditWallet,
+    isError: creditWalletError,
+    isFetching: refreshingQuote,
+    refetch: refreshCreditQuote,
+  } = useGetStudioCreditsQuery(undefined, {
+    skip: !usingStudioCredits || !settings.studioCreditsAvailable,
+  });
   const [creditCharge, setCreditCharge] = useState<{
     sessionItemId: string;
     micros: number;
@@ -196,6 +201,7 @@ export const PracticePage = () => {
   const chooseTarget = (id: string) =>
     setTarget(id ? { scope: targetScope, id } : undefined);
   const writtenDraft = useRef<{ key: string; value: string } | null>(null);
+  const [unsavedDraftKey, setUnsavedDraftKey] = useState<string | null>(null);
   const draftKey = JSON.stringify([targetScope, practice.currentSessionItemId]);
   const [typedResponse, setTypedResponse] = useState("");
   const [patientSpeaking, setPatientSpeaking] = useState(false);
@@ -314,6 +320,9 @@ export const PracticePage = () => {
     !usingStudioCredits ||
     Boolean(
       !checkingPreviousCredit &&
+      !creditWalletError &&
+      !refreshingQuote &&
+      settings.studioCreditsAvailable &&
       creditWallet &&
       !creditWallet.blocked &&
       creditCeiling !== undefined &&
@@ -608,10 +617,10 @@ export const PracticePage = () => {
     }
     try {
       await deleteSession({ sessionId }).unwrap();
-      window.localStorage.removeItem(sessionIndexKey(sessionId));
-      if (userId) {
-        clearPracticeSessionDrafts(window.localStorage, userId, sessionId);
-      }
+      withLocalStorage((storage) => {
+        storage.removeItem(sessionIndexKey(sessionId));
+        if (userId) clearPracticeSessionDrafts(storage, userId, sessionId);
+      });
       if (practice.sessionId === sessionId) {
         openedRoute.current = null;
         dispatch(resetSessionState());
@@ -649,7 +658,7 @@ export const PracticePage = () => {
   );
 
   useEffect(() => {
-    purgeExpiredPracticeDrafts(window.localStorage);
+    withLocalStorage((storage) => purgeExpiredPracticeDrafts(storage));
   }, []);
 
   useEffect(() => {
@@ -751,12 +760,9 @@ export const PracticePage = () => {
     writtenDraft.current = null;
     const restoredDraft =
       practice.sessionId && userId
-        ? loadPracticeDraft(
-            window.localStorage,
-            userId,
-            practice.sessionId,
-            itemId,
-          )
+        ? (withLocalStorage((storage) =>
+            loadPracticeDraft(storage, userId, practice.sessionId!, itemId),
+          ) ?? null)
         : null;
     if (restoredDraft !== null)
       writtenDraft.current = { key: draftKey, value: restoredDraft };
@@ -1398,11 +1404,13 @@ export const PracticePage = () => {
     setTranscriptionStatus("ready");
     setEvaluationStatus("ready");
     if (practice.sessionId)
-      clearPracticeDraft(
-        window.localStorage,
-        userId,
-        practice.sessionId,
-        currentItem.session_item_id,
+      withLocalStorage((storage) =>
+        clearPracticeDraft(
+          storage,
+          userId,
+          practice.sessionId ?? "",
+          currentItem.session_item_id,
+        ),
       );
     return true;
   };
@@ -1728,11 +1736,13 @@ export const PracticePage = () => {
             preparedLocalAttempt.context,
           );
           if (userId && completedResult?.scoring?.evaluation) {
-            clearPracticeDraft(
-              window.localStorage,
-              userId,
-              practice.sessionId ?? "",
-              currentItem.session_item_id,
+            withLocalStorage((storage) =>
+              clearPracticeDraft(
+                storage,
+                userId,
+                practice.sessionId ?? "",
+                currentItem.session_item_id,
+              ),
             );
           }
           return;
@@ -1800,11 +1810,13 @@ export const PracticePage = () => {
       setEvaluationStatus(result.scoring?.evaluation ? "ready" : "error");
       if (result.scoring?.evaluation) {
         if (userId) {
-          clearPracticeDraft(
-            window.localStorage,
-            userId,
-            practice.sessionId ?? "",
-            currentItem.session_item_id,
+          withLocalStorage((storage) =>
+            clearPracticeDraft(
+              storage,
+              userId,
+              practice.sessionId ?? "",
+              currentItem.session_item_id,
+            ),
           );
         }
       }
@@ -2720,6 +2732,11 @@ export const PracticePage = () => {
               ) : (
                 <PracticeCreditQuote
                   wallet={creditWallet}
+                  refresh={
+                    creditWalletError && settings.studioCreditsAvailable
+                      ? () => void refreshCreditQuote()
+                      : undefined
+                  }
                   inputMode={creditInputMode}
                   unavailable={
                     creditWalletError || !settings.studioCreditsAvailable
@@ -2747,13 +2764,17 @@ export const PracticePage = () => {
                     writtenDraft.current = { key: draftKey, value };
                     setTypedResponse(value);
                     if (currentItem && practice.sessionId && userId) {
-                      savePracticeDraft(
-                        window.localStorage,
-                        userId,
-                        practice.sessionId,
-                        currentItem.session_item_id,
-                        value,
-                      );
+                      const saved = withLocalStorage((storage) => {
+                        savePracticeDraft(
+                          storage,
+                          userId,
+                          practice.sessionId!,
+                          currentItem.session_item_id,
+                          value,
+                        );
+                        return true;
+                      });
+                      setUnsavedDraftKey(saved ? null : draftKey);
                     }
                   }}
                   maxLength={20_000}
@@ -2768,7 +2789,13 @@ export const PracticePage = () => {
                     id="typed-practice-response-help"
                     className="text-xs text-slate-400"
                   >
-                    {t("practice.typed.helper")}
+                    {unsavedDraftKey === draftKey &&
+                    typedResponse &&
+                    !practice.evaluation ? (
+                      <span role="status">{t("practice.typed.temporary")}</span>
+                    ) : (
+                      t("practice.typed.helper")
+                    )}
                   </p>
                   <span className="text-xs tabular-nums text-slate-500">
                     {typedResponse.length.toLocaleString()}/20,000

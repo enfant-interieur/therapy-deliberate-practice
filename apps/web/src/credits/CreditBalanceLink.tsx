@@ -10,9 +10,11 @@ import "./PracticeCredits.css";
 
 export const CreditBalanceLink = () => {
   const { t, i18n } = useTranslation();
-  const { currentData: wallet } = useGetStudioCreditsQuery(undefined);
+  const { currentData, isError } = useGetStudioCreditsQuery(undefined);
+  const wallet = isError ? undefined : currentData;
+  const reserved = wallet && wallet.availableMicros < wallet.balanceMicros;
   const balance = wallet
-    ? formatCredits(wallet.balanceMicros, i18n.language)
+    ? formatCredits(wallet.availableMicros, i18n.language)
     : "…";
   return (
     <Link
@@ -20,7 +22,14 @@ export const CreditBalanceLink = () => {
       to="/credits"
       aria-label={
         wallet
-          ? t("credits.balanceLink", { amount: balance })
+          ? t(
+              wallet.blocked
+                ? "credits.blocked"
+                : reserved
+                  ? "credits.availableLink"
+                  : "credits.balanceLink",
+              { amount: balance },
+            )
           : t("credits.title")
       }
     >
@@ -28,7 +37,7 @@ export const CreditBalanceLink = () => {
         <source srcSet={creditSprite} type="image/webp" />
         <img src={creditSpriteFallback} alt="" width="23" height="15" />
       </picture>
-      <span>{balance}</span>
+      <span>{wallet?.blocked ? "—" : balance}</span>
     </Link>
   );
 };

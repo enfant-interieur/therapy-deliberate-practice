@@ -1,3 +1,4 @@
+import { withLocalStorage } from "../utils/optionalStorage";
 import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react";
 import type {
   PracticeRunInput,
@@ -331,7 +332,9 @@ export const api = createApi({
     credentials: "same-origin",
     prepareHeaders: (headers) => {
       if (import.meta.env.DEV) {
-        const devAdminToken = window.localStorage.getItem("devAdminToken");
+        const devAdminToken = withLocalStorage((storage) =>
+          storage.getItem("devAdminToken"),
+        );
         if (devAdminToken) headers.set("x-dev-admin-token", devAdminToken);
       }
       return headers;
@@ -676,7 +679,9 @@ export const api = createApi({
         body: { sessionItemId },
       }),
       invalidatesTags: (result) =>
-        result?.status === "saved" ? ["Attempt", "StudioCredits"] : [],
+        result?.status === "saved"
+          ? ["Attempt", "StudioCredits"]
+          : ["StudioCredits"],
     }),
     prepareLocalPractice: builder.mutation<
       LocalPracticePreparation,

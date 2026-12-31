@@ -1250,7 +1250,8 @@
       "submit": "Evaluate written response",
       "required": "Write a response before requesting evaluation.",
       "localUnavailable": "Local evaluation is unavailable: {{detail}}",
-      "localFallback": "The local evaluator was unavailable, so OpenAI evaluated this written response."
+      "localFallback": "The local evaluator was unavailable, so OpenAI evaluated this written response.",
+      "temporary": "Your browser couldn’t save this draft. Keep this page open until you’re finished."
     },
     "microphone": {
       "allow": "Allow microphone access in your browser or device settings.",
@@ -2204,6 +2205,13 @@
     "statusUnavailable": "We couldn’t check the feedback yet. Try again in a moment.",
     "groupTitle": "Choose a connection for group practice",
     "groupDetail": "Studio Credits cover individual assessments. Choose your own API key or desktop setup for group practice.",
-    "connectionSettings": "Open connection settings"
+    "connectionSettings": "Open connection settings",
+    "availableLink": "Practice Credits. Available {{amount}}",
+    "reserved": "{{available}} available. {{amount}} temporarily reserved for feedback in progress.",
+    "reservedQuote": "Some credits are reserved for feedback in progress. Check your balance before trying again.",
+    "noTopUp": "You don’t have enough available credits. Purchases are paused.",
+    "coverage": "How many responses can I practise?",
+    "coverageExplanation": "At the maximum charge, your available credits cover {{typed}} written responses or {{audio}} recordings. You may be able to practise more if a response costs less.",
+    "refreshBalance": "Refresh balance"
   }
 }

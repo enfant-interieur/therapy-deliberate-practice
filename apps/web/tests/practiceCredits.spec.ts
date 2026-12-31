@@ -101,6 +101,8 @@ const installCredits = async (
   let failNextFeedback = false;
 
   let currentBalance = balance;
+  let reserved = 0;
+  let unavailable = false;
   let currentPacks = packOffers;
   await page.route("**/api/v1/me/settings", async (route) => {
     if (route.request().method() === "PUT") {
@@ -112,10 +114,12 @@ const installCredits = async (
   });
   await page.route(/\/api\/v1\/me\/credits(?:\?|$)/, (route) => {
     calls.summary += 1;
+    if (unavailable)
+      return fulfillJson(route, { error: "Temporarily unavailable" }, 503);
     const order = new URL(route.request().url()).searchParams.get("order");
     return fulfillJson(route, {
       balanceMicros: currentBalance,
-      availableMicros: currentBalance,
+      availableMicros: Math.max(0, currentBalance - reserved),
       blocked: accountBlocked,
       testMode: true,
       rateVersion: CREDIT_RATE_VERSION,
@@ -273,6 +277,12 @@ const installCredits = async (
     },
     failCheckoutAfter: (delay: Promise<void>) => {
       nextCheckoutFailure = delay;
+    },
+    reserve: (amount: number) => {
+      reserved = amount;
+    },
+    failSummary: (fail: boolean) => {
+      unavailable = fail;
     },
     failNextAssessment: () => {
       failNextFeedback = true;
@@ -985,4 +995,140 @@ test("a personally funded learner keeps the ordinary practice action and never l
   expect(fixture.calls.practice).toHaveLength(1);
   expect(fixture.calls.practice[0].credit_consent).toBeUndefined();
   expect(fixture.calls.summary).toBe(0);
+});
+
+test("holds reduce available spending and a failed refresh removes cached checkout actions", async ({
+  page,
+}) => {
+  const fixture = await installCredits(page, "studio_credits", 700_000);
+  fixture.reserve(150_000);
+  await page.goto("/credits");
+  await expect(
+    page.getByRole("link", { name: "Practice Credits. Available 55" }),
+  ).toBeVisible();
+  await expect(
+    page.getByText(/55 available. 15 temporarily reserved/),
+  ).toBeVisible();
+  await page.getByText("How many responses can I practise?").click();
+  await expect(
+    page.getByText(/cover 2 written responses or 2 recordings/),
+  ).toBeVisible();
+  fixture.failSummary(true);
+  await page.getByRole("button", { name: "Refresh balance" }).click();
+  await expect(page.getByText("We couldn’t load your balance.")).toBeVisible();
+  await expect(page.getByRole("main")).toHaveCount(1);
+  await expect(
+    page.getByRole("button", { name: /Continue to payment/ }),
+  ).toHaveCount(0);
+  fixture.failSummary(false);
+  fixture.reserve(0);
+  await page.getByRole("button", { name: "Check again" }).click();
+  await expect(
+    page.getByRole("button", { name: /Continue to payment/ }),
+  ).toBeEnabled();
+  await expect(
+    page.getByRole("link", { name: "Practice Credits. Balance 70" }),
+  ).toBeVisible();
+  expect(fixture.calls.checkout).toHaveLength(0);
+});
+
+test("a hold or a paused store does not send the learner to buy more credits", async ({
+  page,
+}) => {
+  const fixture = await installCredits(page, "studio_credits", 700_000);
+  fixture.reserve(600_000);
+  await page.goto("/practice/credit-task?session=credit-session");
+  await expect(page.getByText(/Some credits are reserved/)).toBeVisible();
+  await expect(page.getByRole("link", { name: "Add credits" })).toHaveCount(0);
+  fixture.showOrder("paid", 50_000);
+  fixture.reserve(0);
+  fixture.setPackOffers([]);
+  await page.reload();
+  await expect(page.getByText(/Purchases are paused/)).toBeVisible();
+  await expect(page.getByRole("link", { name: "Add credits" })).toHaveCount(0);
+  expect(fixture.calls.practice).toHaveLength(0);
+});
+
+test("a failed wallet refetch requires refresh before retrying paid feedback", async ({
+  page,
+}) => {
+  const fixture = await installCredits(page, "studio_credits", 700_000);
+  fixture.failNextAssessment();
+  await page.goto("/practice/credit-task?session=credit-session");
+  await page.getByRole("radio", { name: /^Type/ }).check();
+  await page.getByLabel("Written response", { exact: true }).fill(answer);
+  const send = page.getByRole("button", { name: /Get feedback · up to/ });
+  await expect(send).toBeEnabled();
+  fixture.failSummary(true);
+  await send.click();
+  await expect(
+    page.getByText(/Studio Credits are temporarily unavailable/),
+  ).toBeVisible();
+  await expect(send).toBeDisabled();
+  expect(fixture.calls.practice).toHaveLength(1);
+  fixture.failSummary(false);
+  await page.getByRole("button", { name: "Check again", exact: true }).click();
+  await expect(send).toBeEnabled();
+  await expect(
+    page.getByLabel("Written response", { exact: true }),
+  ).toHaveValue(answer);
+});
+
+test("paid feedback survives denied local storage and a delayed balance failure", async ({
+  page,
+}) => {
+  const fixture = await installCredits(page, "studio_credits", 700_000);
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "localStorage", {
+      configurable: true,
+      get() {
+        throw new DOMException("storage unavailable", "SecurityError");
+      },
+    });
+  });
+  await page.goto("/practice/credit-task?session=credit-session");
+  await page.getByRole("radio", { name: /^Type/ }).check();
+  await page.getByLabel("Written response", { exact: true }).fill(answer);
+  await expect(
+    page.getByText(/browser couldn’t save this draft/),
+  ).toBeVisible();
+  fixture.failSummary(true);
+  await page.getByRole("button", { name: /Get feedback · up to/ }).click();
+  await expect(
+    page.getByText("Feedback saved. 1.48 credits used."),
+  ).toBeVisible();
+  await expect.poll(() => fixture.calls.summary).toBeGreaterThan(1);
+  expect(fixture.calls.practice).toHaveLength(1);
+  expect(fixture.calls.practice[0].transcript_text).toBe(answer);
+});
+
+test("a pending checkout cannot pull someone back from a different screen", async ({
+  page,
+}) => {
+  await installCredits(page, "studio_credits");
+  const started = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  let redirected = false;
+  await page.route("https://checkout.stripe.com/**", (route) => {
+    redirected = true;
+    return route.abort();
+  });
+  await page.route("**/api/v1/me/credits/checkout", async (route) => {
+    started.resolve();
+    await release.promise;
+    return fulfillJson(route, {
+      checkoutUrl: "https://checkout.stripe.com/c/pay/cs_test_late",
+    });
+  });
+  await page.goto("/credits");
+  await page.getByRole("button", { name: /Continue to payment/ }).click();
+  await started.promise;
+  await page.getByRole("link", { name: "Back to exercises" }).click();
+  await expect(page).toHaveURL(/\/$/);
+  const result = page.waitForResponse("**/api/v1/me/credits/checkout");
+  release.resolve();
+  await result;
+  await page.getByRole("searchbox").fill("reflect");
+  await expect(page).toHaveURL(/q=reflect/);
+  expect(redirected).toBe(false);
 });
