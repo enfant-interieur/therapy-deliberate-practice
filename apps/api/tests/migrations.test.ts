@@ -710,3 +710,45 @@ test("minigame claims bind one live attempt and failed switches preserve the act
     rmSync(directory, { recursive: true, force: true });
   }
 });
+
+test("0022 adds a private plan without disturbing users, settings, orders or spendable credits", () => {
+  const db = new Database(":memory:");
+  try {
+    for (const file of [
+      ...productionMigrations,
+      ...portMigrations,
+      "0020_studio_practice_credits.sql",
+      "0021_studio_credit_pack_grants.sql",
+    ])
+      db.exec(migrationSql(file));
+    db.exec(`
+    INSERT INTO users (id,email,display_name,bio,is_profile_public,created_at)
+    VALUES ('learner','learner@example.test','Test learner','Existing bio',1,123);
+    INSERT INTO user_settings (user_id,ai_mode,store_audio,created_at,updated_at)
+    VALUES ('learner','studio_credits',0,123,123);
+    INSERT INTO studio_credit_orders (id,user_id,ledger_mode,pack_id,principal_cents,granted_credits,return_origin,created_at,paid_at)
+    VALUES ('sample','learner','test','practice',1500,1300,'http://localhost',111,120);
+   `);
+    const snapshot = () =>
+      [
+        "users",
+        "user_settings",
+        "studio_credit_orders",
+        "studio_credit_balances",
+      ].map((table) => db.prepare("SELECT * FROM " + table).all());
+    const previous = snapshot();
+    assert.equal(previous[3].length, 1);
+    db.exec(migrationSql("0022_practice_plans.sql"));
+    assert.deepEqual(snapshot(), previous);
+    const save = db.prepare(
+      "INSERT INTO practice_plans(user_id,revision,portrait,weekly_goal,saved,queue) VALUES (?,1,?,5,'[]','[]')",
+    );
+    assert.throws(() => save.run("learner", 32));
+    assert.throws(() => save.run("missing", 1));
+    save.run("learner", 31);
+    assert.deepEqual(snapshot(), previous);
+    assert.deepEqual(db.pragma("foreign_key_check"), []);
+  } finally {
+    db.close();
+  }
+});

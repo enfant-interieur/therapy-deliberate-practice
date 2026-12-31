@@ -1,3 +1,4 @@
+import { attemptFeedback } from "./services/attemptFeedbackService";
 import { readPracticePlan, savePracticePlan } from "./services/practicePlanService";
 import { Hono, type Context } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
@@ -370,7 +371,7 @@ const validateOpenAiApiKey = async (
           ok: false,
           code: "models_unavailable",
           error:
-            "The OpenAI project is missing a model required by Therapy Studio.",
+            "The OpenAI project is missing a model required by Quoti Therapy.",
         };
       }
       return { ok: true };
@@ -1389,10 +1390,22 @@ export const createApiApp = ({
     const schema = z.object({
       mode: z.enum(["single_task", "mixed_set"]),
       task_id: z.string().optional(),
-      item_count: z.number().min(1).max(25),
+      item_count: z.number().int().min(1).max(25),
+      retry_attempt_id: z.string().min(1).max(160).optional(),
       difficulty: z.number().min(1).max(5).optional(),
     });
     const data = schema.parse(body);
+    if (
+      data.retry_attempt_id &&
+      (data.mode !== "single_task" ||
+        data.item_count !== 1 ||
+        data.difficulty != null)
+    ) {
+      return c.json(
+        { error: "Retry requires one prompt from a single exercise" },
+        400,
+      );
+    }
 
     const sessionId = nanoid();
     const createdAt = Date.now();
@@ -1406,7 +1419,15 @@ export const createApiApp = ({
     const attemptRows = await db
       .select({ task_id: attempts.task_id, example_id: attempts.example_id })
       .from(attempts)
-      .where(eq(attempts.user_id, user.id));
+      .where(
+        and(
+          eq(attempts.user_id, user.id),
+          data.retry_attempt_id
+            ? eq(attempts.id, data.retry_attempt_id)
+            : undefined,
+          data.retry_attempt_id ? isNotNull(attempts.completed_at) : undefined,
+        ),
+      );
     const attemptMap = attemptRows.reduce((map, row) => {
       const existing = map.get(row.task_id) ?? new Set<string>();
       existing.add(row.example_id);
@@ -1449,17 +1470,19 @@ export const createApiApp = ({
         (example) => !attemptedIds.has(example.id),
       );
       const pool = fresh.length >= data.item_count ? fresh : normalized;
-      const picked = pickExamplesForDifficulty(
-        pool,
-        targetDifficulty,
-        data.item_count,
-      );
-      picked.forEach((example, index) => {
+      const picked = data.retry_attempt_id
+        ? normalized.filter((example) => attemptedIds.has(example.id))
+        : pickExamplesForDifficulty(pool, targetDifficulty, data.item_count);
+      if (data.retry_attempt_id && !picked.length)
+        return c.json({ error: "Prompt unavailable" }, 404);
+      picked.forEach((example) => {
         selectedItems.push({
           session_item_id: nanoid(),
           task_id: task.id,
           example_id: example.id,
-          target_difficulty: targetDifficulty,
+          target_difficulty: data.retry_attempt_id
+            ? example.difficulty
+            : targetDifficulty,
           patient_text: example.patient_text,
         });
       });
@@ -1913,6 +1936,14 @@ export const createApiApp = ({
   app.use("/api/v1/admin/*", adminAuth);
 
   app.use("/api/v1/me/*", userAuth);
+  app.get("/api/v1/me/attempts/:id/feedback", async (c) => {
+    const owner = c.get("user").id;
+    if (c.req.header("X-Practice-Owner") !== owner)
+      return c.json({ error: "Account changed" }, 403);
+    const feedback = await attemptFeedback(db, owner, c.req.param("id"));
+    if (!feedback) return c.json({ error: "Feedback unavailable" }, 404);
+    return c.json(feedback);
+  });
   app.get("/api/v1/me/practice-plan", async (c) => {
     c.header("Cache-Control", "private, no-store");
     const owner = c.get("user").id;

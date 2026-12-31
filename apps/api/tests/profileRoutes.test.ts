@@ -15,6 +15,7 @@ import {
   users,
   tasks,
   taskExamples,
+  taskCriteria,
   attempts,
   minigameSessions,
 } from "../src/db/schema";
@@ -334,6 +335,110 @@ test("profile routes enforce ownership and validation and persist a save across 
         /private-session|private cue|private reply|unpublished|@example/,
       );
     }
+    await db
+      .insert(taskCriteria)
+      .values({
+        id: "listen",
+        task_id: "shared",
+        label: "Listen",
+        description: "Listen for emotion",
+        sort_order: 1,
+      });
+    await db
+      .update(attempts)
+      .set({
+        evaluation: {
+          transcript: { text: "private reply" },
+          criterion_scores: [
+            {
+              criterion_id: "listen",
+              score: 2,
+              rationale_short: "A short reflection",
+              evidence_quotes: ["private quote"],
+            },
+            {
+              criterion_id: "retired",
+              score: 4,
+              rationale_short: "retired material",
+            },
+          ],
+        },
+      })
+      .where(eq(attempts.id, "shared"));
+    const details = "/api/v1/me/attempts/shared/feedback";
+    assert.equal((await app.request(details)).status, 401);
+    assert.equal(
+      (
+        await app.request(details, {
+          headers: { ...viewer, "X-Practice-Owner": "other-user" },
+        })
+      ).status,
+      404,
+    );
+    assert.equal(
+      (
+        await app.request("/api/v1/me/attempts/unpublished/feedback", {
+          headers: planHeaders,
+        })
+      ).status,
+      404,
+    );
+    const feedback = await app.request(details, { headers: planHeaders });
+    assert.match(feedback.headers.get("cache-control") ?? "", /no-store/);
+    assert.deepEqual(await feedback.json(), {
+      id: "shared",
+      exampleId: "shared",
+      taskId: "shared",
+      criteria: [
+        {
+          id: "listen",
+          label: "Listen",
+          score: 2,
+          rationale: "A short reflection",
+        },
+      ],
+    });
+    const retry = (
+      headers: typeof ownerHeaders,
+      payload: Record<string, unknown> = {},
+    ) =>
+      app.request("/api/v1/sessions/start", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          task_id: "shared",
+          mode: "single_task",
+          item_count: 1,
+          retry_attempt_id: "shared",
+          ...payload,
+        }),
+      });
+    assert.equal((await retry(viewer)).status, 404);
+    assert.equal(
+      (await retry(ownerHeaders, { retry_attempt_id: "local" })).status,
+      404,
+    );
+    assert.equal(
+      (
+        await retry(ownerHeaders, {
+          retry_attempt_id: "unpublished",
+          task_id: "unpublished",
+        })
+      ).status,
+      404,
+    );
+    assert.equal((await retry(ownerHeaders, { item_count: 2 })).status, 400);
+    assert.equal(
+      (await retry(ownerHeaders, { mode: "mixed_set" })).status,
+      400,
+    );
+    const repeated = await retry(ownerHeaders);
+    assert.equal(repeated.status, 200);
+    const items = (await repeated.json()).items;
+    assert.equal(items.length, 1);
+    assert.equal(items[0].example_id, "shared");
+    assert.equal(items[0].target_difficulty, 3);
+    assert.equal((await db.select().from(attempts)).length, 3);
     await db
       .update(tasks)
       .set({ is_published: false })
