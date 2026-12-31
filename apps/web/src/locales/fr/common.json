@@ -467,7 +467,7 @@
   "profile": {
     "tagline": "Votre profil",
     "title": "Aperçu du compte",
-    "subtitle": "Gérez votre identité et consultez l'état du compte en un seul endroit.",
+    "subtitle": "Choisissez votre avatar et ce que vous souhaitez partager avec les autres.",
     "loading": "Chargement du profil...",
     "error": "Impossible de charger votre profil. Réessayez.",
     "identity": "Identité",
@@ -482,7 +482,7 @@
     "actionsSubtitle": "Déconnectez-vous sur les appareils partagés ou lorsque vous avez terminé la pratique.",
     "logout": "Se déconnecter",
     "profileTitle": "Détails du profil",
-    "profileSubtitle": "Choisissez le nom et la courte bio visibles par les autres joueurs.",
+    "profileSubtitle": "Votre nom et votre présentation apparaissent sur votre profil si vous le rendez public.",
     "displayNameLabel": "Nom affiché",
     "displayNamePlaceholder": "Saisissez votre nom affiché",
     "bioLabel": "Bio courte",
@@ -507,49 +507,56 @@
       "unsaved": "Enregistrez votre profil pour modifier sa visibilité."
     },
     "insights": {
-      "title": "Analyse de performance",
-      "subtitle": "Vos tendances personnalisées entre pratique guidée et minijeux hébergés.",
-      "empty": "Terminez une séance de pratique pour débloquer les analyses.",
+      "title": "Vos progrès",
+      "subtitle": "Suivez l’évolution de votre pratique.",
+      "empty": "Terminez un exercice pour suivre vos progrès ici.",
       "dataBadge": "Données",
       "summary": {
         "averageScore": "Score moyen",
-        "averageScoreHelper": "Dernières tentatives",
+        "averageScoreHelper": "Réponses évaluées",
         "practiceMinutes": "Minutes de pratique",
         "practiceMinutesHelper": "Temps investi",
         "sessions": "Sessions",
-        "sessionsHelper": "{{count}} tentatives",
+        "sessionsHelper": "{{count}} essais",
         "streak": "Série",
         "streakValue": "{{days}} jours",
-        "streakHelper": "Meilleure série : {{days}} j"
+        "streakHelper": "Record de {{days}} jours",
+        "streakValue_one": "{{days}} jour",
+        "streakHelper_one": "Record de {{days}} jour",
+        "sessionsHelper_one": "{{count}} essai"
       },
       "timeline": {
         "title": "Courbe du score moyen",
-        "subtitle": "Vue hebdomadaire",
+        "subtitle": "Jusqu’à 12 semaines de pratique, à partir du lundi (UTC)",
         "empty": "Pas encore de chronologie.",
-        "tooltip": "{{count}} tentatives"
+        "tooltip": "{{count}} tentatives",
+        "tooltip_one": "{{count}} essai"
       },
       "difficulty": {
         "title": "Répartition des difficultés",
         "subtitle": "Part des tentatives",
         "empty": "Aucune donnée de difficulté.",
         "tooltip": "{{count}} tentatives · Moy. {{score}} / 4",
-        "sliceLabel": "Difficulté {{level}}"
+        "sliceLabel": "Difficulté {{level}}",
+        "tooltip_one": "{{count}} essai · Moy. {{score}} / 4"
       },
       "skill": {
         "title": "Domaines de compétence",
         "subtitle": "Score moyen",
         "empty": "Aucun signal par compétence.",
-        "tooltip": "{{count}} tentatives · Moy. {{score}} / 4"
+        "tooltip": "{{count}} tentatives · Moy. {{score}} / 4",
+        "tooltip_one": "{{count}} essai · Moy. {{score}} / 4"
       },
       "tags": {
         "title": "Tags",
         "subtitle": "Score moyen",
         "empty": "Aucun signal par tag.",
-        "tooltip": "{{count}} tentatives · Moy. {{score}} / 4"
+        "tooltip": "{{count}} tentatives · Moy. {{score}} / 4",
+        "tooltip_one": "{{count}} essai · Moy. {{score}} / 4"
       },
       "practiceCard": {
         "title": "Résumé de pratique",
-        "totalAttempts": "Tentatives totales",
+        "totalAttempts": "Réponses évaluées",
         "averageSession": "Session moyenne",
         "currentStreak": "Série en cours",
         "bestStreak": "Meilleure série"
@@ -563,7 +570,8 @@
         "recentTitle": "Sessions récentes",
         "recentMeta": "{{rounds}} manches · {{players}} joueurs · {{minutes}} min"
       },
-      "minigameEmpty": "Animez un minijeu pour voir ces métriques."
+      "minigameEmpty": "Animez un minijeu pour voir ces métriques.",
+      "window": "Ces statistiques couvrent jusqu’à 2 000 réponses évaluées, 1 000 séances et 200 parties organisées, en commençant par les plus récentes. Les séries et graphiques suivent l’heure UTC."
     }
   },
   "publicProfile": {
@@ -591,44 +599,51 @@
       "joinedHint": "Première pratique enregistrée"
     },
     "insights": {
-      "title": "Analyse publique",
+      "title": "Progrès de la pratique",
       "subtitle": "Seuls les retours vérifiés sur des exercices publiés sont inclus. Les réponses privées et les parties sont exclues.",
       "empty": "Pas encore de résultats vérifiés à afficher.",
       "summary": {
         "averageScore": "Score moyen",
-        "averageScoreHelper": "Dernières tentatives",
+        "averageScoreHelper": "Essais vérifiés",
         "practiceMinutes": "Minutes de pratique",
         "practiceMinutesHelper": "Durée estimée",
         "sessions": "Sessions",
         "sessionsHelper": "{{count}} tentatives",
         "streak": "Série active",
         "streakValue": "{{days}} jours",
-        "streakHelper": "Pic {{days}} j"
+        "streakHelper": "Pic {{days}} j",
+        "streakValue_one": "{{days}} jour",
+        "streakHelper_one": "Record de {{days}} jour",
+        "sessionsHelper_one": "{{count}} essai"
       },
       "timeline": {
         "title": "Progression du score",
-        "subtitle": "Vue hebdomadaire",
+        "subtitle": "Jusqu’à 12 semaines de pratique, à partir du lundi (UTC)",
         "empty": "Pas encore de chronologie.",
-        "tooltip": "{{count}} tentatives"
+        "tooltip": "{{count}} tentatives",
+        "tooltip_one": "{{count}} essai"
       },
       "difficulty": {
         "title": "Mix de difficultés",
         "subtitle": "Part des tentatives",
         "empty": "Aucune donnée de difficulté.",
         "tooltip": "{{count}} tentatives · Moy. {{score}} / 4",
-        "sliceLabel": "Difficulté {{level}}"
+        "sliceLabel": "Difficulté {{level}}",
+        "tooltip_one": "{{count}} essai · Moy. {{score}} / 4"
       },
       "skill": {
         "title": "Domaines",
         "subtitle": "Score moyen",
         "empty": "Pas de signal de compétence.",
-        "tooltip": "{{count}} tentatives · Moy. {{score}} / 4"
+        "tooltip": "{{count}} tentatives · Moy. {{score}} / 4",
+        "tooltip_one": "{{count}} essai · Moy. {{score}} / 4"
       },
       "tags": {
         "title": "Tags",
         "subtitle": "Score moyen",
         "empty": "Pas de signal de tag.",
-        "tooltip": "{{count}} tentatives · Moy. {{score}} / 4"
+        "tooltip": "{{count}} tentatives · Moy. {{score}} / 4",
+        "tooltip_one": "{{count}} essai · Moy. {{score}} / 4"
       },
       "practiceCard": {
         "title": "Résumé de pratique",
@@ -646,13 +661,14 @@
         "recentTitle": "Salles récentes",
         "recentMeta": "{{rounds}} manches · {{players}} joueurs · {{minutes}} min"
       },
-      "minigameEmpty": "Aucun minijeu public pour l'instant."
+      "minigameEmpty": "Aucun minijeu public pour l'instant.",
+      "window": "Les graphiques et les séries suivent l’heure UTC et portent sur les 2 000 dernières réponses vérifiées à des exercices publiés, au maximum."
     }
   },
   "settings": {
     "tagline": "Préférences",
     "title": "Paramètres de pratique",
-    "subtitle": "Ajustez votre pile IA, vos paramètres de confidentialité et vos identifiants OpenAI pour une pratique optimale.",
+    "subtitle": "Choisissez comment recevoir vos retours, gérez votre connexion et réglez la confidentialité.",
     "loading": "Chargement des paramètres...",
     "error": "Impossible de charger vos paramètres. Réessayez.",
     "aiMode": {
@@ -2427,5 +2443,9 @@
     "filter": "Filtrer par exercice",
     "all": "Tous les exercices",
     "sessionMissing": "Cette séance n’est pas disponible."
+  },
+  "insights": {
+    "selectWeek": "Choisir une semaine de pratique",
+    "weekHint": "Sélectionnez un point pour voir la semaine. Les pointillés indiquent une interruption entre deux semaines de pratique."
   }
 }

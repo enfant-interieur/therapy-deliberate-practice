@@ -8,16 +8,17 @@ import {
   useGetPersonalProfileQuery,
   useUpdateMeProfileMutation,
 } from "../store/api";
-import {
-  ProfileInsightsSection,
-  type ProfileInsightsCopy,
-} from "../components/profile/ProfileInsightsSection";
+import { ProfileInsightsSection } from "../components/profile/ProfileInsightsSection";
 
 export const ProfilePage = () => {
   const { t } = useTranslation();
   const { data, isLoading, isError } = useGetMeQuery();
-  const { currentData: analyticsResponse, isFetching: isInsightsLoading } =
-    useGetPersonalProfileQuery(data?.id ?? "", { skip: !data?.id });
+  const {
+    currentData: analyticsResponse,
+    isFetching: isInsightsLoading,
+    isError: insightsError,
+    refetch: refreshInsights,
+  } = useGetPersonalProfileQuery(data?.id ?? "", { skip: !data?.id });
   const [updateProfile, updateState] = useUpdateMeProfileMutation();
   const [displayName, setDisplayName] = useState("");
   const [bio, setBio] = useState("");
@@ -101,79 +102,6 @@ export const ProfilePage = () => {
     ? t("profile.privacy.toggleOn")
     : t("profile.privacy.toggleOff");
 
-  const insightsCopy = useMemo<ProfileInsightsCopy>(
-    () => ({
-      summary: {
-        averageScoreLabel: t("profile.insights.summary.averageScore"),
-        averageScoreHelper: t("profile.insights.summary.averageScoreHelper"),
-        practiceMinutesLabel: t("profile.insights.summary.practiceMinutes"),
-        practiceMinutesHelper: t(
-          "profile.insights.summary.practiceMinutesHelper",
-        ),
-        sessionsLabel: t("profile.insights.summary.sessions"),
-        sessionsHelper: (count) =>
-          t("profile.insights.summary.sessionsHelper", { count }),
-        streakLabel: t("profile.insights.summary.streak"),
-        streakValue: (days) =>
-          t("profile.insights.summary.streakValue", { days }),
-        streakHelper: (days) =>
-          t("profile.insights.summary.streakHelper", { days }),
-      },
-      timeline: {
-        title: t("profile.insights.timeline.title"),
-        subtitle: t("profile.insights.timeline.subtitle"),
-        empty: t("profile.insights.timeline.empty"),
-        tooltip: (count) => t("profile.insights.timeline.tooltip", { count }),
-      },
-      difficulty: {
-        title: t("profile.insights.difficulty.title"),
-        subtitle: t("profile.insights.difficulty.subtitle"),
-        empty: t("profile.insights.difficulty.empty"),
-        label: (level) =>
-          t("profile.insights.difficulty.sliceLabel", { level }),
-        tooltip: (count, score) =>
-          t("profile.insights.difficulty.tooltip", { count, score }),
-      },
-      skill: {
-        title: t("profile.insights.skill.title"),
-        subtitle: t("profile.insights.skill.subtitle"),
-        empty: t("profile.insights.skill.empty"),
-        tooltip: (count, score) =>
-          t("profile.insights.skill.tooltip", { count, score }),
-      },
-      tags: {
-        title: t("profile.insights.tags.title"),
-        subtitle: t("profile.insights.tags.subtitle"),
-        empty: t("profile.insights.tags.empty"),
-        tooltip: (count, score) =>
-          t("profile.insights.tags.tooltip", { count, score }),
-      },
-      practice: {
-        title: t("profile.insights.practiceCard.title"),
-        totalAttempts: t("profile.insights.practiceCard.totalAttempts"),
-        averageSession: t("profile.insights.practiceCard.averageSession"),
-        currentStreak: t("profile.insights.practiceCard.currentStreak"),
-        bestStreak: t("profile.insights.practiceCard.bestStreak"),
-      },
-      minigame: {
-        title: t("profile.insights.minigame.title"),
-        sessionsHosted: t("profile.insights.minigame.sessionsHosted"),
-        roundsCompleted: t("profile.insights.minigame.roundsCompleted"),
-        players: t("profile.insights.minigame.players"),
-        avgRounds: t("profile.insights.minigame.avgRounds"),
-        recentTitle: t("profile.insights.minigame.recentTitle"),
-        recentMeta: (rounds, players, minutes) =>
-          t("profile.insights.minigame.recentMeta", {
-            rounds,
-            players,
-            minutes,
-          }),
-      },
-      minigameEmpty: t("profile.insights.minigameEmpty"),
-    }),
-    [t],
-  );
-
   return (
     <div className="space-y-8">
       <section className="studio-hero">
@@ -186,7 +114,7 @@ export const ProfilePage = () => {
         <p className="mt-3 text-sm text-slate-300">{t("profile.subtitle")}</p>
       </section>
       {data && <PortraitPicker current={data.portrait} />}
-      <section className="rounded-3xl border border-white/10 bg-slate-900/40 p-8">
+      <section className="studio-card p-5 sm:p-8">
         {isLoading && (
           <p className="text-sm text-slate-400">{t("profile.loading")}</p>
         )}
@@ -229,7 +157,7 @@ export const ProfilePage = () => {
           </div>
         )}
       </section>
-      <section className="rounded-3xl border border-white/10 bg-slate-900/40 p-8">
+      <section className="studio-card p-5 sm:p-8">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h3 className="text-lg font-semibold">
@@ -323,7 +251,7 @@ export const ProfilePage = () => {
                   {t("profile.privacy.linkLabel")}
                 </p>
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-                  <div className="flex-1 rounded-2xl border border-white/10 bg-slate-950/60 px-4 py-3 text-sm text-white">
+                  <div className="min-w-0 flex-1 break-all rounded-2xl border border-white/10 bg-slate-950/60 px-4 py-3 text-sm text-white">
                     {publicProfileUrl}
                   </div>
                   <button
@@ -351,7 +279,7 @@ export const ProfilePage = () => {
           </div>
           <div className="flex flex-wrap items-center gap-4 md:col-span-2">
             <button
-              className="rounded-full border border-white/10 px-6 py-2 text-sm font-semibold text-slate-200 transition hover:border-white/20"
+              className="studio-primary"
               type="submit"
               disabled={updateState.isLoading}
             >
@@ -369,14 +297,12 @@ export const ProfilePage = () => {
       </section>
       <AccountSecurity />
       <ProfileInsightsSection
-        heading={t("profile.insights.title")}
-        description={t("profile.insights.subtitle")}
-        emptyLabel={t("profile.insights.empty")}
         insights={analyticsResponse?.profile.insights}
         loading={isInsightsLoading}
-        copy={insightsCopy}
+        failed={insightsError}
+        retry={() => void refreshInsights()}
       />
-      <section className="rounded-3xl border border-white/10 bg-slate-900/40 p-8">
+      <section className="studio-card p-5 sm:p-8">
         <h3 className="text-lg font-semibold">{t("profile.actionsTitle")}</h3>
         <p className="mt-2 text-sm text-slate-300">
           {t("profile.actionsSubtitle")}

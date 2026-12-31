@@ -657,3 +657,139 @@ test("starting from the plan opens one fresh session if the most recent one is f
   await expect(page.getByText("A fresh prompt.").first()).toBeVisible();
   expect(starts).toBe(1);
 });
+
+const insights = {
+  score_trend: [2, 2.5, 3, 1.75, 2.75, 3, 3.1, 2.9, 3.4, 3.25, 3.65, 3.7].map(
+    (average_score, i) => ({
+      period_start: Date.UTC(2026, 8, 28 + (i + (i >= 4 ? 2 : 0)) * 7),
+      period_end: Date.UTC(2026, 8, 28 + (i + (i >= 4 ? 2 : 0) + 1) * 7),
+      average_score,
+      attempts: i + 1,
+    }),
+  ),
+  skill_domain_breakdown: [
+    "Common factors",
+    "Systemic therapy",
+    "Schema therapy and empathic confrontation",
+    "Acceptance and commitment therapy",
+  ].map((label, i) => ({
+    label,
+    attempts: [30, 26, 17, 5][i],
+    average_score: 3.68 - i / 3,
+  })),
+  tag_breakdown: [
+    "Alliance",
+    "Feedback",
+    "Reflection",
+    "Containment",
+    "Escalation",
+  ].map((label, i) => ({
+    label,
+    attempts: 6 + i,
+    average_score: 2.1 + i * 0.3,
+  })),
+  difficulty_mix: [6, 15, 31, 16, 10].map((attempts, i) => ({
+    difficulty: i + 1,
+    attempts,
+    average_score: 3.4 - i * 0.2,
+  })),
+  practice_summary: {
+    total_attempts: 78,
+    total_minutes: 162,
+    sessions: 20,
+    average_session_minutes: 8.1,
+    average_attempt_score: 3.12,
+    current_streak_days: 1,
+    best_streak_days: 6,
+  },
+  minigame_summary: {
+    sessions_hosted: 1,
+    rounds_logged: 2,
+    completed_rounds: 2,
+    players_hosted: 3,
+    average_rounds_per_session: 2,
+    recent_sessions: [
+      {
+        session_id: "game-1",
+        started_at: Date.UTC(2026, 10, 4),
+        ended_at: Date.UTC(2026, 10, 4) + 360000,
+        duration_minutes: 6,
+        rounds: 2,
+        players: 3,
+      },
+    ],
+  },
+};
+test("personal progress recovers in place and weekly details work with keyboard and pointer on narrow screens", async ({
+  page,
+}) => {
+  await account(page);
+  await page.setViewportSize({ width: 360, height: 760 });
+  let requests = 0;
+  await page.route("**/api/v1/profiles/user-1?view=personal", (route) =>
+    ++requests === 1
+      ? fulfillJson(route, { error: "temporarily_unavailable" }, 503)
+      : fulfillJson(route, { profile: { id: "user-1", insights } }),
+  );
+  await page.goto("/profile");
+  const panel = page.locator(".profile-insights");
+  await expect(panel.getByRole("alert")).toContainText(
+    "Progress couldn’t load",
+  );
+  await panel.getByRole("button", { name: "Try again" }).click();
+  const weeks = page
+    .getByRole("radiogroup", { name: "Choose a practice week" })
+    .getByRole("radio");
+  await expect(weeks).toHaveCount(12);
+  await expect(weeks.last()).toBeChecked();
+  await expect(panel.locator("line[stroke-dasharray]")).toHaveCount(1);
+  await weeks.last().press("ArrowLeft");
+  await expect(weeks.nth(10)).toBeChecked();
+  await expect(panel.locator(".trend-caption")).toContainText("3.65 / 4");
+  await weeks.first().click();
+  await expect(weeks.first()).toBeChecked();
+  await expect(weeks.first()).toHaveAccessibleName(
+    /Sep 28, 2026, 2.0 \/ 4, 1 attempt$/,
+  );
+  await expect(panel.locator(".difficulty-list li")).toHaveCount(5);
+  await expect(panel.locator(".recent-games")).toBeVisible();
+  await noOverflow(page);
+  await expectNoSeriousAccessibilityViolations(page);
+  expect(requests).toBe(2);
+});
+test("public French progress wraps long labels and never includes a learner's hosted games", async ({
+  page,
+}) => {
+  await account(page);
+  await page.setViewportSize({ width: 320, height: 728 });
+  await page.addInitScript(() => localStorage.setItem("i18nextLng", "fr"));
+  const label = "Communication".repeat(5);
+  await page.route("**/api/v1/profiles/public", (route) =>
+    fulfillJson(route, {
+      profile: {
+        id: "public",
+        display_name: "Mara Dupont",
+        portrait: 0,
+        bio: "Écoute.",
+        created_at: "2026-10-15T00:00:00.000Z",
+        stats: {
+          average_score: 3.12,
+          tasks_played: 8,
+          last_active_at: "2026-11-02T17:20:00.000Z",
+        },
+        insights: {
+          ...insights,
+          skill_domain_breakdown: [{ label, attempts: 3, average_score: 3.18 }],
+        },
+      },
+    }),
+  );
+  await page.goto("/profiles/public");
+  const panel = page.locator(".profile-insights");
+  await expect(panel.locator(".progress-summary")).toContainText("3,12 / 4");
+  await expect(panel.getByText(label)).toBeVisible();
+  await expect(panel.locator(".recent-games")).toHaveCount(0);
+  await expect(panel.getByRole("radio").last()).toBeChecked();
+  await noOverflow(page);
+  await expectNoSeriousAccessibilityViolations(page);
+});

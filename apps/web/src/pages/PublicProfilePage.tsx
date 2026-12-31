@@ -2,10 +2,7 @@ import { Portrait } from "../components/quoti/Portrait";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router-dom";
-import {
-  ProfileInsightsSection,
-  type ProfileInsightsCopy,
-} from "../components/profile/ProfileInsightsSection";
+import { ProfileInsightsSection } from "../components/profile/ProfileInsightsSection";
 import { useGetPublicProfileQuery } from "../store/api";
 import { formatDateTime, formatScore } from "../utils/scoreFormatters";
 
@@ -60,84 +57,6 @@ export const PublicProfilePage = () => {
   }, [profile?.stats.last_active_at, i18n.resolvedLanguage]);
 
   const initials = profile ? buildInitials(profile.display_name) : "?";
-
-  const insightsCopy = useMemo<ProfileInsightsCopy>(
-    () => ({
-      summary: {
-        averageScoreLabel: t("publicProfile.insights.summary.averageScore"),
-        averageScoreHelper: t(
-          "publicProfile.insights.summary.averageScoreHelper",
-        ),
-        practiceMinutesLabel: t(
-          "publicProfile.insights.summary.practiceMinutes",
-        ),
-        practiceMinutesHelper: t(
-          "publicProfile.insights.summary.practiceMinutesHelper",
-        ),
-        sessionsLabel: t("publicProfile.insights.summary.sessions"),
-        sessionsHelper: (count) =>
-          t("publicProfile.insights.summary.sessionsHelper", { count }),
-        streakLabel: t("publicProfile.insights.summary.streak"),
-        streakValue: (days) =>
-          t("publicProfile.insights.summary.streakValue", { days }),
-        streakHelper: (days) =>
-          t("publicProfile.insights.summary.streakHelper", { days }),
-      },
-      timeline: {
-        title: t("publicProfile.insights.timeline.title"),
-        subtitle: t("publicProfile.insights.timeline.subtitle"),
-        empty: t("publicProfile.insights.timeline.empty"),
-        tooltip: (count) =>
-          t("publicProfile.insights.timeline.tooltip", { count }),
-      },
-      difficulty: {
-        title: t("publicProfile.insights.difficulty.title"),
-        subtitle: t("publicProfile.insights.difficulty.subtitle"),
-        empty: t("publicProfile.insights.difficulty.empty"),
-        label: (level) =>
-          t("publicProfile.insights.difficulty.sliceLabel", { level }),
-        tooltip: (count, score) =>
-          t("publicProfile.insights.difficulty.tooltip", { count, score }),
-      },
-      skill: {
-        title: t("publicProfile.insights.skill.title"),
-        subtitle: t("publicProfile.insights.skill.subtitle"),
-        empty: t("publicProfile.insights.skill.empty"),
-        tooltip: (count, score) =>
-          t("publicProfile.insights.skill.tooltip", { count, score }),
-      },
-      tags: {
-        title: t("publicProfile.insights.tags.title"),
-        subtitle: t("publicProfile.insights.tags.subtitle"),
-        empty: t("publicProfile.insights.tags.empty"),
-        tooltip: (count, score) =>
-          t("publicProfile.insights.tags.tooltip", { count, score }),
-      },
-      practice: {
-        title: t("publicProfile.insights.practiceCard.title"),
-        totalAttempts: t("publicProfile.insights.practiceCard.totalAttempts"),
-        averageSession: t("publicProfile.insights.practiceCard.averageSession"),
-        currentStreak: t("publicProfile.insights.practiceCard.currentStreak"),
-        bestStreak: t("publicProfile.insights.practiceCard.bestStreak"),
-      },
-      minigame: {
-        title: t("publicProfile.insights.minigame.title"),
-        sessionsHosted: t("publicProfile.insights.minigame.sessionsHosted"),
-        roundsCompleted: t("publicProfile.insights.minigame.roundsCompleted"),
-        players: t("publicProfile.insights.minigame.players"),
-        avgRounds: t("publicProfile.insights.minigame.avgRounds"),
-        recentTitle: t("publicProfile.insights.minigame.recentTitle"),
-        recentMeta: (rounds, players, minutes) =>
-          t("publicProfile.insights.minigame.recentMeta", {
-            rounds,
-            players,
-            minutes,
-          }),
-      },
-      minigameEmpty: t("publicProfile.insights.minigameEmpty"),
-    }),
-    [t],
-  );
 
   return (
     <div className="space-y-8">
@@ -265,13 +184,10 @@ export const PublicProfilePage = () => {
 
       {profile && (
         <ProfileInsightsSection
-          heading={t("publicProfile.insights.title")}
-          description={t("publicProfile.insights.subtitle")}
-          emptyLabel={t("publicProfile.insights.empty")}
+          key={profileId}
           shared
           insights={profile.insights}
           loading={isLoading}
-          copy={insightsCopy}
         />
       )}
     </div>

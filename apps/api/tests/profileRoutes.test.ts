@@ -21,6 +21,26 @@ import {
 } from "../src/db/schema";
 import { createSqliteDb } from "../src/db/sqlite";
 import { resolveEnv } from "../src/env";
+import { computeStreaks } from "../src/services/profileInsightsService";
+
+test("active streaks count distinct UTC days and expire after a missed day without losing the best streak", () => {
+  const day = 86_400_000;
+  const today = Date.UTC(2026, 11, 31);
+  const recent = [today - 1, today - 2 * day, today - day, today - 3 * day];
+  assert.deepEqual(computeStreaks([], today), { best: 0, current: 0 });
+  assert.deepEqual(computeStreaks(recent, today + day - 1), {
+    best: 3,
+    current: 3,
+  });
+  assert.deepEqual(computeStreaks(recent, today + day), {
+    best: 3,
+    current: 0,
+  });
+  assert.deepEqual(
+    computeStreaks([...recent, today + day, today + 5 * day], today + day),
+    { best: 3, current: 1 },
+  );
+});
 
 const authHeaders = async (
   db: Parameters<typeof createManagedSessionHeaders>[0],
@@ -299,12 +319,25 @@ test("profile routes enforce ownership and validation and persist a save across 
       settings: {},
       created_at: now,
     });
+    await db.insert(minigameSessions).values(
+      Array.from({ length: 200 }, (_, i) => ({
+        id: "private-session-" + i,
+        user_id: "profile-owner",
+        game_type: "ffa" as const,
+        visibility_mode: "private" as const,
+        task_selection: {},
+        settings: {},
+        created_at: now - i - 1,
+      })),
+    );
     const personal = await app.request(path + "?view=personal", {
       headers: ownerHeaders,
     });
     assert.equal(personal.status, 200);
     const ownerInsights = (await personal.json()).profile.insights;
     assert.equal(ownerInsights.practice_summary.total_attempts, 3);
+    assert.equal(ownerInsights.minigame_summary.sessions_hosted, 200);
+    assert.equal(ownerInsights.minigame_summary.recent_sessions.length, 4);
     assert.equal(
       ownerInsights.minigame_summary.recent_sessions[0].session_id,
       "private-session",

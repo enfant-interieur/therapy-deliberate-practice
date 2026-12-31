@@ -1,0 +1,290 @@
+.profile-insights {
+  --chart-teal: #227970;
+  --chart-ochre: #966018;
+  --chart-coral: #b94556;
+  --chart-blue: #4a63b1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.3rem;
+  font-size: 0.92rem;
+  font-variant-numeric: tabular-nums;
+}
+:root[data-theme="night"] .profile-insights {
+  --chart-teal: #87d9c9;
+  --chart-ochre: #f2c07a;
+  --chart-coral: #ff9d97;
+  --chart-blue: #9cb8ff;
+}
+.profile-insights > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.4rem;
+}
+.profile-insights > header img {
+  border-radius: 1.25rem;
+  width: clamp(5rem, 14vw, 9rem);
+}
+.profile-insights h2 {
+  font: 560 clamp(1.8rem, 3.5vw, 2.55rem)/1.12 var(--qt-display);
+  letter-spacing: -0.03em;
+}
+.profile-insights h3 {
+  font: 560 1.48rem/1.15 var(--qt-display);
+  letter-spacing: -0.022em;
+}
+.profile-insights p,
+.profile-insights small,
+.profile-insights dt,
+.progress-summary dd + dd {
+  color: var(--studio-muted);
+}
+.profile-insights small,
+.progress-summary dd + dd {
+  font-size: 0.81rem;
+}
+.profile-insights header p,
+.insight-panel > p {
+  margin-top: 0.4rem;
+  line-height: 1.5;
+}
+.progress-summary,
+.progress-panels {
+  display: grid;
+  gap: 1.15rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.progress-summary {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.progress-summary > div,
+.insight-panel {
+  border: 1px solid var(--studio-line);
+  border-radius: 1.3rem;
+  padding: clamp(1.05rem, 2.3vw, 1.75rem);
+  background: var(--studio-surface);
+}
+.progress-summary > div {
+  background: var(--qt-tint-bg);
+  border: none;
+}
+.progress-summary dt {
+  font-size: 0.86rem;
+  font-weight: 550;
+}
+.progress-summary dd:first-of-type {
+  font: 560 clamp(1.65rem, 2.4vw, 2.2rem)/1.18 var(--qt-display);
+  margin: 0.54rem 0 0.2rem;
+  letter-spacing: -0.03em;
+}
+.progress-panels > section {
+  container-type: inline-size;
+  min-width: 0;
+}
+.progress-facts,
+.difficulty-list,
+.skill-bars,
+.progress-trend,
+.difficulty-figure {
+  margin-top: 1.35rem;
+}
+.progress-facts > div,
+.skill-bars li > div:first-child,
+.trend-caption,
+.trend-dates {
+  display: flex;
+  gap: 0.4rem 0.8rem;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.progress-facts > div {
+  padding-block: 0.55rem;
+  border-top: 1px solid var(--studio-line);
+}
+.progress-facts dd {
+  font-weight: 630;
+}
+.recent-games summary {
+  min-height: 44px;
+  color: var(--studio-accent);
+  cursor: pointer;
+  padding-block: 0.6rem;
+  font-weight: 590;
+}
+.recent-games > div {
+  padding-block: 0.5rem;
+  font-size: 0.83rem;
+}
+.trend-caption {
+  min-height: 3.2rem;
+}
+.trend-caption > strong {
+  font: 560 1.6rem/1.15 var(--qt-display);
+  letter-spacing: -0.02em;
+  color: var(--studio-accent);
+}
+.trend-plot {
+  display: grid;
+  grid-template-columns: 1.65rem minmax(0, 1fr);
+  height: 10rem;
+  margin: 1.45rem 0 1.2rem;
+}
+.trend-plot .trend-axis {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  margin-block: -0.65em;
+  line-height: 1.3;
+  font-size: 0.78rem;
+  color: var(--studio-muted);
+}
+.trend-chart {
+  position: relative;
+  display: flex;
+  isolation: isolate;
+}
+.trend-chart svg {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+.trend-chart label {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+}
+.trend-chart input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.trend-chart label > span {
+  width: 0.78rem;
+  aspect-ratio: 1;
+  background: var(--studio-surface);
+  border-radius: 50%;
+  border: 2px solid var(--studio-accent);
+  position: absolute;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.trend-chart label[data-active="true"] > span {
+  box-shadow: 0 0 0 5px rgb(var(--qt-primary) / 0.18);
+  background: var(--studio-accent);
+}
+.trend-chart label:has(input:focus-visible) > span {
+  outline: 2px solid var(--studio-paper);
+  outline-offset: 4px;
+}
+.trend-dates {
+  font-size: 0.78rem;
+  margin-left: 1.65rem;
+  color: var(--studio-muted);
+}
+.progress-trend > small {
+  display: block;
+  margin-top: 1rem;
+}
+.difficulty-figure {
+  display: flex;
+  gap: 1.35rem;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.difficulty-ring {
+  width: min(9.5rem, 56%);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  flex: none;
+}
+.difficulty-ring strong {
+  width: 73%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--studio-surface);
+  display: grid;
+  place-items: center;
+  font: 560 2rem/1 var(--qt-display);
+}
+.difficulty-list {
+  margin: 0;
+  flex: 1 1 14rem;
+}
+.difficulty-list li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.62rem;
+  padding-block: 0.55rem;
+}
+.difficulty-list li > span {
+  width: 0.74rem;
+  aspect-ratio: 1;
+  border-radius: 4px;
+}
+.difficulty-list small {
+  display: block;
+}
+.skill-bars span {
+  font-size: 0.825rem;
+  color: var(--studio-muted);
+}
+.skill-bars li + li {
+  margin-top: 1.16rem;
+}
+.score-track {
+  margin-top: 0.4rem;
+  background: var(--qt-tint-bg);
+  height: 0.6rem;
+  border-radius: 99px;
+}
+.score-track > div {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--studio-accent);
+}
+.skill-bars[data-kind="tags"] .score-track > div {
+  background: var(--chart-teal);
+}
+@media (max-width: 900px) {
+  .progress-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .progress-panels {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .progress-summary,
+  .progress-panels {
+    gap: 0.82rem;
+  }
+}
+@media (max-width: 460px) {
+  .profile-insights > header {
+    align-items: flex-start;
+  }
+  .profile-insights > header img {
+    display: none;
+  }
+  .progress-summary > div {
+    padding: 0.94rem;
+  }
+  .progress-summary dt {
+    font-size: 0.8rem;
+  }
+}
+@media (max-width: 320px) {
+  .progress-summary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

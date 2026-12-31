@@ -225,36 +225,25 @@ const buildDifficultyMix = (
     .sort((a, b) => a.difficulty - b.difficulty);
 };
 
-const computeStreaks = (days: number[]) => {
-  if (days.length === 0) {
-    return { best: 0, current: 0 };
+/** UTC calendar days match the profile timeline. Today remains open until midnight. */
+export function computeStreaks(completions: number[], asOf: number) {
+  const today = startOfDayUtc(asOf);
+  const days = [
+    ...new Set(completions.map(startOfDayUtc).filter((day) => day <= today)),
+  ].sort((a, b) => a - b);
+  let best = 0;
+  let consecutive = 0;
+  for (let i = 0; i < days.length; ++i) {
+    consecutive =
+      i > 0 && days[i] - days[i - 1] === DAY_MS ? consecutive + 1 : 1;
+    best = Math.max(best, consecutive);
   }
-  const sorted = Array.from(new Set(days)).sort((a, b) => a - b);
-  let best = 1;
-  let current = 1;
-  for (let i = 1; i < sorted.length; i += 1) {
-    if (sorted[i] - sorted[i - 1] === DAY_MS) {
-      current += 1;
-      best = Math.max(best, current);
-    } else {
-      current = 1;
-    }
-  }
-
-  let rolling = 1;
-  for (let i = sorted.length - 1; i > 0; i -= 1) {
-    if (sorted[i] - sorted[i - 1] === DAY_MS) {
-      rolling += 1;
-    } else {
-      break;
-    }
-  }
-
+  const latest = days.at(-1);
   return {
     best,
-    current: sorted.length === 0 ? 0 : rolling,
+    current: latest != null && latest >= today - DAY_MS ? consecutive : 0,
   };
-};
+}
 
 const buildPracticeSummary = (
   attemptRows: AttemptInsightRow[],
@@ -270,10 +259,12 @@ const buildPracticeSummary = (
     const duration = Math.max(0, completed - row.started_at);
     return sum + duration / 60000;
   }, 0);
-  const days = attemptRows
-    .filter((row) => row.completed_at)
-    .map((row) => startOfDayUtc(row.completed_at!));
-  const streaks = computeStreaks(days);
+  const streaks = computeStreaks(
+    attemptRows.flatMap((row) =>
+      row.completed_at == null ? [] : [row.completed_at],
+    ),
+    Date.now(),
+  );
 
   const sessionMinutes = sessions.reduce((sum, session) => {
     const endedAt = session.ended_at ?? session.created_at;
@@ -470,6 +461,8 @@ export const fetchProfileInsights = async (
 
   const sessionIds = minigameSessionsRows.map((row) => row.id);
 
+  // Keep the full 200-session window below D1's per-query parameter limit.
+  const selectedSessions = sql`(SELECT value FROM json_each(${JSON.stringify(sessionIds)}))`;
   const roundCounts = sessionIds.length
     ? await db
         .select({
@@ -481,7 +474,7 @@ export const fetchProfileInsights = async (
             ),
         })
         .from(minigameRounds)
-        .where(inArray(minigameRounds.session_id, sessionIds))
+        .where(inArray(minigameRounds.session_id, selectedSessions))
         .groupBy(minigameRounds.session_id)
     : [];
 
@@ -492,7 +485,7 @@ export const fetchProfileInsights = async (
           count: sql<number>`count(*)`.as("count"),
         })
         .from(minigamePlayers)
-        .where(inArray(minigamePlayers.session_id, sessionIds))
+        .where(inArray(minigamePlayers.session_id, selectedSessions))
         .groupBy(minigamePlayers.session_id)
     : [];
 
