@@ -299,3 +299,41 @@ test("private learners are excluded before ranking and no email fallback is expo
   assert.equal(entries[0].display_name, "Anonymous");
   assert.doesNotMatch(JSON.stringify(entries), /alpha|beta|@/);
 });
+
+test("large published catalogues and tag filters keep the correct scores without treating wildcard characters as tags", async () => {
+  const db = await seedBaseData();
+  await db.insert(tasks).values(
+    Array.from({ length: 140 }, (_, i) => ({
+      id: "more-" + i,
+      slug: "more-" + i,
+      title: "Exercise",
+      description: "More exercises",
+      skill_domain: "cbt",
+      base_difficulty: 2,
+      language: "en",
+      is_published: true,
+      tags: ["b"],
+      created_at: i,
+      updated_at: i,
+    })),
+  );
+  const query = {
+    tags: [...Array.from({ length: 120 }, (_, i) => "unused-" + i), "B"],
+    skillDomain: "cbt",
+    language: "en",
+    limit: 50,
+  };
+  const entries = await fetchLeaderboardEntries(db, query);
+  assert.deepEqual(
+    entries.map(({ user_id, played, score }) => [user_id, played, score]),
+    [
+      ["user-1", 2, 3.5],
+      ["user-2", 2, 3],
+    ],
+  );
+  assert.equal((await fetchUserProfileStats(db, "user-2")).average_score, 3);
+  assert.deepEqual(
+    await fetchLeaderboardEntries(db, { ...query, tags: ["%", "_"] }),
+    [],
+  );
+});

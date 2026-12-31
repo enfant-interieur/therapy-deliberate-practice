@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, like, or, sql, isNotNull } from "drizzle-orm";
+import { and, desc, eq, sql, isNotNull } from "drizzle-orm";
 import type { ApiDatabase } from "../db/types";
 import { attempts, tasks, users } from "../db/schema";
 
@@ -32,11 +32,12 @@ const buildTaskFilters = (query: LeaderboardQuery) => {
     filters.push(eq(tasks.language, query.language));
   }
   if (query.tags.length > 0) {
-    const tagFilters = query.tags.map((tag) => like(tasks.tags, `%"${tag}"%`));
-    const tagFilter = or(...tagFilters);
-    if (tagFilter) {
-      filters.push(tagFilter);
-    }
+    // Exact tags, including punctuation. Bind the whole selection once so
+    // large filters and catalogues do not consume D1's query parameters.
+    filters.push(sql`EXISTS (
+      SELECT 1 FROM json_each(CASE WHEN json_valid(${tasks.tags}) THEN ${tasks.tags} ELSE '[]' END) AS tag
+      WHERE tag.value COLLATE NOCASE IN (SELECT value FROM json_each(${JSON.stringify(query.tags)}))
+    )`);
   }
   return filters;
 };
@@ -48,21 +49,8 @@ export const fetchLeaderboardEntries = async (
   db: ApiDatabase,
   query: LeaderboardQuery,
 ): Promise<LeaderboardEntry[]> => {
-  const taskFilters = buildTaskFilters(query);
-  const taskRows = taskFilters.length
-    ? await db
-        .select({ id: tasks.id })
-        .from(tasks)
-        .where(and(...taskFilters))
-    : await db.select({ id: tasks.id }).from(tasks);
-  const taskIds = taskRows.map((row) => row.id);
-
-  if (taskIds.length === 0) {
-    return [];
-  }
-
   const attemptFilters = [
-    inArray(attempts.task_id, taskIds),
+    ...buildTaskFilters(query),
     eq(attempts.score_trust, "cloud_trusted"),
     isNotNull(attempts.completed_at),
     isNotNull(attempts.overall_score),
@@ -77,6 +65,7 @@ export const fetchLeaderboardEntries = async (
       ),
     })
     .from(attempts)
+    .innerJoin(tasks, eq(tasks.id, attempts.task_id))
     .where(and(...attemptFilters))
     .groupBy(attempts.user_id, attempts.task_id)
     .as("latest_attempt");
@@ -137,19 +126,9 @@ export const fetchUserProfileStats = async (
   db: ApiDatabase,
   userId: string,
 ): Promise<UserProfileStats> => {
-  const taskRows = await db
-    .select({ id: tasks.id })
-    .from(tasks)
-    .where(eq(tasks.is_published, true));
-  const taskIds = taskRows.map((row) => row.id);
-
-  if (taskIds.length === 0) {
-    return { average_score: 0, tasks_played: 0, last_active_at: null };
-  }
-
   const attemptFilters = [
     eq(attempts.user_id, userId),
-    inArray(attempts.task_id, taskIds),
+    eq(tasks.is_published, true),
     eq(attempts.score_trust, "cloud_trusted"),
     isNotNull(attempts.completed_at),
     isNotNull(attempts.overall_score),
@@ -163,6 +142,7 @@ export const fetchUserProfileStats = async (
       ),
     })
     .from(attempts)
+    .innerJoin(tasks, eq(tasks.id, attempts.task_id))
     .where(and(...attemptFilters))
     .groupBy(attempts.task_id)
     .as("latest_attempt");
