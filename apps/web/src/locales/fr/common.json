@@ -170,7 +170,8 @@
     "transcriptOnly": "Transcrire uniquement",
     "draftKept": "Votre réponse écrite est toujours là. Vous pouvez la modifier ou relancer l’évaluation.",
     "transcriptKept": "La transcription est prête. Relancez l’évaluation sans renvoyer l’enregistrement.",
-    "retryFeedback": "Relancer l’évaluation"
+    "retryFeedback": "Relancer l’évaluation",
+    "about": "À propos de l’exercice"
   },
   "catalogue": {
     "loading": "Chargement des mots-clés et domaines…",

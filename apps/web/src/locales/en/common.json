@@ -170,7 +170,8 @@
     "transcriptOnly": "Get transcript only",
     "draftKept": "Your written reply is still here. Edit it or try feedback again.",
     "transcriptKept": "Your transcript is ready. Retry feedback without sending the recording again.",
-    "retryFeedback": "Retry feedback"
+    "retryFeedback": "Retry feedback",
+    "about": "About this exercise"
   },
   "catalogue": {
     "loading": "Loading tags and skill areas…",

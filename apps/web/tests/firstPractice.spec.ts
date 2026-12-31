@@ -274,6 +274,7 @@ test("a learner chooses, registers and follows an email in another browser throu
     await expect(fresh.getByText(items[0].patient_text)).toBeInViewport({
       ratio: 1,
     });
+    await expect(button(fresh, "Start recording")).toBeInViewport({ ratio: 1 });
     await shot(fresh, "07-practice");
     const guide = fresh.getByText("The practice cycle", { exact: true });
     await guide.press("Enter");
@@ -940,9 +941,14 @@ test("start recovery keeps a quiet draft and carries one real feedback criterion
   });
   await page.goto(practice);
   await button(page, "Try starting again").click();
+  await page.setViewportSize({ width: 360, height: 806 });
   await button(page, "Write quietly").click();
   const reply = page.getByLabel("Written response");
   await expect(reply).toBeFocused();
+  await expect(reply).toBeInViewport({ ratio: 1 });
+  await expect(button(page, "Evaluate written response")).toBeInViewport({
+    ratio: 1,
+  });
   await reply.fill(text);
   await button(page, "Return to speaking").click();
   await expect(button(page, "Start recording")).toBeVisible();

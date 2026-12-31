@@ -313,16 +313,17 @@ export function AvatarStage({
 export function PatientAvatar({ speaking }: { speaking: boolean }) {
   const { t } = useTranslation();
   const [enabled, setEnabled] = useState(false);
+  const description = useId();
   return (
     <section
       aria-label={t("practice.avatar.label")}
       className="patient-avatar-card"
     >
       <div className="patient-avatar-controls">
-        <div>
+        <div className={enabled ? undefined : "patient-avatar-intro"}>
           <p className="studio-eyebrow">{t("practice.avatar.label")}</p>
           {!enabled && (
-            <p className="text-sm text-slate-300">
+            <p id={description} className="text-sm text-slate-300">
               {t("practice.avatar.description")}
             </p>
           )}
@@ -330,6 +331,7 @@ export function PatientAvatar({ speaking }: { speaking: boolean }) {
         <button
           type="button"
           aria-pressed={enabled}
+          aria-describedby={enabled ? undefined : description}
           className="studio-secondary patient-avatar-toggle"
           onClick={() => setEnabled((shown) => !shown)}
         >

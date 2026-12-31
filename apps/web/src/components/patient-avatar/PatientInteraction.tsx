@@ -12,7 +12,7 @@ export function PatientInteraction({
 }) {
   return (
     <NarrationContext value={narration}>
-      <div className="min-w-0 space-y-6">{children}</div>
+      <div className="practice-conversation min-w-0">{children}</div>
     </NarrationContext>
   );
 }

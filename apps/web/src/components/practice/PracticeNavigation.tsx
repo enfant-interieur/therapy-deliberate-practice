@@ -2,20 +2,72 @@ import type { ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import { useOutletContext } from "react-router-dom";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
+import { Icon } from "../quoti/Icon";
 import { PracticeJourney } from "../PracticeJourney";
 import "./PracticeNavigation.css";
 
 export function PracticeGuide({ active }: { active: 1 | 2 }) {
   const { t } = useTranslation();
-  const narrow = useMediaQuery("(max-width: 1023px)");
-  return narrow ? (
+  return (
     <details className="practice-guide">
-      <summary>{t("studio.journey.label")}</summary>
+      <summary>
+        {t("studio.journey.label")}
+        <Icon name="chevron" size={18} />
+      </summary>
       <PracticeJourney active={active} />
     </details>
-  ) : (
-    <div className="mt-6">
-      <PracticeJourney active={active} />
+  );
+}
+
+export function TurnControls({
+  audio,
+  index,
+  total,
+  locked,
+  highlightNext,
+  previous,
+  next,
+}: {
+  audio: boolean;
+  index: number;
+  total: number;
+  locked: boolean;
+  highlightNext: boolean;
+  previous?: () => void;
+  next?: () => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div className="turn-heading">
+      <p className="studio-eyebrow">
+        {t(audio ? "practice.patientAudio" : "practice.patientPrompt")}
+      </p>
+      <div className="turn-switch">
+        <button
+          type="button"
+          aria-label={t(
+            audio ? "practice.previousPatientTurn" : "practice.previousExample",
+          )}
+          onClick={previous}
+          disabled={!previous || locked}
+        >
+          <Icon name="chevron" size={18} />
+        </button>
+        <span aria-live="polite" aria-atomic="true">
+          {t("practice.itemProgress", { index, total })}
+        </span>
+        <button
+          type="button"
+          aria-label={t(
+            audio ? "practice.nextPatientTurn" : "practice.nextExample",
+          )}
+          onClick={next}
+          disabled={!next || locked}
+          className={highlightNext ? "turn-ready" : undefined}
+        >
+          <Icon name="chevron" size={18} />
+        </button>
+      </div>
     </div>
   );
 }
@@ -66,8 +118,8 @@ export function PracticeNavigation({ locked }: { locked: boolean }) {
           type="button"
           onClick={() => jump("current-prompt")}
         >
-          {t(compact ? "firstPractice.promptShort" : "firstPractice.prompt")}{" "}
-          <span aria-hidden="true">↓</span>
+          {t(compact ? "firstPractice.promptShort" : "firstPractice.prompt")}
+          <Icon name="down" size={16} />
         </button>
         <button
           className="studio-secondary"

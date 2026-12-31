@@ -142,7 +142,7 @@ test("an unavailable practice chunk has a clear recovery action and reloads safe
   await installPendingPractice(page);
   let block = true;
   await page.route(
-    /\/src\/pages\/PracticePage\.tsx(?:\?.*)?$/,
+    /\/(?:src\/pages\/PracticePage\.tsx|assets\/PracticePage-[\w-]+\.js)(?:\?.*)?$/,
     async (route) => {
       if (block) await route.abort();
       else await route.continue();

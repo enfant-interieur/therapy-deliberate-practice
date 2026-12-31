@@ -1,6 +1,7 @@
 import { creditReturn } from "../credits/creditReturn";
 import { useCreditWallet } from "../credits/useCreditWallet";
 import { withLocalStorage } from "../utils/optionalStorage";
+import { artFor } from "../practice/catalogue";
 import { PracticeTarget } from "../components/practice/PracticeTarget";
 import {
   useCallback,
@@ -12,7 +13,12 @@ import {
 } from "react";
 import { learningReturn, retryTarget } from "../practice/learningReturn";
 import { Icon } from "../components/quoti/Icon";
-import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
+import {
+  Link,
+  useLocation,
+  useParams,
+  useSearchParams,
+} from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
   OPENAI_ACCESS_ISSUES,
@@ -53,10 +59,11 @@ import {
 import {
   PracticeColumns,
   PracticeGuide,
+  TurnControls,
   PracticeNavigation,
   JumpBack,
 } from "../components/practice/PracticeNavigation";
-import { SoundCheck } from "../components/practice/SoundCheck";
+import { ResponseOptions } from "../components/practice/ResponseOptions";
 import { initialPosition } from "../utils/practicePosition";
 import { StatusPill } from "../components/StatusPill";
 import { Spinner } from "../components/Spinner";
@@ -319,7 +326,12 @@ export const PracticePage = () => {
     if (responseInputMode !== "typed" || !focusTypedResponse.current) return;
     const frame = window.requestAnimationFrame(() => {
       focusTypedResponse.current = false;
-      document.getElementById("typed-practice-response")?.focus();
+      const field = document.getElementById("typed-practice-response");
+      if (field) {
+        field.focus({ preventScroll: true });
+        const editor = field.closest(".typed-response") ?? field;
+        editor.scrollIntoView({ block: "nearest", behavior: "instant" });
+      }
     });
     return () => window.cancelAnimationFrame(frame);
   }, [responseInputMode]);
@@ -1954,21 +1966,31 @@ export const PracticePage = () => {
     );
   }
   return (
-    <div className="practice-page space-y-8">
-      <div className="studio-hero">
+    <div className="practice-page">
+      <header className="practice-heading">
         {origin && (
           <Link
-            className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-teal-300 hover:underline"
+            className="practice-back inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-teal-300 hover:underline"
             to={origin.path}
           >
             <Icon name="back" size={18} />
             {t(origin.label)}
           </Link>
         )}
-        <p className="studio-eyebrow">{t("studio.practice.kicker")}</p>
-        <h1 className="studio-heading mt-3 text-3xl sm:text-4xl">
-          {task?.title ?? t("practice.loadingExercise")}
-        </h1>
+        <div className="practice-title">
+          {task && (
+            <img
+              width="72"
+              height="72"
+              alt=""
+              src={"/quoti/art/" + artFor(task) + ".webp"}
+            />
+          )}
+          <div>
+            <p className="studio-eyebrow">{t("studio.practice.kicker")}</p>
+            <h1>{task?.title ?? t("practice.loadingExercise")}</h1>
+          </div>
+        </div>
         <PracticeNavigation locked={isPracticeTransitionLocked} />
         {sessionsUnavailable && !practice.sessionId && (
           <div role="alert" className="practice-connect">
@@ -1998,16 +2020,13 @@ export const PracticePage = () => {
             </button>
           </div>
         )}
-        <PracticeGuide active={practice.evaluation ? 2 : 1} />
-      </div>
+      </header>
       <PracticeColumns>
-        <div className="min-w-0 space-y-6" key="reference">
-          <details className="group rounded-3xl border border-white/10 bg-slate-900/60 p-6">
-            <summary className="flex cursor-pointer items-center justify-between gap-3 text-lg font-semibold text-white">
-              <span>{task?.title ?? t("practice.loadingExercise")}</span>
-              <span className="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-white/5 text-lg text-slate-200 transition group-open:rotate-180">
-                ▾
-              </span>
+        <div className="practice-reference min-w-0 space-y-6" key="reference">
+          <details className="practice-objective">
+            <summary>
+              {t("rehearse.about")}
+              <Icon name="chevron" size={18} />
             </summary>
             <div className="mt-5 space-y-4 text-sm text-slate-300">
               {task?.description && (
@@ -2122,6 +2141,7 @@ export const PracticePage = () => {
               )}
             </div>
           </div>
+          <PracticeGuide active={practice.evaluation ? 2 : 1} />
           <div className="rounded-3xl border border-white/10 bg-slate-900/60 p-6">
             <h2 className="text-lg font-semibold">
               {t("practice.presentationMode.title")}
@@ -2366,339 +2386,197 @@ export const PracticePage = () => {
           <PatientAvatar
             speaking={practiceMode === "real_time" && patientSpeaking}
           />
-          {practiceMode === "standard" ? (
-            <div
-              id="current-prompt"
-              tabIndex={-1}
-              role="region"
-              aria-label={t("practice.patientPrompt")}
-              className="relative rounded-3xl border border-white/10 bg-gradient-to-br from-slate-900/80 via-slate-950/90 to-slate-900/70 p-6 shadow-[0_20px_60px_-30px_rgba(15,23,42,0.8)]"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <p className="text-xs uppercase tracking-[0.3em] text-teal-300">
-                    {t("practice.patientPrompt")}
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    aria-label={t("practice.previousExample")}
-                    className="group flex h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-white/5 text-slate-300 shadow-[0_0_0_1px_rgba(255,255,255,0.03)] transition hover:border-white/40 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
-                    onClick={handlePreviousExample}
-                    disabled={!hasPreviousExample || isPracticeTransitionLocked}
-                  >
-                    <svg
-                      viewBox="0 0 24 24"
-                      className="h-5 w-5 transition group-hover:-translate-x-0.5"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <path d="M15 18l-6-6 6-6" />
-                    </svg>
-                  </button>
-                  <span className="rounded-full border border-white/10 bg-white/10 px-4 py-1 text-xs font-semibold uppercase tracking-[0.25em] text-slate-200 shadow-[0_0_15px_rgba(196,170,250,0.25)]">
-                    {t("practice.itemProgress", {
-                      index: practice.currentIndex + 1,
-                      total: practice.sessionItems.length || 0,
-                    })}
-                  </span>
-                  <button
-                    type="button"
-                    aria-label={t("practice.nextExample")}
-                    className={`group relative flex h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-gradient-to-br from-teal-400/30 via-white/5 to-transparent text-slate-100 shadow-[0_0_15px_rgba(196,170,250,0.35)] transition hover:border-teal-200/80 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 ${
-                      nextArrowAttention
-                        ? "animate-[pulse_3s_ease-in-out_infinite] motion-reduce:animate-none"
-                        : ""
-                    }`}
-                    onClick={handleNextExample}
-                    disabled={!hasNextExample || isPracticeTransitionLocked}
-                  >
-                    <svg
-                      viewBox="0 0 24 24"
-                      className="h-5 w-5 transition group-hover:translate-x-0.5"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <path d="M9 6l6 6-6 6" />
-                    </svg>
-                    {nextArrowAttention && (
-                      <span className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-teal-300 shadow-[0_0_8px_rgba(196,170,250,0.8)]" />
-                    )}
-                  </button>
-                </div>
-              </div>
-              <p className="mt-6 text-2xl font-light leading-relaxed text-slate-100 md:text-3xl">
+          <div
+            id="current-prompt"
+            tabIndex={-1}
+            role="region"
+            aria-label={t(
+              practiceMode === "standard"
+                ? "practice.patientPrompt"
+                : "practice.patientAudio",
+            )}
+            className="patient-prompt"
+          >
+            <TurnControls
+              audio={practiceMode === "real_time"}
+              index={practice.currentIndex + 1}
+              total={practice.sessionItems.length}
+              previous={hasPreviousExample ? handlePreviousExample : undefined}
+              next={hasNextExample ? handleNextExample : undefined}
+              locked={isPracticeTransitionLocked}
+              highlightNext={nextArrowAttention}
+            />
+            {(practiceMode === "standard" || !hidePatientText) && (
+              <p className="patient-words" lang={task?.language ?? undefined}>
                 {currentItem?.patient_text ?? t("practice.loadingScenario")}
               </p>
-            </div>
-          ) : (
-            <div
-              id="current-prompt"
-              tabIndex={-1}
-              role="region"
-              aria-label={t("practice.patientAudio")}
-              className="rounded-3xl border border-white/10 bg-gradient-to-br from-slate-900/80 via-slate-950/90 to-slate-900/70 p-6 shadow-[0_20px_60px_-30px_rgba(15,23,42,0.8)]"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <p className="text-xs uppercase tracking-[0.3em] text-teal-300">
-                    {t("practice.patientAudio")}
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
+            )}
+            {practiceMode === "real_time" && (
+              <>
+                <div className="mt-4 flex flex-wrap items-center gap-3 text-xs uppercase text-slate-400">
                   <button
                     type="button"
-                    aria-label={t("practice.previousPatientTurn")}
-                    className="group flex h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-white/5 text-slate-300 shadow-[0_0_0_1px_rgba(255,255,255,0.03)] transition hover:border-white/40 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
-                    onClick={handlePreviousExample}
-                    disabled={!hasPreviousExample || isPracticeTransitionLocked}
+                    className="rounded-full border border-white/20 px-3 py-1 text-xs hover:border-white/40"
+                    onClick={() => setHidePatientText((prev) => !prev)}
                   >
-                    <svg
-                      viewBox="0 0 24 24"
-                      className="h-5 w-5 transition group-hover:-translate-x-0.5"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <path d="M15 18l-6-6 6-6" />
-                    </svg>
+                    {hidePatientText
+                      ? t("practice.voice.showText")
+                      : t("practice.voice.hideText")}
                   </button>
-                  <span className="rounded-full border border-white/10 bg-white/10 px-4 py-1 text-xs font-semibold uppercase tracking-[0.25em] text-slate-200 shadow-[0_0_15px_rgba(196,170,250,0.25)]">
-                    {t("practice.itemProgress", {
-                      index: practice.currentIndex + 1,
-                      total: practice.sessionItems.length || 0,
-                    })}
-                  </span>
-                  <button
-                    type="button"
-                    aria-label={t("practice.nextPatientTurn")}
-                    className={`group relative flex h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-gradient-to-br from-teal-400/30 via-white/5 to-transparent text-slate-100 shadow-[0_0_15px_rgba(196,170,250,0.35)] transition hover:border-teal-200/80 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 ${
-                      nextArrowAttention
-                        ? "animate-[pulse_3s_ease-in-out_infinite] motion-reduce:animate-none"
-                        : ""
-                    }`}
-                    onClick={handleNextExample}
-                    disabled={!hasNextExample || isPracticeTransitionLocked}
-                  >
-                    <svg
-                      viewBox="0 0 24 24"
-                      className="h-5 w-5 transition group-hover:translate-x-0.5"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <path d="M9 6l6 6-6 6" />
-                    </svg>
-                    {nextArrowAttention && (
-                      <span className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-teal-300 shadow-[0_0_8px_rgba(196,170,250,0.8)]" />
-                    )}
-                  </button>
+                  {patientSpeaking && (
+                    <span className="text-amber-200">
+                      {t("practice.patientSpeaking")}
+                    </span>
+                  )}
                 </div>
-              </div>
-              {!hidePatientText && (
-                <p className="mt-6 text-2xl font-light leading-relaxed text-slate-100 md:text-3xl">
-                  {currentItem?.patient_text ?? t("practice.loadingScenario")}
-                </p>
-              )}
-              <div className="mt-4 flex flex-wrap items-center gap-3 text-xs uppercase text-slate-400">
-                <button
-                  type="button"
-                  className="rounded-full border border-white/20 px-3 py-1 text-xs hover:border-white/40"
-                  onClick={() => setHidePatientText((prev) => !prev)}
-                >
-                  {hidePatientText
-                    ? t("practice.voice.showText")
-                    : t("practice.voice.hideText")}
-                </button>
-                {patientSpeaking && (
-                  <span className="text-amber-200">
-                    {t("practice.patientSpeaking")}
-                  </span>
-                )}
-              </div>
-              {/* Keep pack progress inline so the learner can still use the prompt. */}
-              <div className="mt-5 space-y-4 [&>.fixed]:contents">
-                {/*<TalkingPatientCanvas*/}
-                {/*  text={patientLine}*/}
-                {/*  play={patientPlay}*/}
-                {/*  reaction={practice.patientReaction}*/}
-                {/*  onDone={() => setPatientPlay(false)}*/}
-                {/*/>*/}
-                {showWarmupRing && (
-                  <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-sm transition-opacity">
-                    <div
-                      role="status"
-                      className="flex items-center gap-4 rounded-2xl border border-white/10 bg-slate-950/80 px-4 py-3 shadow-[0_0_30px_rgba(196,170,250,0.35)]"
-                    >
-                      <svg
-                        className="h-12 w-12 -rotate-90"
-                        viewBox="0 0 42 42"
-                        aria-hidden="true"
+                {/* Keep pack progress inline so the learner can still use the prompt. */}
+                <div className="mt-5 space-y-4 [&>.fixed]:contents">
+                  {/*<TalkingPatientCanvas*/}
+                  {/*  text={patientLine}*/}
+                  {/*  play={patientPlay}*/}
+                  {/*  reaction={practice.patientReaction}*/}
+                  {/*  onDone={() => setPatientPlay(false)}*/}
+                  {/*/>*/}
+                  {showWarmupRing && (
+                    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-sm transition-opacity">
+                      <div
+                        role="status"
+                        className="flex items-center gap-4 rounded-2xl border border-white/10 bg-slate-950/80 px-4 py-3 shadow-[0_0_30px_rgba(196,170,250,0.35)]"
                       >
-                        <circle
-                          cx="21"
-                          cy="21"
-                          r="18"
-                          fill="none"
-                          stroke="rgba(148,163,184,0.3)"
-                          strokeWidth="4"
-                        />
-                        <circle
-                          cx="21"
-                          cy="21"
-                          r="18"
-                          fill="none"
-                          stroke="rgb(196 170 250)"
-                          strokeWidth="4"
-                          strokeDasharray={`${2 * Math.PI * 18}`}
-                          strokeDashoffset={`${
-                            (1 - packProgressPercent / 100) * 2 * Math.PI * 18
-                          }`}
-                          strokeLinecap="round"
-                        />
-                      </svg>
-                      <div>
-                        <p className="text-xs uppercase tracking-[0.3em] text-teal-200">
-                          {t("practice.warmingAudio")}
-                        </p>
-                        <p className="mt-1 text-sm font-semibold text-slate-100">
-                          {t("practice.audioProgress", {
-                            ready: packReadyCount,
-                            total: packTotalCount,
-                            percent: packProgressPercent,
-                          })}
-                        </p>
+                        <svg
+                          className="h-12 w-12 -rotate-90"
+                          viewBox="0 0 42 42"
+                          aria-hidden="true"
+                        >
+                          <circle
+                            cx="21"
+                            cy="21"
+                            r="18"
+                            fill="none"
+                            stroke="rgba(148,163,184,0.3)"
+                            strokeWidth="4"
+                          />
+                          <circle
+                            cx="21"
+                            cy="21"
+                            r="18"
+                            fill="none"
+                            stroke="rgb(196 170 250)"
+                            strokeWidth="4"
+                            strokeDasharray={`${2 * Math.PI * 18}`}
+                            strokeDashoffset={`${
+                              (1 - packProgressPercent / 100) * 2 * Math.PI * 18
+                            }`}
+                            strokeLinecap="round"
+                          />
+                        </svg>
+                        <div>
+                          <p className="text-xs uppercase tracking-[0.3em] text-teal-200">
+                            {t("practice.warmingAudio")}
+                          </p>
+                          <p className="mt-1 text-sm font-semibold text-slate-100">
+                            {t("practice.audioProgress", {
+                              ready: packReadyCount,
+                              total: packTotalCount,
+                              percent: packProgressPercent,
+                            })}
+                          </p>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                )}
-                {patientAudioError && (
-                  <p className="text-sm font-light text-rose-300">
-                    {patientAudioError}
-                  </p>
-                )}
-                {patientAudioUrl && (
-                  <div className="space-y-3">
-                    <audio
-                      ref={patientAudioRef}
-                      aria-label={t("practice.patientAudio")}
-                      className="audio-player w-full"
-                      controls
-                      preload="auto"
-                      playsInline
-                      src={patientAudioUrl}
-                      onError={() => {
-                        setPatientSpeaking(false);
-                        setCanRecord(true);
-                      }}
-                      onPlay={() => {
-                        keepPatientSource();
-                        playTokenRef.current += 1;
-                        playAbortRef.current?.abort();
-                        playAbortRef.current = null;
-                        setPatientSpeaking(true);
-                        setCanRecord(false);
-                        if (taskId && currentExampleId) {
-                          patientAudioBank.updateEntry(
-                            taskId,
-                            currentExampleId,
-                            {
-                              status: "playing",
-                              error: undefined,
-                            },
-                          );
-                        }
-                      }}
-                      onPause={() => {
-                        playTokenRef.current += 1;
-                        playAbortRef.current?.abort();
-                        playAbortRef.current = null;
-                        setPatientSpeaking(false);
-                        setCanRecord(true);
-                        if (taskId && currentExampleId) {
-                          patientAudioBank.updateEntry(
-                            taskId,
-                            currentExampleId,
-                            {
-                              status: "ready",
-                            },
-                          );
-                        }
-                      }}
-                      onEnded={() => {
-                        if (patientAudioRef.current) {
-                          patientAudioRef.current.currentTime = 0;
-                        }
-                        setPatientSpeaking(false);
-                        setCanRecord(true);
-                        playTokenRef.current += 1;
-                        playAbortRef.current?.abort();
-                        playAbortRef.current = null;
-                        if (taskId && currentExampleId) {
-                          patientAudioBank.updateEntry(
-                            taskId,
-                            currentExampleId,
-                            {
-                              status: "ready",
-                            },
-                          );
-                        }
-                      }}
-                    />
-                    <p className="text-xs text-slate-400">
-                      {t("practice.generatedVoiceDisclosure")}
+                  )}
+                  {patientAudioError && (
+                    <p className="text-sm font-light text-rose-300">
+                      {patientAudioError}
                     </p>
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
+                  )}
+                  {patientAudioUrl && (
+                    <div className="space-y-3">
+                      <audio
+                        ref={patientAudioRef}
+                        aria-label={t("practice.patientAudio")}
+                        className="audio-player w-full"
+                        controls
+                        preload="auto"
+                        playsInline
+                        src={patientAudioUrl}
+                        onError={() => {
+                          setPatientSpeaking(false);
+                          setCanRecord(true);
+                        }}
+                        onPlay={() => {
+                          keepPatientSource();
+                          playTokenRef.current += 1;
+                          playAbortRef.current?.abort();
+                          playAbortRef.current = null;
+                          setPatientSpeaking(true);
+                          setCanRecord(false);
+                          if (taskId && currentExampleId) {
+                            patientAudioBank.updateEntry(
+                              taskId,
+                              currentExampleId,
+                              {
+                                status: "playing",
+                                error: undefined,
+                              },
+                            );
+                          }
+                        }}
+                        onPause={() => {
+                          playTokenRef.current += 1;
+                          playAbortRef.current?.abort();
+                          playAbortRef.current = null;
+                          setPatientSpeaking(false);
+                          setCanRecord(true);
+                          if (taskId && currentExampleId) {
+                            patientAudioBank.updateEntry(
+                              taskId,
+                              currentExampleId,
+                              {
+                                status: "ready",
+                              },
+                            );
+                          }
+                        }}
+                        onEnded={() => {
+                          if (patientAudioRef.current) {
+                            patientAudioRef.current.currentTime = 0;
+                          }
+                          setPatientSpeaking(false);
+                          setCanRecord(true);
+                          playTokenRef.current += 1;
+                          playAbortRef.current?.abort();
+                          playAbortRef.current = null;
+                          if (taskId && currentExampleId) {
+                            patientAudioBank.updateEntry(
+                              taskId,
+                              currentExampleId,
+                              {
+                                status: "ready",
+                              },
+                            );
+                          }
+                        }}
+                      />
+                      <p className="text-xs text-slate-400">
+                        {t("practice.generatedVoiceDisclosure")}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
           <div
             id="practice-response"
             role="region"
             tabIndex={-1}
             aria-label={t("practice.responseLabel")}
-            className="rounded-3xl border border-white/10 bg-slate-900/40 p-6"
+            className="response-card"
           >
-            <div className="flex flex-wrap items-center justify-between gap-x-2">
-              <p className="text-xs uppercase tracking-[0.3em] text-teal-300">
-                {t("practice.responseLabel")}
-              </p>
+            <div className="response-heading">
+              <p className="studio-eyebrow">{t("practice.responseLabel")}</p>
               <JumpBack toPrompt={false} />
-              {responseInputMode === "spoken" && currentItem && (
-                <button
-                  type="button"
-                  className="open-sound-check"
-                  disabled={!canCheckSound}
-                  onClick={() => setCheckingItem(currentItem.session_item_id)}
-                >
-                  <svg
-                    aria-hidden="true"
-                    viewBox="0 0 24 24"
-                    width="18"
-                    height="18"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.8"
-                    strokeLinecap="round"
-                  >
-                    <rect x="9" y="2" width="6" height="13" rx="3" />
-                    <path d="M5 10v2a7 7 0 0 0 14 0v-2m-7 9v3" />
-                  </svg>
-                  {t("soundCheck.open")}
-                </button>
-              )}
             </div>
             <PracticeTarget
               reminder
@@ -2706,70 +2584,33 @@ export const PracticePage = () => {
               value={targetId}
               change={chooseTarget}
             />
-            {currentItem &&
-              !isResponseModeLocked &&
-              !isPracticeTransitionLocked &&
-              !checkingPreviousCredit && (
-                <div className="practice-connect">
-                  <p>
-                    {t(
-                      responseInputMode === "spoken"
-                        ? "rehearse.quietHint"
-                        : "rehearse.speakHint",
-                    )}
-                  </p>
-                  <button type="button" onClick={quietSwitch}>
-                    {t(
-                      responseInputMode === "spoken"
-                        ? "rehearse.quiet"
-                        : "rehearse.speak",
-                    )}
-                  </button>
-                </div>
-              )}
-            {canCheckSound && checkingItem === currentItem.session_item_id && (
-              <SoundCheck
-                onClose={closeSoundCheck}
-                onType={() => {
-                  focusTypedResponse.current = true;
-                  setResponseInputMode("typed");
-                }}
-              />
-            )}
-            <fieldset className="mt-4">
-              <legend className="text-sm font-semibold text-white">
-                {t("practice.inputMode.legend")}
-              </legend>
-              <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {(["spoken", "typed"] as const).map((mode) => (
-                  <label
-                    key={mode}
-                    className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-2xl border px-4 py-3 text-sm transition focus-within:ring-2 focus-within:ring-teal-300 ${
-                      responseInputMode === mode
-                        ? "border-teal-300/70 bg-teal-400/10 text-white"
-                        : "border-white/10 bg-slate-950/40 text-slate-300"
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="practice-response-input"
-                      value={mode}
-                      checked={responseInputMode === mode}
-                      onChange={() => setResponseInputMode(mode)}
-                      disabled={isResponseModeLocked}
-                    />
-                    <span>
-                      <span className="block font-semibold">
-                        {t(`practice.inputMode.${mode}.label`)}
-                      </span>
-                      <span className="mt-0.5 block text-xs text-slate-400">
-                        {t(`practice.inputMode.${mode}.helper`)}
-                      </span>
-                    </span>
-                  </label>
-                ))}
-              </div>
-            </fieldset>
+            <ResponseOptions
+              value={responseInputMode}
+              change={setResponseInputMode}
+              disabled={isResponseModeLocked}
+              switchQuiet={
+                currentItem &&
+                !isResponseModeLocked &&
+                !isPracticeTransitionLocked &&
+                !checkingPreviousCredit
+                  ? quietSwitch
+                  : undefined
+              }
+              canCheckSound={canCheckSound}
+              openSoundCheck={
+                currentItem
+                  ? () => setCheckingItem(currentItem.session_item_id)
+                  : undefined
+              }
+              checkingSound={
+                !!currentItem && checkingItem === currentItem.session_item_id
+              }
+              closeSoundCheck={closeSoundCheck}
+              writeInstead={() => {
+                focusTypedResponse.current = true;
+                setResponseInputMode("typed");
+              }}
+            />
             {responseInputMode === "spoken" &&
               settings.aiMode === "local_prefer" &&
               settings.hasOpenAiKey && (
@@ -2807,7 +2648,9 @@ export const PracticePage = () => {
                 <PracticeCreditQuote
                   wallet={creditWallet}
                   refresh={
-                    settings.studioCreditsAvailable && !refreshingQuote && userId
+                    settings.studioCreditsAvailable &&
+                    !refreshingQuote &&
+                    userId
                       ? () => void refreshCreditQuote()
                       : undefined
                   }
@@ -2823,7 +2666,7 @@ export const PracticePage = () => {
                 />
               ))}
             {responseInputMode === "typed" ? (
-              <div className="mt-4 space-y-3">
+              <div className="typed-response space-y-3">
                 <label
                   htmlFor="typed-practice-response"
                   className="block text-sm font-semibold text-slate-100"
@@ -2852,7 +2695,7 @@ export const PracticePage = () => {
                     }
                   }}
                   maxLength={20_000}
-                  rows={7}
+                  rows={5}
                   disabled={isEvaluating || isStartingSession || !currentItem}
                   aria-describedby="typed-practice-response-help"
                   className="min-h-40 w-full resize-y rounded-2xl border border-white/15 bg-slate-950/60 px-4 py-3 text-base leading-6 text-white outline-none transition placeholder:text-slate-500 focus:border-teal-300 focus:ring-2 focus:ring-teal-300/40 disabled:cursor-not-allowed disabled:opacity-60"
@@ -2898,7 +2741,7 @@ export const PracticePage = () => {
                 </button>
               </div>
             ) : (
-              <div className="mt-4 flex flex-wrap gap-3">
+              <div className="record-controls">
                 {practice.recordingState !== "recording" ? (
                   <button
                     className="rounded-full bg-teal-400 px-6 py-2 text-sm font-semibold text-slate-950"
@@ -3027,74 +2870,80 @@ export const PracticePage = () => {
                 src={practice.audioBlobRef}
               />
             )}
-            <div className="mt-5 rounded-2xl border border-white/10 bg-slate-950/50 p-4 shadow-[0_0_30px_rgba(15,23,42,0.2)]">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2">
-                  <p className="text-xs uppercase tracking-[0.3em] text-slate-400">
-                    {t("practice.transcriptTitle")}
+            {(practice.transcript ||
+              isProcessing ||
+              transcriptionError ||
+              requestId) && (
+              <div className="practice-transcript">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <p className="text-xs uppercase tracking-[0.3em] text-slate-400">
+                      {t("practice.transcriptTitle")}
+                    </p>
+                    {transcriptionStatus === "transcribing" && (
+                      <StatusPill
+                        label={t("practice.status.transcribing")}
+                        showSpinner
+                      />
+                    )}
+                    {transcriptionStatus === "error" && (
+                      <StatusPill
+                        label={t("practice.status.issue")}
+                        tone="danger"
+                      />
+                    )}
+                    {evaluationStatus === "evaluating" && (
+                      <StatusPill
+                        label={t("practice.evaluating")}
+                        tone="warning"
+                        showSpinner
+                        spinnerTone="amber"
+                      />
+                    )}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      className="rounded-full border border-white/20 px-3 py-1 text-xs text-slate-200 transition hover:border-white/40 disabled:cursor-not-allowed disabled:opacity-40"
+                      onClick={() =>
+                        practice.transcript &&
+                        navigator.clipboard.writeText(practice.transcript)
+                      }
+                      disabled={!practice.transcript}
+                    >
+                      {t("practice.copyTranscript")}
+                    </button>
+                    <button
+                      type="button"
+                      className="rounded-full border border-white/20 px-3 py-1 text-xs text-slate-200 transition hover:border-white/40"
+                      onClick={() => setTranscriptExpanded((prev) => !prev)}
+                    >
+                      {transcriptExpanded
+                        ? t("practice.hideTranscript")
+                        : t("practice.showTranscript")}
+                    </button>
+                  </div>
+                </div>
+                {transcriptionError && (
+                  <p role="alert" className="mt-3 text-xs text-rose-300">
+                    {transcriptionError}
                   </p>
-                  {transcriptionStatus === "transcribing" && (
-                    <StatusPill
-                      label={t("practice.status.transcribing")}
-                      showSpinner
-                    />
-                  )}
-                  {transcriptionStatus === "error" && (
-                    <StatusPill
-                      label={t("practice.status.issue")}
-                      tone="danger"
-                    />
-                  )}
-                  {evaluationStatus === "evaluating" && (
-                    <StatusPill
-                      label={t("practice.evaluating")}
-                      tone="warning"
-                      showSpinner
-                      spinnerTone="amber"
-                    />
-                  )}
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    className="rounded-full border border-white/20 px-3 py-1 text-xs text-slate-200 transition hover:border-white/40 disabled:cursor-not-allowed disabled:opacity-40"
-                    onClick={() =>
-                      practice.transcript &&
-                      navigator.clipboard.writeText(practice.transcript)
-                    }
-                    disabled={!practice.transcript}
-                  >
-                    {t("practice.copyTranscript")}
-                  </button>
-                  <button
-                    type="button"
-                    className="rounded-full border border-white/20 px-3 py-1 text-xs text-slate-200 transition hover:border-white/40"
-                    onClick={() => setTranscriptExpanded((prev) => !prev)}
-                  >
-                    {transcriptExpanded
-                      ? t("practice.hideTranscript")
-                      : t("practice.showTranscript")}
-                  </button>
-                </div>
+                )}
+                {transcriptExpanded && (
+                  <div className="mt-3 rounded-xl border border-white/10 bg-slate-900/40 p-3 text-sm text-slate-200">
+                    <p className="whitespace-pre-wrap">
+                      {practice.transcript ??
+                        t("practice.transcriptPlaceholder")}
+                    </p>
+                  </div>
+                )}
+                {requestId && (
+                  <p className="mt-3 text-xs font-light text-slate-400">
+                    {t("practice.requestId", { id: requestId })}
+                  </p>
+                )}
               </div>
-              {transcriptionError && (
-                <p role="alert" className="mt-3 text-xs text-rose-300">
-                  {transcriptionError}
-                </p>
-              )}
-              {transcriptExpanded && (
-                <div className="mt-3 rounded-xl border border-white/10 bg-slate-900/40 p-3 text-sm text-slate-200">
-                  <p className="whitespace-pre-wrap">
-                    {practice.transcript ?? t("practice.transcriptPlaceholder")}
-                  </p>
-                </div>
-              )}
-              {requestId && (
-                <p className="mt-3 text-xs font-light text-slate-400">
-                  {t("practice.requestId", { id: requestId })}
-                </p>
-              )}
-            </div>
+            )}
             {micErrorMessage && (
               <p className="mt-3 text-sm font-light text-rose-300">
                 {micErrorMessage}
