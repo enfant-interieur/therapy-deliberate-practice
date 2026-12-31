@@ -1,5 +1,6 @@
 import { withLocalStorage } from "../utils/optionalStorage";
 import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react";
+import { studioCreditWalletSchema } from "@deliberate/shared";
 import type {
   PracticePlan,
   PracticeRunInput,
@@ -12,9 +13,7 @@ import type {
   TaskInteractionExample,
   EvaluationResult,
   CreditCheckoutRequest,
-  CreditCheckoutStatus,
-  CreditPackOffer,
-  CreditInputMode,
+  StudioCreditWallet,
 } from "@deliberate/shared";
 
 export type AdminWhoami = {
@@ -49,25 +48,7 @@ export type UserSettings = {
   hasServerOpenAiKey?: boolean;
 };
 
-export type StudioCreditWallet = {
-  balanceMicros: number;
-  availableMicros: number;
-  blocked: boolean;
-  testMode: boolean;
-  rateVersion: string;
-  maxAudioSeconds: number;
-  ceilingMicros: Record<CreditInputMode, number>;
-  packs: CreditPackOffer[];
-  activity: Array<{
-    id: string;
-    kind: "purchase" | "assessment";
-    at: number;
-    amountMicros: number;
-    reversalMicros: number;
-    computeNanos: number | null;
-  }>;
-  order: { id: string; status: CreditCheckoutStatus } | null;
-};
+export type { StudioCreditWallet };
 
 export type UserSettingsInput = {
   aiMode: UserSettings["aiMode"];
@@ -449,10 +430,17 @@ export const api = createApi({
       StudioCreditWallet,
       { order?: string } | void
     >({
-      query: (options) => ({
-        url: "/me/credits",
-        params: options?.order ? { order: options.order } : undefined,
-      }),
+      queryFn: async (options, _api, _options, request) => {
+        const result = await request({
+          url: "/me/credits",
+          params: options?.order ? { order: options.order } : undefined,
+        });
+        if (result.error) return { error: result.error };
+        const wallet = studioCreditWalletSchema.safeParse(result.data);
+        if (!wallet.success)
+          return { error: { status: "CUSTOM_ERROR", error: "Invalid credit summary" } };
+        return { data: wallet.data };
+      },
       providesTags: ["StudioCredits"],
     }),
     createStudioCreditCheckout: builder.mutation<

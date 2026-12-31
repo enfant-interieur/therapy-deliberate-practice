@@ -4,7 +4,7 @@ import { z } from "zod";
 import {
   CREDIT_MAX_AUDIO_SECONDS,
   CREDIT_RATE_VERSION,
-  STUDIO_CREDIT_PACKS,
+  checkoutRequestSchema,
   STUDIO_CREDITS_MODE,
   practiceCeilingMicros,
 } from "@deliberate/shared";
@@ -22,15 +22,6 @@ import {
   makeCreditCheckout,
   parseStripeCreditEvent,
 } from "./stripeCredits";
-
-const checkoutRequestSchema = z
-  .object({
-    packId: z.enum(STUDIO_CREDIT_PACKS.map((pack) => pack.id)),
-    orderId: z.uuid(),
-    priceCents: z.number().int().min(1).max(3000),
-    credits: z.number().int().min(1).max(3000),
-  })
-  .strict();
 
 export const registerStudioCreditRoutes = (
   app: Hono<ApiHonoEnv>,

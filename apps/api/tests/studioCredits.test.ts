@@ -14,8 +14,7 @@ import {
   LEGACY_CREDIT_RATE_VERSION,
   STUDIO_CREDITS_MODE,
   type CreditCheckoutRequest,
-  type CreditCheckoutStatus,
-  type CreditPackOffer,
+  studioCreditWalletSchema,
   practiceCeilingMicros,
   practiceComputeNanos,
   practicePriceMicros,
@@ -367,14 +366,7 @@ const createHarness = async (
       : "/api/v1/me/credits";
     const response = await call(path);
     assert.equal(response.status, 200);
-    return response.json() as Promise<{
-      balanceMicros: number;
-      availableMicros: number;
-      blocked: boolean;
-      packs: CreditPackOffer[];
-      activity: Array<{ amountMicros: number; reversalMicros: number }>;
-      order: { id: string; status: CreditCheckoutStatus } | null;
-    }>;
+    return studioCreditWalletSchema.parse(await response.json());
   };
   const initialOrderId = crypto.randomUUID();
   const checkout = (terms: Partial<CreditCheckoutRequest> = {}) =>

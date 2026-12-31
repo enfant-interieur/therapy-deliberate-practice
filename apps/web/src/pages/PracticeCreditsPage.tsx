@@ -27,7 +27,7 @@ import "../credits/PracticeCredits.css";
 export const PracticeCreditsPage = () => {
   const sessionId = useAppSelector((state) => state.auth.sessionId);
   const location = useLocation();
-  return <AccountCredits key={JSON.stringify([sessionId,location.key])} />;
+  return <AccountCredits key={JSON.stringify([sessionId, location.key])} />;
 };
 
 const AccountCredits = () => {
@@ -129,10 +129,28 @@ const AccountCredits = () => {
   const selectedPack = wallet.packs.find((pack) => pack.id === selectedId);
 
   const reserved = Math.max(0, wallet.balanceMicros - wallet.availableMicros);
-  const canPractise =
-    !wallet.blocked &&
-    wallet.availableMicros >=
-      Math.min(wallet.ceilingMicros.typed, wallet.ceilingMicros.audio);
+  const typed = Math.floor(wallet.availableMicros / wallet.ceilingMicros.typed);
+  const audio = Math.floor(wallet.availableMicros / wallet.ceilingMicros.audio);
+  const canPractise = !wallet.blocked && (typed > 0 || audio > 0);
+  const coverage = () => {
+    if (!canPractise) {
+      return t("credits.belowMinimum", {
+        typed: formatCredits(wallet.ceilingMicros.typed, language),
+        audio: formatCredits(wallet.ceilingMicros.audio, language),
+      });
+    }
+    const written = t("credits.coverageWritten", { count: typed });
+    if (!audio) {
+      return t("credits.coverageTypedOnly", {
+        typed: written,
+        minimum: formatCredits(wallet.ceilingMicros.audio, language),
+      });
+    }
+    return t("credits.coverageExplanation", {
+      typed: written,
+      audio: t("credits.coverageAudio", { count: audio }),
+    });
+  };
   const checkoutDisabled =
     isFetching ||
     checkoutLoading ||
@@ -220,7 +238,11 @@ const AccountCredits = () => {
           <p>{t("credits.description")}</p>
           <p className="credit-balance" aria-live="polite">
             <strong>{formatCredits(wallet.balanceMicros, language)}</strong>
-            <span>{t("credits.balanceLabel")}</span>
+            <span>
+              {t("credits.balanceLabel", {
+                count: wallet.balanceMicros / MICROS_PER_CREDIT,
+              })}
+            </span>
           </p>
           {reserved > 0 && !wallet.blocked && (
             <p className="credit-reserved" role="status">
@@ -233,16 +255,7 @@ const AccountCredits = () => {
           {!wallet.blocked && wallet.availableMicros > 0 && (
             <details className="credit-coverage">
               <summary>{t("credits.coverage")}</summary>
-              <p>
-                {t("credits.coverageExplanation", {
-                  typed: Math.floor(
-                    wallet.availableMicros / wallet.ceilingMicros.typed,
-                  ),
-                  audio: Math.floor(
-                    wallet.availableMicros / wallet.ceilingMicros.audio,
-                  ),
-                })}
-              </p>
+              <p>{coverage()}</p>
             </details>
           )}
           {!needsStatusCheck && (

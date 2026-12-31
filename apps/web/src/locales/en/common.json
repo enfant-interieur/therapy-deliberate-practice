@@ -2194,7 +2194,8 @@
     "manage": "Manage Practice Credits",
     "description": "Prepay for full feedback. Each credit covers one US cent of AI usage.",
     "back": "Back to exercises",
-    "balanceLabel": "credits in your account",
+    "balanceLabel_one": "credit in your account",
+    "balanceLabel_other": "credits in your account",
     "balanceLink": "Practice Credits. Balance {{amount}}",
     "choosePack": "Choose a pack",
     "count": "{{amount}} credits",
@@ -2260,8 +2261,14 @@
     "reservedQuote": "Some credits are reserved for feedback in progress. Check your balance before trying again.",
     "noTopUp": "You don’t have enough available credits. Purchases are paused.",
     "coverage": "How many responses can I practise?",
-    "coverageExplanation": "At the maximum charge, your available credits cover {{typed}} written responses or {{audio}} recordings. You may be able to practise more if a response costs less.",
-    "refreshBalance": "Refresh balance"
+    "coverageExplanation": "At the maximum charge, your available credits cover {{typed}} or {{audio}}. You may be able to practise more if a response costs less.",
+    "refreshBalance": "Refresh balance",
+    "coverageWritten_one": "{{count}} written response",
+    "coverageWritten_other": "{{count}} written responses",
+    "coverageAudio_one": "{{count}} recording",
+    "coverageAudio_other": "{{count}} recordings",
+    "coverageTypedOnly": "At the maximum charge, your available credits cover {{typed}}. A recording requires {{minimum}} available credits.",
+    "belowMinimum": "You need at least {{typed}} available credits for a written response or {{audio}} for a recording."
   },
   "quoti": {
     "first": "Quoti",

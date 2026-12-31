@@ -2194,7 +2194,8 @@
     "manage": "Gérer mes crédits de pratique",
     "description": "Prépayez vos évaluations. Un crédit couvre 0,01 USD d’utilisation de l’IA.",
     "back": "Retour aux exercices",
-    "balanceLabel": "crédits sur votre compte",
+    "balanceLabel_one": "crédit sur votre compte",
+    "balanceLabel_other": "crédits sur votre compte",
     "balanceLink": "Crédits de pratique. Solde de {{amount}}",
     "choosePack": "Choisissez une recharge",
     "count": "{{amount}} crédits",
@@ -2260,8 +2261,14 @@
     "reservedQuote": "Des crédits sont réservés pour un retour en cours. Vérifiez votre solde avant de réessayer.",
     "noTopUp": "Votre solde disponible est insuffisant. Les achats sont suspendus.",
     "coverage": "Combien de réponses puis-je travailler ?",
-    "coverageExplanation": "Au tarif maximal, vos crédits disponibles couvrent {{typed}} réponses écrites ou {{audio}} enregistrements. Vous pourrez en faire davantage si le coût réel est inférieur.",
-    "refreshBalance": "Actualiser le solde"
+    "coverageExplanation": "Au tarif maximal, vos crédits disponibles couvrent {{typed}} ou {{audio}}. Vous pourrez en faire davantage si le coût réel est inférieur.",
+    "refreshBalance": "Actualiser le solde",
+    "coverageWritten_one": "{{count}} réponse écrite",
+    "coverageWritten_other": "{{count}} réponses écrites",
+    "coverageAudio_one": "{{count}} enregistrement",
+    "coverageAudio_other": "{{count}} enregistrements",
+    "coverageTypedOnly": "Au tarif maximal, vos crédits disponibles couvrent {{typed}}. Pour un enregistrement, il faut {{minimum}} crédits disponibles.",
+    "belowMinimum": "Il faut au moins {{typed}} crédits disponibles pour une réponse écrite ou {{audio}} pour un enregistrement."
   },
   "quoti": {
     "first": "Quoti",

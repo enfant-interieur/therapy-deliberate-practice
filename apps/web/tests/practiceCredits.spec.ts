@@ -1013,6 +1013,7 @@ test("holds reduce available spending and a failed refresh removes cached checko
   await expect(
     page.getByText(/cover 2 written responses or 2 recordings/),
   ).toBeVisible();
+  await takePreview(page, "coverage-desktop.png");
   fixture.failSummary(true);
   await page.getByRole("button", { name: "Refresh balance" }).click();
   await expect(page.getByText("We couldn’t load your balance.")).toBeVisible();
@@ -1140,4 +1141,86 @@ test("a pending checkout cannot pull someone back from a different screen", asyn
   await page.getByRole("searchbox").fill("reflect");
   await expect(page).toHaveURL(/q=reflect/);
   expect(redirected).toBe(false);
+});
+
+test("French phone coverage counts only available credits and updates at the two price boundaries", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 820 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addInitScript(() => localStorage.setItem("i18nextLng", "fr"));
+  const balance = 700_000;
+  const fixture = await installCredits(page, "studio_credits", balance);
+  fixture.reserve(150_000);
+  await page.goto("/credits");
+  await page.getByText(/Combien de réponses/).click();
+  await expect(
+    page.getByText(/55 disponibles. 15 temporairement réservés/),
+  ).toBeVisible();
+  await expect(
+    page.getByText(/2 réponses écrites ou 2 enregistrements/),
+  ).toBeVisible();
+  await expectNoSeriousAccessibilityViolations(page);
+  await takePreview(page, "coverage-mobile.png");
+  const refresh = page.getByRole("button", { name: "Actualiser le solde" });
+  fixture.reserve(balance - creditQuote.audio);
+  await refresh.click();
+  await expect(
+    page.getByText(/1 réponse écrite ou 1 enregistrement\./),
+  ).toBeVisible();
+  fixture.reserve(balance - creditQuote.typed);
+  await refresh.click();
+  await expect(
+    page.getByText(/1 réponse écrite\. Pour un enregistrement/),
+  ).toBeVisible();
+  fixture.reserve(balance - creditQuote.typed + 1);
+  await refresh.click();
+  await expect(page.getByText(/Il faut au moins/)).toBeVisible();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(360);
+  expect(fixture.calls.checkout).toHaveLength(0);
+});
+
+test("an incomplete or zero price quote blocks checkout and paid feedback until a fresh quote arrives", async ({
+  page,
+}) => {
+  const fixture = await installCredits(page, "studio_credits", 700_000);
+  let healthy = false;
+  await page.route(/\/api\/v1\/me\/credits(?:\?|$)/, (route) =>
+    healthy
+      ? route.fallback()
+      : fulfillJson(route, {
+          balanceMicros: 700_000,
+          availableMicros: 700_000,
+          blocked: false,
+          testMode: true,
+          rateVersion: CREDIT_RATE_VERSION,
+          maxAudioSeconds: 120,
+          ceilingMicros: { typed: 0, audio: creditQuote.audio },
+          packs: packOffers,
+          activity: [],
+          order: null,
+        }),
+  );
+  await page.goto("/credits");
+  await expect(page.getByText("We couldn’t load your balance.")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: /Continue to payment/ }),
+  ).toHaveCount(0);
+  await page.goto("/practice/credit-task?session=credit-session");
+  await page.getByRole("radio", { name: /^Type/ }).check();
+  const draft = page.getByLabel("Written response", { exact: true });
+  await draft.fill(answer);
+  await expect(
+    page.getByText(/Studio Credits are temporarily unavailable/),
+  ).toBeVisible();
+  const submit = page.getByRole("button", { name: /Get feedback · up to/ });
+  await expect(submit).toBeDisabled();
+  healthy = true;
+  await page.getByRole("button", { name: "Check again", exact: true }).click();
+  await expect(submit).toBeEnabled();
+  await expect(draft).toHaveValue(answer);
+  expect(fixture.calls.checkout).toHaveLength(0);
+  expect(fixture.calls.practice).toHaveLength(0);
 });
