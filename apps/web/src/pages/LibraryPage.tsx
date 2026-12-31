@@ -1,11 +1,15 @@
 import { FamilyFooter } from "../components/quoti/Identity";
-import { ExerciseSummary } from "../components/quoti/ExerciseSummary";
-import { PlanActions, PlanNotice } from "../components/quoti/PlanActions";
+import { PlanNotice } from "../components/quoti/PlanActions";
+import {
+  CatalogueView,
+  ExerciseResult,
+  useCatalogueView,
+} from "../components/library/CatalogueView";
 import { usePlan } from "../practice/usePlan";
 import { Icon } from "../components/quoti/Icon";
 import { StudioArtwork } from "../components/StudioArtwork";
 import { PathLinks } from "../components/quoti/PathLinks";
-import { practicePaths, artFor } from "../practice/catalogue";
+import { practicePaths } from "../practice/catalogue";
 import "./library/Library.css";
 import { PracticeJourney } from "../components/PracticeJourney";
 import { PracticeStart } from "../components/library/PracticeStart";
@@ -34,6 +38,7 @@ export const LibraryPage = ({
 }) => {
   const { t, i18n } = useTranslation();
   const controls = usePlan();
+  const layout = useCatalogueView();
   const resultsRef = useRef<HTMLHeadingElement>(null);
   const location = useLocation();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -46,6 +51,27 @@ export const LibraryPage = ({
     data,
     refetch,
   } = catalogue;
+  const returnedLink = useRef<HTMLAnchorElement>(null);
+  const returnId = (location.state as { focusExercise?: unknown } | null)
+    ?.focusExercise;
+  const restored = useRef(false);
+  // The explicit return link creates a new history entry. Restore the exercise
+  // once its filtered results are available, without moving focus on refetch.
+  useEffect(() => {
+    if (
+      !returnId ||
+      restored.current ||
+      isLoading ||
+      isSearchPending ||
+      isError
+    )
+      return;
+    const link = returnedLink.current;
+    restored.current = true;
+    if (!link || document.querySelector("dialog[open]")) return;
+    link.focus({ preventScroll: true });
+    link.scrollIntoView({ block: "center", behavior: "instant" });
+  }, [returnId, data, isLoading, isSearchPending, isError]);
   const [draftState, setDraftState] = useState(searchState);
   const [isAdvancedOpen, setIsAdvancedOpen] = useState(false);
   const { data: languagesData } = useGetTaskLanguagesQuery();
@@ -241,12 +267,15 @@ export const LibraryPage = ({
             />
           </div>
           <div className="qt-filter-chips">
-            <ActiveFilterChips
-              resultsSummary={resultsSummary}
-              filters={searchState}
-              onRemoveFilter={handleRemoveFilter}
-              onClearAll={handleClearAll}
-            />
+            <div className="catalogue-toolbar">
+              <ActiveFilterChips
+                resultsSummary={resultsSummary}
+                filters={searchState}
+                onRemoveFilter={handleRemoveFilter}
+                onClearAll={handleClearAll}
+              />
+              <CatalogueView {...layout} />
+            </div>
             <LibraryAdvancedFilters
               loading={tagsQuery.isFetching || domainsQuery.isFetching}
               failed={tagsQuery.isError || domainsQuery.isError}
@@ -264,7 +293,12 @@ export const LibraryPage = ({
             />
           </div>
           <PlanNotice controls={controls} />
-          <div className="qt-exercises">
+          <div
+            id="exercise-results"
+            className="qt-exercises"
+            data-view={layout.view}
+            aria-busy={isSearchPending}
+          >
             {isLoading &&
               Array.from({ length: 4 }).map((_, index) => (
                 <div
@@ -287,47 +321,14 @@ export const LibraryPage = ({
             {!isLoading &&
               !isError &&
               data.map((task) => (
-                <article
+                <ExerciseResult
                   key={task.id}
-                  className="studio-card studio-task min-w-0 p-5 sm:p-7"
-                >
-                  <div className="qt-task-head">
-                    <img
-                      alt=""
-                      loading="lazy"
-                      width="80"
-                      height="80"
-                      src={"/quoti/art/" + artFor(task) + ".webp"}
-                    />
-                    <div>
-                      <p className="studio-eyebrow">
-                        {task.skill_domain}{" "}
-                        {task.language && " · " + task.language.toUpperCase()}
-                      </p>
-                      <h3>{task.title}</h3>
-                    </div>
-                  </div>
-                  <ExerciseSummary task={task} withTags />
-                  <div className="studio-task-actions flex flex-wrap gap-3">
-                    <Link
-                      to={`/tasks/${task.id}`}
-                      state={{ libraryReturnTo }}
-                      className="studio-secondary"
-                      aria-label={`${t("library.viewDetails")} — ${task.title}`}
-                    >
-                      {t("library.viewDetails")}
-                    </Link>
-                    <Link
-                      to={`/practice/${task.id}`}
-                      state={{ libraryReturnTo }}
-                      className="studio-primary"
-                      aria-label={`${t("library.startPractice")} — ${task.title}`}
-                    >
-                      {t("library.startPractice")}
-                    </Link>
-                    <PlanActions task={task} controls={controls} />
-                  </div>
-                </article>
+                  task={task}
+                  controls={controls}
+                  libraryReturnTo={libraryReturnTo}
+                  view={layout.view}
+                  returnRef={task.id === returnId ? returnedLink : undefined}
+                />
               ))}
             {!isSearchPending && isError && (
               <div

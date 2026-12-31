@@ -202,8 +202,46 @@
   border: 1px solid var(--studio-line);
   padding-inline: 1.1rem;
 }
+.qt-language-control {
+  position: relative;
+  max-width: 100%;
+}
+.qt-language-control svg {
+  position: absolute;
+  top: 50%;
+  right: 0.78rem;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
 .qt-filters select {
-  padding-right: 0.72rem;
+  display: block;
+  appearance: none;
+  padding-inline: 0.92rem 2.04rem;
+  cursor: pointer;
+  min-height: 44px;
+  max-width: 100%;
+}
+@media (max-width: 380px) {
+  .qt-filters {
+    gap: 0.42rem;
+  }
+  .qt-filters :is(button, select) {
+    font-size: 0.8rem;
+    padding-left: 0.75rem;
+  }
+  .qt-filters button {
+    padding-right: 0.75rem;
+    gap: 0.35rem;
+  }
+}
+@media (forced-colors: active) {
+  .qt-filters select {
+    appearance: auto;
+    padding-right: 0.92rem;
+  }
+  .qt-language-control svg {
+    display: none;
+  }
 }
 .qt-filter-chips {
   display: grid;

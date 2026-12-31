@@ -205,6 +205,77 @@ test("guests can explore the family, day and night themes and bilingual exercise
   expect(requests).toEqual([]);
 });
 
+test("compact exercises and illustrated cards share the same plan and remember only the chosen view", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  const plan = await account(page);
+  await page.goto("/");
+  const results = page.locator("#exercise-results");
+  const row = results
+    .getByRole("article")
+    .filter({ hasText: "Reflect a feeling" });
+  await expect(button(page, "List")).toHaveAttribute("aria-pressed", "true");
+  await expect(results.getByRole("article")).toHaveCount(4);
+  await row
+    .getByRole("button", { name: "Show more — Reflect a feeling" })
+    .press("Enter");
+  await expect(row.getByText(tasks[0].description)).toBeVisible();
+  await row.getByRole("button", { name: "Save Reflect a feeling" }).click();
+  await expect(
+    row.getByRole("button", { name: "Unsave Reflect a feeling" }),
+  ).toBeEnabled();
+  await noOverflow(page);
+  await button(page, "Cards").press("Space");
+  await expect(button(page, "Cards")).toBeFocused();
+  await expect(results).toHaveAttribute("data-view", "cards");
+  await expect(row.getByRole("link", { name: /^View details/ })).toHaveText(
+    "View details",
+  );
+  await row
+    .getByRole("button", { name: "Add Reflect a feeling to queue" })
+    .click();
+  await expect.poll(() => plan.current().queue).toEqual(["task-0"]);
+  await noOverflow(page);
+  await page.reload();
+  await expect(button(page, "Cards")).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    row.getByRole("button", { name: "Remove Reflect a feeling from queue" }),
+  ).toBeEnabled();
+  await button(page, "List").press("Enter");
+  await expect(row.getByRole("link", { name: /^View details/ })).toContainText(
+    "Reflect a feeling",
+  );
+  await expect(
+    row.getByRole("link", { name: /^Start practice/ }),
+  ).toHaveAttribute("href", "/practice/task-0");
+  await expect(
+    row.getByRole("button", { name: "Unsave Reflect a feeling" }),
+  ).toBeEnabled();
+  expect(plan.writes()).toBe(2);
+  await page.reload();
+  await expect(button(page, "List")).toHaveAttribute("aria-pressed", "true");
+  await noOverflow(page);
+});
+
+test("Back to library returns focus to the same exercise and preserves filters in either view", async ({
+  page,
+}) => {
+  await account(page);
+  await page.setViewportSize({ width: 360, height: 720 });
+  await page.goto("/?language=en");
+  for (const view of ["List", "Cards"]) {
+    await button(page, view).click();
+    const exercise = link(page, "View details — Name a goal");
+    await exercise.press("Enter");
+    await link(page, "Back to library").press("Enter");
+    await expect(page).toHaveURL(/\/\?language=en$/);
+    await expect(exercise).toBeFocused();
+    await expect(exercise).toBeInViewport();
+    await expect(button(page, view)).toHaveAttribute("aria-pressed", "true");
+  }
+});
+
 test("learning paths skip completed steps and saved, queued and goal changes survive reload", async ({
   page,
 }) => {

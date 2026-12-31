@@ -410,7 +410,11 @@
     "viewDetails": "Voir les détails",
     "startPractice": "Commencer la pratique",
     "noResults": "Aucune tâche trouvée. Essayez une autre recherche.",
-    "mobilePlaceholder": "Compétences, situations…"
+    "mobilePlaceholder": "Compétences, situations…",
+    "layout": "Présentation des exercices",
+    "list": "Liste",
+    "cards": "Cartes",
+    "practiceShort": "Commencer"
   },
   "history": {
     "title": "Historique de pratique",

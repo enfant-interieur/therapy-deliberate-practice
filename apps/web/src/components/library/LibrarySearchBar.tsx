@@ -86,23 +86,23 @@ export function LibraryFilterControls({
   const { t } = useTranslation();
   return (
     <div className="qt-filters">
-      <label htmlFor="library-language-select" className="sr-only">
-        {t("library.languageLabel")}
+      <label className="qt-language-control">
+        <span className="sr-only">{t("library.languageLabel")}</span>
+        <select
+          id="library-language-select"
+          className="rounded-full"
+          value={language ?? ""}
+          onChange={(event) => onLanguageChange(event.target.value || null)}
+        >
+          <option value="">{t("library.languageAll")}</option>
+          {languages.map((item) => (
+            <option key={item} value={item}>
+              {item.toUpperCase()}
+            </option>
+          ))}
+        </select>
+        <Icon name="chevron" size={15} />
       </label>
-      <select
-        id="library-language-select"
-        className="min-h-11 max-w-full shrink-0 rounded-full bg-slate-900/60 px-3 py-1 text-xs text-slate-200 outline-none"
-        value={language ?? ""}
-        onChange={(event) => onLanguageChange(event.target.value || null)}
-        aria-label={t("library.languageLabel")}
-      >
-        <option value="">{t("library.languageAll")}</option>
-        {languages.map((item) => (
-          <option key={item} value={item}>
-            {item.toUpperCase()}
-          </option>
-        ))}
-      </select>
       <button
         type="button"
         onPointerEnter={onFilterIntent}

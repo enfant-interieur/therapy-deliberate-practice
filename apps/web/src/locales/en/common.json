@@ -410,7 +410,11 @@
     "viewDetails": "View details",
     "startPractice": "Start practice",
     "noResults": "No tasks found. Try a different search.",
-    "mobilePlaceholder": "Skills or situations…"
+    "mobilePlaceholder": "Skills or situations…",
+    "layout": "Exercise layout",
+    "list": "List",
+    "cards": "Cards",
+    "practiceShort": "Practice"
   },
   "history": {
     "title": "Practice history",

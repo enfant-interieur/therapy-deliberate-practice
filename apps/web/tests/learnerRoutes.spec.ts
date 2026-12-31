@@ -210,6 +210,23 @@ test.describe("requirements-mapped learner routes", () => {
       });
       await expect(detail).toHaveAttribute("href", `/tasks/${entry.id}`);
       await expect(practice).toHaveAttribute("href", `/practice/${entry.id}`);
+      await expect(detail).toContainText(entry.title);
+      await expect(practice).toHaveText("Commencer");
+    }
+    await page
+      .getByRole("button", { name: "Cartes", exact: true })
+      .press("Enter");
+    for (const entry of [task, frenchTask]) {
+      const detail = page.getByRole("link", {
+        name: `Voir les détails — ${entry.title}`,
+        exact: true,
+      });
+      const practice = page.getByRole("link", {
+        name: `Commencer la pratique — ${entry.title}`,
+        exact: true,
+      });
+      await expect(detail).toHaveAttribute("href", `/tasks/${entry.id}`);
+      await expect(practice).toHaveAttribute("href", `/practice/${entry.id}`);
       await expect(detail).toHaveText("Voir les détails");
       await expect(practice).toHaveText("Commencer la pratique");
     }

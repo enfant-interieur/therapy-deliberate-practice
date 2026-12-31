@@ -25,9 +25,15 @@ export const ExerciseDetailPage = () => {
     includeInteractions: true,
   });
 
-  const requestedLibraryReturnTo = (
-    location.state as { libraryReturnTo?: unknown } | null
-  )?.libraryReturnTo;
+  const navigation = location.state as {
+    libraryReturnTo?: unknown;
+    fromCatalogue?: unknown;
+  } | null;
+  const requestedLibraryReturnTo = navigation?.libraryReturnTo;
+  const returnState =
+    !origin && navigation?.fromCatalogue === true
+      ? { focusExercise: id }
+      : undefined;
   const libraryReturnTo =
     typeof requestedLibraryReturnTo === "string" &&
     (requestedLibraryReturnTo === "/" ||
@@ -85,6 +91,7 @@ export const ExerciseDetailPage = () => {
           )}
           <Link
             to={origin?.path ?? libraryReturnTo}
+            state={returnState}
             className={missing ? "studio-primary" : "studio-secondary"}
           >
             {t(origin?.label ?? "exercise.backToLibrary")}
@@ -133,6 +140,7 @@ export const ExerciseDetailPage = () => {
             <PlanActions task={data} controls={controls} />
             <Link
               to={origin?.path ?? libraryReturnTo}
+              state={returnState}
               className="exercise-back"
             >
               {t(origin?.label ?? "exercise.backToLibrary")}
