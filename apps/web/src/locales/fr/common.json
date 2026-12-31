@@ -435,8 +435,8 @@
   },
   "leaderboard": {
     "title": "Classement",
-    "subtitle": "Score moyen basé sur vos dernières tentatives selon les filtres sélectionnés.",
-    "status": "Meilleurs joueurs",
+    "subtitle": "Seuls les profils publics apparaissent ici. Le score est la moyenne des derniers résultats vérifiés de chaque membre, à raison d’un par exercice.",
+    "status": "Communauté",
     "updated": "Mis à jour {{time}}",
     "tooltip": "Classement",
     "loading": "Chargement du classement...",
@@ -458,14 +458,15 @@
       "limit": "Limite de résultats",
       "limitHint": "Limite personnalisée appliquée.",
       "clear": "Tout effacer",
-      "all": "Tous"
+      "all": "Tous",
+      "top": "Top {{count}}"
     },
     "table": {
       "rank": "Rang",
-      "player": "Joueur",
+      "player": "Membre",
       "playerSubtext": "Dernières tentatives",
       "score": "Score",
-      "played": "Jouées",
+      "played": "Exercices",
       "lastActive": "Dernière activité"
     }
   },

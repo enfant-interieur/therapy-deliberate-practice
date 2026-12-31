@@ -435,8 +435,8 @@
   },
   "leaderboard": {
     "title": "Leaderboard",
-    "subtitle": "Average score across your latest attempts for the selected filters.",
-    "status": "Top players",
+    "subtitle": "Only public profiles appear here. Scores average each learner’s latest verified result for each exercise.",
+    "status": "Community",
     "updated": "Updated {{time}}",
     "tooltip": "Leaderboard",
     "loading": "Loading leaderboard...",
@@ -458,14 +458,15 @@
       "limit": "Results limit",
       "limitHint": "Custom limit applied.",
       "clear": "Clear all",
-      "all": "All"
+      "all": "All",
+      "top": "Top {{count}}"
     },
     "table": {
       "rank": "Rank",
-      "player": "Player",
+      "player": "Learner",
       "playerSubtext": "Latest attempts",
       "score": "Score",
-      "played": "Played",
+      "played": "Exercises",
       "lastActive": "Last active"
     }
   },

@@ -33,7 +33,9 @@ export const useLeaderboardFilters = () => {
     const language = normalizeParam(searchParams.get("language"));
     const limitValue = Number(searchParams.get("limit"));
     const limit =
-      Number.isFinite(limitValue) && limitValue > 0 ? limitValue : defaultLimit;
+      Number.isInteger(limitValue) && limitValue > 0 && limitValue <= 200
+        ? limitValue
+        : defaultLimit;
 
     return {
       tags,
@@ -51,14 +53,16 @@ export const useLeaderboardFilters = () => {
       updated.delete("tags");
       nextTags.forEach((tag) => updated.append("tag", tag));
 
-      const nextSkillDomain = next.skillDomain ?? filters.skillDomain;
+      const nextSkillDomain =
+        next.skillDomain === undefined ? filters.skillDomain : next.skillDomain;
       if (nextSkillDomain) {
         updated.set("skill_domain", nextSkillDomain);
       } else {
         updated.delete("skill_domain");
       }
 
-      const nextLanguage = next.language ?? filters.language;
+      const nextLanguage =
+        next.language === undefined ? filters.language : next.language;
       if (nextLanguage) {
         updated.set("language", nextLanguage);
       } else {

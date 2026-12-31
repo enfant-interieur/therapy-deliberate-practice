@@ -1,4 +1,6 @@
 import { IllustratedHeading } from "../components/quoti/IllustratedHeading";
+import { catalogueQuery } from "../practice/catalogue";
+import "./leaderboard/Leaderboard.css";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useGetLeaderboardQuery, useGetTasksQuery } from "../store/api";
@@ -20,7 +22,7 @@ export const LeaderboardPage = () => {
     defaultLimit,
   } = useLeaderboardFilters();
 
-  const { data: tasks = [] } = useGetTasksQuery({ published: 1 });
+  const { data: tasks = [] } = useGetTasksQuery(catalogueQuery);
 
   const { availableTags, availableSkillDomains, availableLanguages } =
     useMemo(() => {
@@ -58,7 +60,7 @@ export const LeaderboardPage = () => {
   );
 
   const {
-    data: leaderboardData,
+    currentData: leaderboardData,
     isLoading,
     isFetching,
     isError,
@@ -67,7 +69,7 @@ export const LeaderboardPage = () => {
   const generatedAt = leaderboardData?.generated_at ?? null;
 
   return (
-    <div className="space-y-8">
+    <div className="qt-leaderboard">
       <IllustratedHeading
         scene="bridge"
         eyebrow={t("leaderboard.status")}
@@ -102,7 +104,7 @@ export const LeaderboardPage = () => {
 
       <LeaderboardTable
         entries={leaderboardData?.entries ?? []}
-        isLoading={isLoading}
+        isLoading={isLoading || (isFetching && !leaderboardData)}
         isFetching={isFetching}
         isError={isError}
         onRetry={() => void refetch()}

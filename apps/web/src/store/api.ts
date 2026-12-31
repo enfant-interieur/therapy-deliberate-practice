@@ -316,6 +316,7 @@ export type MinigameRoundResult = {
 
 export type LeaderboardEntry = {
   user_id: string;
+  portrait?: number | null;
   display_name: string;
   score: number;
   played: number;

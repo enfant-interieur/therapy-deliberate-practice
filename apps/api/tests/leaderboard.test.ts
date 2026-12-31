@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { readFileSync } from "node:fs";
 import Database from "better-sqlite3";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/better-sqlite3";
-import { attempts, tasks, users } from "../src/db/schema";
+import { attempts, practicePlans, tasks, users } from "../src/db/schema";
 import {
   fetchLeaderboardEntries,
   fetchUserProfileStats,
@@ -54,6 +55,15 @@ const setupDb = () => {
       model_info TEXT
     );
   `);
+  sqlite.exec(
+    readFileSync(
+      new URL(
+        "../../worker/migrations/0022_practice_plans.sql",
+        import.meta.url,
+      ),
+      "utf8",
+    ),
+  );
   const db = drizzle(sqlite);
   return { db, sqlite };
 };
@@ -255,6 +265,47 @@ test("fetchLeaderboardEntries aggregates trusted latest attempts and ignores a s
   assert.equal(entries[1].score, 3);
   assert.equal(entries[1].played, 2);
   assert.equal(entries[1].last_active_at, 220);
+});
+
+test("leaderboards only add the public portrait and still include learners without a plan", async () => {
+  const db = await seedBaseData();
+  await db
+    .insert(practicePlans)
+    .values({
+      userId: "user-1",
+      revision: 1,
+      portrait: 0,
+      weeklyGoal: 18,
+      saved: ["private-task-1"],
+      queue: ["private-task-2"],
+    });
+  const query = { tags: [], skillDomain: null, language: null, limit: 50 };
+  const entries = await fetchLeaderboardEntries(db, query);
+  const first = entries.find((entry) => entry.user_id === "user-1");
+  assert.equal(first?.portrait, 0);
+  assert.equal(
+    entries.find((entry) => entry.user_id === "user-2")?.portrait,
+    null,
+  );
+  assert.deepEqual(Object.keys(first!).sort(), [
+    "display_name",
+    "last_active_at",
+    "played",
+    "portrait",
+    "score",
+    "user_id",
+  ]);
+  assert.doesNotMatch(JSON.stringify(entries), /private-task|weeklyGoal|@/);
+  await db
+    .update(users)
+    .set({ is_profile_public: false })
+    .where(eq(users.id, "user-1"));
+  const hidden = await fetchLeaderboardEntries(db, query);
+  assert.deepEqual(
+    hidden.map((entry) => entry.user_id),
+    ["user-2"],
+  );
+  assert.equal(hidden[0].portrait, null);
 });
 
 test("fetchLeaderboardEntries returns empty when no tasks match", async () => {

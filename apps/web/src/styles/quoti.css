@@ -134,6 +134,29 @@ body {
   :where(input:not([type="radio"], [type="checkbox"]), textarea, select) {
   border-color: var(--studio-control-edge);
 }
+/* WebKit may shrink native menus below their declared minimum height.
+   Leave platform rendering intact for high contrast and playback speed. */
+@media (forced-colors: none) {
+  .studio-shell
+    :is(.qt-history, .rank-options, .qt-drawer, #library-advanced-panel)
+    select,
+  .studio-shell #settings-ai-mode {
+    appearance: none;
+    min-height: 44px;
+    max-width: 100%;
+    text-overflow: ellipsis;
+    padding-right: 2.25rem;
+    background-image:
+      linear-gradient(45deg, transparent 48%, currentColor 50%),
+      linear-gradient(135deg, currentColor 48%, transparent 50%);
+    background-position:
+      right 1.18rem center,
+      right calc(1.18rem - 5px) center;
+    background-size: 5px 5px;
+    background-repeat: no-repeat;
+    cursor: pointer;
+  }
+}
 .studio-main :where(a, button) {
   transition:
     background-color 0.16s,

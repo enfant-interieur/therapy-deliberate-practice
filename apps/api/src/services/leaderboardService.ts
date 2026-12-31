@@ -1,6 +1,6 @@
 import { and, desc, eq, sql, isNotNull } from "drizzle-orm";
 import type { ApiDatabase } from "../db/types";
-import { attempts, tasks, users } from "../db/schema";
+import { attempts, practicePlans, tasks, users } from "../db/schema";
 
 export type LeaderboardQuery = {
   tags: string[];
@@ -12,6 +12,7 @@ export type LeaderboardQuery = {
 export type LeaderboardEntry = {
   user_id: string;
   display_name: string;
+  portrait: number | null;
   score: number;
   played: number;
   last_active_at: number | null;
@@ -102,20 +103,23 @@ export const fetchLeaderboardEntries = async (
     .select({
       user_id: latestAttempts.user_id,
       display_name: users.display_name,
+      portrait: practicePlans.portrait,
       score: averageScore.as("score"),
       played: playedCount.as("played"),
       last_active_at: lastActive.as("last_active_at"),
     })
     .from(latestAttempts)
     .innerJoin(users, eq(users.id, latestAttempts.user_id))
+    .leftJoin(practicePlans, eq(practicePlans.userId, users.id))
     .where(eq(users.is_profile_public, true))
-    .groupBy(latestAttempts.user_id, users.display_name)
+    .groupBy(latestAttempts.user_id, users.display_name, practicePlans.portrait)
     .orderBy(desc(averageScore), desc(playedCount), desc(lastActive))
     .limit(query.limit);
 
   return rows.map((row) => ({
     user_id: row.user_id,
     display_name: buildDisplayName(row.display_name),
+    portrait: row.portrait,
     score: Number(row.score ?? 0),
     played: Number(row.played ?? 0),
     last_active_at: row.last_active_at ?? null,

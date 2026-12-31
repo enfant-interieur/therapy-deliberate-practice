@@ -1,0 +1,315 @@
+.qt-leaderboard {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.6rem;
+  overflow-wrap: anywhere;
+  color: var(--studio-paper);
+}
+.rank-controls,
+.rank-search,
+.rank-choices,
+.rank-choices button,
+.rank-table a {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+}
+.rank-controls,
+.rank-search,
+.rank-choices {
+  flex-wrap: wrap;
+}
+.rank-controls {
+  gap: 0.55rem 1.25rem;
+}
+.rank-controls .studio-secondary {
+  gap: 0.46rem;
+}
+.rank-controls p {
+  flex: 1 1 12rem;
+  font-size: 0.94rem;
+  color: var(--studio-secondary-text);
+}
+.rank-controls [aria-expanded="true"] svg:last-child {
+  transform: rotate(180deg);
+}
+.rank-clear {
+  color: var(--studio-accent);
+  font-weight: 600;
+  min-height: 44px;
+  padding: 0 0.32rem;
+  font-size: 0.88rem;
+}
+.rank-clear:hover,
+.rank-table a:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.24em;
+}
+.rank-options:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) repeat(2, minmax(0, 1fr));
+  gap: 1.2rem;
+  padding: 1.35rem;
+  border-radius: 1.28rem;
+  margin-top: 1.1rem;
+  background: var(--qt-tint-bg);
+}
+.rank-options label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  justify-content: space-between;
+}
+.rank-options label,
+.rank-options legend {
+  font-size: 0.9rem;
+  font-weight: 620;
+}
+.rank-options :is(select, input) {
+  width: 100%;
+  max-width: 100%;
+  display: block;
+  border: 1px solid var(--studio-control-edge);
+  border-radius: 0.82rem;
+  background-color: var(--studio-surface);
+  font-size: 1rem;
+  min-height: 44px;
+  font-weight: 440;
+  padding: 0.55rem 0.7rem;
+  color: var(--studio-paper);
+}
+.rank-tags {
+  grid-column: 1/-1;
+  min-width: 0;
+}
+.rank-search {
+  margin: 0.5rem 0 0.95rem;
+}
+.rank-search input {
+  width: min(100%, 22rem);
+}
+.rank-choices {
+  max-height: 13.5rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0.25rem;
+  margin: -0.25rem;
+  gap: 0.45rem;
+  font-size: 0.9rem;
+}
+.rank-choices button {
+  gap: 0.28rem;
+  font-weight: 530;
+  font-size: 0.85rem;
+  min-height: 42px;
+  padding: 0.45rem 0.85rem;
+  border-radius: 2rem;
+  background-color: var(--studio-surface);
+  border: 1px solid var(--studio-line);
+}
+.rank-choices button[aria-pressed="true"] {
+  background: var(--studio-action);
+  color: var(--studio-canvas);
+}
+.rank-choices button svg {
+  flex: none;
+}
+.rank-choices button:hover {
+  border-color: var(--studio-accent);
+}
+.rank-status {
+  padding: 2rem;
+  text-align: center;
+  color: var(--studio-secondary-text);
+  border: 1px dashed var(--studio-control-edge);
+  border-radius: 1.45rem;
+}
+.rank-status h2 {
+  font: 560 1.8rem/1.2 var(--qt-display);
+  margin-bottom: 0.68rem;
+  color: var(--studio-paper);
+}
+.rank-placeholder {
+  margin-top: 0.7rem;
+  height: 3rem;
+  border-radius: 0.84rem;
+  background: var(--qt-tint-bg);
+}
+.rank-results {
+  border-radius: 1.3rem;
+  background: var(--studio-surface);
+  border: 1px solid var(--studio-line);
+  overflow: clip;
+  container-type: inline-size;
+}
+.rank-table {
+  width: 100%;
+  border-spacing: 0;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.95rem;
+  color: var(--studio-secondary-text);
+}
+.rank-table thead {
+  background: var(--qt-tint-bg);
+}
+.rank-table :is(th, td) {
+  vertical-align: middle;
+  padding: 0.94rem 1rem;
+}
+.rank-table thead th,
+.rank-label {
+  font-size: 0.82rem;
+  color: var(--studio-secondary-text);
+  font-weight: 620;
+}
+.rank-table tr > :first-child {
+  text-align: center;
+}
+@container (width > 47rem) {
+  .rank-table tr > :first-child {
+    width: 5rem;
+  }
+  .rank-table tr > :nth-child(2) {
+    width: 40%;
+  }
+}
+.rank-table tbody tr + tr {
+  border-top: 1px solid var(--studio-line);
+}
+.rank-table tbody tr:is(:focus-within, :hover) {
+  background: color-mix(in srgb, var(--qt-tint-bg) 55%, transparent);
+}
+.rank-table a {
+  width: fit-content;
+  color: var(--studio-paper);
+  font-weight: 610;
+  font-size: 1.05rem;
+  min-height: 44px;
+  gap: 0.95rem;
+}
+.rank-table a:hover {
+  color: var(--studio-accent);
+}
+.rank-place span,
+.rank-portrait {
+  display: inline-grid;
+  place-items: center;
+  border-radius: 50%;
+  flex: none;
+}
+.rank-place span {
+  width: 2.25rem;
+  height: 2.25rem;
+  font-weight: 640;
+}
+.rank-place [data-place="1"] {
+  background: #fee4a6;
+  color: #70360b;
+}
+.rank-place [data-place="2"] {
+  background: #d9e9f1;
+  color: #324663;
+}
+.rank-place [data-place="3"] {
+  background: #ffd2be;
+  color: #803514;
+}
+.rank-portrait {
+  width: 44px;
+  height: 44px;
+  color: var(--studio-accent);
+  background: var(--qt-tint-bg);
+}
+.rank-table .rank-score {
+  font-size: 1.05rem;
+  font-weight: 680;
+  color: var(--studio-accent);
+}
+.rank-label {
+  display: none;
+}
+@container (max-width:47rem) {
+  .rank-table,
+  .rank-table tbody {
+    display: block;
+  }
+  .rank-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+  .rank-table tbody tr {
+    display: grid;
+    grid-template-columns: 2.1rem repeat(3, minmax(0, 1fr));
+    align-items: start;
+    padding: 0.85rem 0.85rem 1.1rem;
+    gap: 0.68rem 0.45rem;
+  }
+  .rank-table tbody tr > :is(td, th) {
+    padding: 0;
+  }
+  .rank-table tbody tr > :first-child {
+    align-self: center;
+  }
+  .rank-table tbody th {
+    grid-column: 2/-1;
+  }
+  .rank-table tbody .rank-score {
+    grid-column: 2;
+  }
+  .rank-label {
+    display: block;
+    font-size: 0.75rem;
+    line-height: 1.3;
+    color: var(--studio-muted);
+    margin-bottom: 0.2rem;
+  }
+  .rank-table a {
+    gap: 0.65rem;
+  }
+  .rank-place span {
+    width: 1.96rem;
+    height: 1.96rem;
+  }
+}
+@container (max-width:22rem) {
+  .rank-table tbody tr {
+    padding-inline: 0.65rem;
+    grid-template-columns: 1.9rem 1fr 0.95fr 1.6fr;
+  }
+  .rank-table tbody tr > .rank-score {
+    grid-column: 1/3;
+  }
+  .rank-portrait {
+    width: 38px;
+    height: 38px;
+  }
+  .rank-table td {
+    font-size: 0.87rem;
+  }
+}
+@media (max-width: 700px) {
+  .qt-leaderboard {
+    gap: 1.1rem;
+  }
+  .rank-options:not([hidden]) {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 1rem;
+    gap: 0.88rem;
+  }
+  .rank-controls {
+    gap: 0.5rem 0.9rem;
+    justify-content: space-between;
+  }
+  .rank-controls p {
+    font-size: 0.87rem;
+    flex-basis: 100%;
+    order: 1;
+  }
+  .rank-choices button {
+    min-height: 44px;
+  }
+}

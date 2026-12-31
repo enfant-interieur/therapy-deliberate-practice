@@ -70,6 +70,7 @@ const installLearnerRoutes = async (page: Page) => {
         {
           user_id: "user-public",
           display_name: "Alex Learner",
+          portrait: 0,
           score: 3.8,
           played: 8,
           last_active_at: 1_753_697_600_000,
@@ -507,6 +508,98 @@ test.describe("requirements-mapped learner routes", () => {
       page.getByText(/no verified desktop release has been published yet/i),
     ).toBeVisible();
     await expectNoHorizontalOverflow(page);
+  });
+
+  test("rankings show the selected portrait and keep tag choices and filter resets keyboard accessible", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 760 });
+    await installLearnerRoutes(page);
+    await page.goto("/leaderboard?limit=7");
+    const first = page.getByRole("link", { name: "Alex Learner" });
+    await expect(first.locator("img")).toHaveAttribute(
+      "src",
+      "/quoti/portraits/0.webp",
+    );
+    await expect(
+      page.getByRole("link", { name: "Morgan Learner" }).locator("img"),
+    ).toHaveCount(0);
+    const row = page.getByRole("row").filter({ has: first });
+    const place = await row.locator(".rank-place span").boundingBox();
+    const head = await first.boundingBox();
+    expect(place!.x + place!.width).toBeLessThan(head!.x);
+    expect(head!.width).toBeGreaterThan(120);
+    const filters = page.getByRole("region", { name: "Filters", exact: true });
+    await filters
+      .getByRole("button", { name: "Filters", exact: true })
+      .press("Enter");
+    const skill = filters.getByLabel("Skill domain");
+    const language = filters.getByRole("combobox", {
+      name: "Language",
+      exact: true,
+    });
+    await expect(filters.getByLabel("Results limit")).toHaveValue("7");
+    await skill.selectOption("reflection");
+    await language.selectOption("en");
+    await expect(page).toHaveURL(/language=en/);
+    await language.selectOption("");
+    await expect(page).not.toHaveURL(/language=/);
+    await expect(skill).toHaveValue("reflection");
+    await language.selectOption("en");
+    const search = filters.getByRole("searchbox", { name: "Search tags" });
+    await search.fill("emp");
+    await search.press("Tab");
+    const tag = filters.getByRole("button", { name: "empathy", exact: true });
+    await expect(tag).toBeFocused();
+    await tag.press("Space");
+    await expect(tag).toHaveAttribute("aria-pressed", "true");
+    await expect(page).toHaveURL(/tag=empathy/);
+    await filters.getByRole("button", { name: "Clear all" }).press("Enter");
+    await expect(page).toHaveURL(/\/leaderboard$/);
+    await expect(language).toHaveValue("");
+    await expect(skill).toHaveValue("");
+    await expect(search).toHaveValue("");
+    await expect(tag).toHaveAttribute("aria-pressed", "false");
+    await expect(filters.getByLabel("Results limit")).toHaveValue("50");
+    const toggle = filters.getByRole("button", {
+      name: "Filters",
+      exact: true,
+    });
+    await expect(toggle).toBeFocused();
+    await tag.press("Escape");
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(toggle).toBeFocused();
+    await toggle.press("Enter");
+    await expectNoHorizontalOverflow(page);
+    await expectNoSeriousAccessibilityViolations(page);
+  });
+
+  test("changing leaderboard filters cannot show a previous ranking under a new selection", async ({
+    page,
+  }) => {
+    await installLearnerRoutes(page);
+    await page.goto("/leaderboard");
+    const player = page.getByRole("link", { name: "Alex Learner" });
+    await expect(player).toBeVisible();
+    let finish = () => {};
+    const gate = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    await page.route("**/api/v1/leaderboard?*", async (route) => {
+      await gate;
+      await fulfillJson(route, { entries: [], generated_at: null, query: {} });
+    });
+    try {
+      await page.getByRole("button", { name: "Filters", exact: true }).click();
+      await page.getByLabel("Skill domain").selectOption("reflection");
+      await expect(page.getByText("Loading leaderboard...")).toBeVisible();
+      await expect(player).toHaveCount(0);
+    } finally {
+      finish();
+    }
+    await expect(
+      page.getByText("No players match these filters."),
+    ).toBeVisible();
   });
 
   test("history and leaderboard distinguish failures from empty results and recover by keyboard", async ({
