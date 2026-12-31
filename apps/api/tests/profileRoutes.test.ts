@@ -200,6 +200,95 @@ test("profile routes enforce ownership and validation and persist a save across 
         score_trust: kind === "local" ? "local_unverified" : "cloud_trusted",
       });
     }
+    const planPath = "/api/v1/me/practice-plan";
+    const planHeaders = {
+      ...ownerHeaders,
+      "X-Practice-Owner": "profile-owner",
+    };
+    const firstPlan = {
+      revision: 0,
+      portrait: 0,
+      weeklyGoal: 5,
+      queue: ["shared", "local"],
+      saved: ["local", "shared"],
+    };
+    const savePlan = (payload: unknown, headers = planHeaders) =>
+      app.request(planPath, {
+        method: "PUT",
+        headers,
+        body: JSON.stringify(payload),
+      });
+    assert.equal((await app.request(planPath)).status, 401);
+    assert.equal(
+      (
+        await app.request(planPath, {
+          headers: { ...viewer, "X-Practice-Owner": "profile-owner" },
+        })
+      ).status,
+      403,
+    );
+    assert.equal(
+      (
+        await savePlan(firstPlan, {
+          ...viewer,
+          "X-Practice-Owner": "profile-owner",
+        })
+      ).status,
+      403,
+    );
+    const fresh = await app.request(planPath, { headers: planHeaders });
+    assert.match(fresh.headers.get("cache-control") ?? "", /no-store/);
+    assert.deepEqual(await fresh.json(), {
+      revision: 0,
+      portrait: null,
+      weeklyGoal: null,
+      queue: [],
+      saved: [],
+    });
+    for (const changes of [
+      { revision: -1 },
+      { revision: 2.5 },
+      { userId: "other-user" },
+      { portrait: 32 },
+      { portrait: "file" },
+      { weeklyGoal: 0 },
+      { weeklyGoal: 36 },
+      { saved: ["local", "local"] },
+      { queue: ["shared", "shared"] },
+      { queue: ["../local"] },
+      { queue: Array.from({ length: 25 }, (_, i) => String(i)) },
+      { saved: Array.from({ length: 101 }, (_, i) => String(i)) },
+    ]) {
+      assert.equal((await savePlan({ ...firstPlan, ...changes })).status, 400);
+    }
+    for (const missing of ["unpublished", "unknown"])
+      assert.equal(
+        (await savePlan({ ...firstPlan, saved: [missing] })).status,
+        422,
+      );
+    const savedPlan = { ...firstPlan, revision: 1 };
+    assert.deepEqual(await (await savePlan(firstPlan)).json(), savedPlan);
+    assert.equal((await savePlan(firstPlan)).status, 409);
+    const changed = { ...savedPlan, portrait: 31, queue: ["local", "shared"] };
+    assert.deepEqual(await (await savePlan(changed)).json(), {
+      ...changed,
+      revision: 2,
+    });
+    assert.equal((await savePlan(savedPlan)).status, 409);
+    assert.deepEqual(
+      await (await app.request(planPath, { headers: planHeaders })).json(),
+      { ...changed, revision: 2 },
+    );
+    assert.deepEqual(
+      (
+        await (
+          await app.request(planPath, {
+            headers: { ...viewer, "X-Practice-Owner": "other-user" },
+          })
+        ).json()
+      ).saved,
+      [],
+    );
     await db.insert(minigameSessions).values({
       id: "private-session",
       user_id: "profile-owner",
@@ -226,6 +315,11 @@ test("profile routes enforce ownership and validation and persist a save across 
       );
       assert.equal(shared.status, 200);
       const payload = await shared.json();
+      assert.equal(payload.profile.portrait, 31);
+      assert.doesNotMatch(
+        JSON.stringify(payload),
+        /"(saved|queue|weeklyGoal|revision)":/,
+      );
       assert.equal(payload.profile.insights.practice_summary.total_attempts, 1);
       assert.equal(
         payload.profile.insights.minigame_summary.recent_sessions.length,
@@ -240,6 +334,15 @@ test("profile routes enforce ownership and validation and persist a save across 
         /private-session|private cue|private reply|unpublished|@example/,
       );
     }
+    await db
+      .update(tasks)
+      .set({ is_published: false })
+      .where(eq(tasks.id, "local"));
+    const filtered = await (
+      await app.request(planPath, { headers: planHeaders })
+    ).json();
+    assert.deepEqual(filtered.saved, ["shared"]);
+    assert.deepEqual(filtered.queue, ["shared"]);
     await db
       .update(users)
       .set({ is_profile_public: false })

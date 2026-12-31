@@ -26,6 +26,18 @@ export const users = sqliteTable("users", {
   created_at: integer("created_at").notNull(),
 });
 
+export const practicePlans = sqliteTable("practice_plans", {
+  userId: text("user_id")
+    .primaryKey()
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  revision: integer("revision").notNull(),
+  portrait: integer("portrait"),
+  weeklyGoal: integer("weekly_goal"),
+  saved: text("saved", { mode: "json" }).$type<string[]>().notNull(),
+  queue: text("queue", { mode: "json" }).$type<string[]>().notNull(),
+});
+
 export const tasks = sqliteTable(
   "tasks",
   {

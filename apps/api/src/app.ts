@@ -1,3 +1,4 @@
+import { readPracticePlan, savePracticePlan } from "./services/practicePlanService";
 import { Hono, type Context } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { nanoid } from "nanoid";
@@ -14,6 +15,7 @@ import {
   minigameTeams,
   practiceSessionItems,
   practiceSessions,
+  practicePlans,
   taskCriteria,
   taskExamples,
   taskInteractionExamples,
@@ -47,6 +49,7 @@ import {
   deliberatePracticeTaskV2Schema,
   evaluationResultSchema,
   practiceRunInputSchema,
+  practicePlanSchema,
   taskCriterionSchema,
   taskExampleSchema,
   taskInteractionExampleSchema,
@@ -1212,6 +1215,7 @@ export const createApiApp = ({
   });
 
   app.get("/api/v1/profiles/:id", userAuth, async (c) => {
+    c.header("Cache-Control", "private, no-store");
     const user = c.get("user");
     const profileId = c.req.param("id");
     const log = logger.child({
@@ -1226,9 +1230,11 @@ export const createApiApp = ({
         display_name: users.display_name,
         bio: users.bio,
         is_profile_public: users.is_profile_public,
+        portrait: practicePlans.portrait,
         created_at: users.created_at,
       })
       .from(users)
+      .leftJoin(practicePlans, eq(practicePlans.userId, users.id))
       .where(eq(users.id, profileId))
       .limit(1);
 
@@ -1244,8 +1250,12 @@ export const createApiApp = ({
 
     const [stats, insights] = await Promise.all([
       fetchUserProfileStats(db, row.id),
-      fetchProfileInsights(db, row.id,
-        user.id === row.id && c.req.query("view") === "personal" ? "personal" : "shared"
+      fetchProfileInsights(
+        db,
+        row.id,
+        user.id === row.id && c.req.query("view") === "personal"
+          ? "personal"
+          : "shared",
       ),
     ]);
     log.info("Public profile fetched");
@@ -1255,6 +1265,7 @@ export const createApiApp = ({
         id: row.id,
         display_name: row.display_name,
         bio: row.bio ?? null,
+        portrait: row.portrait ?? null,
         created_at: new Date(row.created_at).toISOString(),
         stats: {
           average_score: stats.average_score,
@@ -1902,6 +1913,29 @@ export const createApiApp = ({
   app.use("/api/v1/admin/*", adminAuth);
 
   app.use("/api/v1/me/*", userAuth);
+  app.get("/api/v1/me/practice-plan", async (c) => {
+    c.header("Cache-Control", "private, no-store");
+    const owner = c.get("user").id;
+    if (c.req.header("X-Practice-Owner") !== owner)
+      return c.json({ error: "Account changed" }, 403);
+    return c.json(await readPracticePlan(db, owner));
+  });
+  app.put("/api/v1/me/practice-plan", async (c) => {
+    c.header("Cache-Control", "private, no-store");
+    const owner = c.get("user").id;
+    // Use the session as authority. The precondition catches a sign-out or account switch in another tab.
+    if (c.req.header("X-Practice-Owner") !== owner)
+      return c.json({ error: "Account changed" }, 403);
+    const parsed = practicePlanSchema.safeParse(
+      await c.req.json().catch(() => null),
+    );
+    if (!parsed.success) return c.json({ error: "Invalid plan" }, 400);
+    const result = await savePracticePlan(db, owner, parsed.data);
+    if (result === "unavailable")
+      return c.json({ error: "Exercise unavailable" }, 422);
+    if (result === "conflict") return c.json({ error: "Plan changed" }, 409);
+    return c.json(result);
+  });
   app.get("/api/v1/me/practice-resume", async (c) => {
     c.header("Cache-Control", "private, no-store");
     return c.json(await latestUnfinishedPractice(db, c.get("user").id));
@@ -3492,12 +3526,22 @@ export const createApiApp = ({
   app.get("/api/v1/me", async (c) => {
     const user = c.get("user");
     const log = logger.child({ requestId: c.get("requestId"), endpoint: "me" });
-    const [record] = await db
-      .select()
-      .from(users)
-      .where(eq(users.id, user.id))
-      .limit(1);
-    const settings = await getUserSettingsRow(user.id);
+    const [profiles, settings] = await Promise.all([
+      db
+        .select({
+          display_name: users.display_name,
+          bio: users.bio,
+          is_profile_public: users.is_profile_public,
+          created_at: users.created_at,
+          portrait: practicePlans.portrait,
+        })
+        .from(users)
+        .leftJoin(practicePlans, eq(practicePlans.userId, users.id))
+        .where(eq(users.id, user.id))
+        .limit(1),
+      getUserSettingsRow(user.id),
+    ]);
+    const [record] = profiles;
     log.info("User profile fetched", { userId: user.id });
     return c.json({
       id: user.id,
@@ -3505,6 +3549,7 @@ export const createApiApp = ({
       display_name: record?.display_name ?? "Player",
       bio: record?.bio ?? null,
       is_profile_public: record?.is_profile_public ?? false,
+      portrait: record?.portrait ?? null,
       created_at: record?.created_at
         ? new Date(record.created_at).toISOString()
         : null,
@@ -3908,6 +3953,7 @@ export const createApiApp = ({
   });
 
   app.get("/api/v1/attempts", async (c) => {
+    c.header("Cache-Control","private, no-store");
     const user = c.get("user");
     const log = logger.child({
       requestId: c.get("requestId"),
