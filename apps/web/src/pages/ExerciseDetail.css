@@ -1,0 +1,113 @@
+.exercise-intro {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 28%;
+  gap: 0.9rem clamp(1rem, 4vw, 3rem);
+  overflow-wrap: anywhere;
+}
+.exercise-intro::after {
+  display: none;
+}
+.exercise-intro > img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 1.35rem;
+  grid-row: 1/3;
+  grid-column: 2;
+  align-self: center;
+}
+.exercise-intro:has(img[hidden]) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.exercise-domain {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 1rem;
+  font-size: 0.81rem;
+  font-weight: 580;
+  color: var(--studio-muted);
+}
+.exercise-domain .studio-eyebrow {
+  letter-spacing: 0.1em;
+}
+.exercise-overview .studio-heading {
+  font-size: clamp(2rem, 3.9vw, 3.3rem);
+  line-height: 1.06;
+  text-wrap: balance;
+}
+.exercise-overview > p {
+  font-size: clamp(0.93rem, 1.28vw, 1.01rem);
+  line-height: 1.6;
+  margin-top: 1rem;
+  color: var(--studio-secondary-text);
+  white-space: pre-line;
+  max-width: 72ch;
+}
+.exercise-tags,
+.exercise-actions,
+.exercise-byline {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1.3rem;
+}
+.exercise-tags,
+.exercise-byline {
+  font-size: 0.8rem;
+  color: var(--studio-muted);
+}
+.exercise-tags li {
+  border: 1px solid var(--studio-line);
+  background: var(--studio-surface);
+  padding: 0.27rem 0.72rem;
+  border-radius: 2rem;
+}
+.exercise-byline {
+  margin-top: 0.92rem;
+  gap: 0.16rem 0.68rem;
+}
+.exercise-byline strong {
+  font-weight: 620;
+}
+.exercise-back {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--studio-accent-hover);
+  font-weight: 620;
+  padding-inline: 0.6rem;
+  font-size: 0.86rem;
+  text-underline-offset: 0.18em;
+}
+.exercise-back:hover {
+  text-decoration: underline;
+}
+.qt-exercise section h2 {
+  font: 570 clamp(1.48rem, 2.7vw, 1.95rem)/1.13 var(--qt-display);
+  letter-spacing: -0.025em;
+}
+@media (max-width: 47.99rem) {
+  .exercise-intro {
+    grid-template-columns: 3.6rem minmax(0, 1fr);
+    gap: 1rem;
+  }
+  .exercise-intro > img {
+    grid-column: 1;
+    grid-row: 1;
+    border-radius: 0.95rem;
+  }
+  .exercise-domain {
+    flex-direction: column;
+    align-items: start;
+    justify-content: center;
+  }
+  .exercise-overview {
+    grid-column: 1/-1;
+  }
+  .exercise-back {
+    padding-inline: 0.1rem;
+  }
+}

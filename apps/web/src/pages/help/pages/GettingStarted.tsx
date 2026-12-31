@@ -1,3 +1,7 @@
+import { STUDIO_CREDITS_MODE } from "@deliberate/shared";
+import { useGetMeSettingsQuery } from "../../../store/api";
+import { useAppSelector } from "../../../store/hooks";
+import { Icon } from "../../../components/quoti/Icon";
 import { Link, useOutletContext } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Callout } from "../components/Callout";
@@ -12,27 +16,22 @@ export const GettingStarted = () => {
   const { openAiSetup } = useOutletContext<HelpContext>();
   const { t } = useTranslation();
 
-  const quickStartSteps = [
-    {
-      title: t("help.gettingStarted.quickStart.steps.chooseTask.title"),
-      description: t(
-        "help.gettingStarted.quickStart.steps.chooseTask.description",
-      ),
-    },
-    {
-      title: t("help.gettingStarted.quickStart.steps.configureAi.title"),
-      description: t(
-        "help.gettingStarted.quickStart.steps.configureAi.description",
-      ),
-    },
-    {
-      title: t("help.gettingStarted.quickStart.steps.practiceReview.title"),
-      description: t(
-        "help.gettingStarted.quickStart.steps.practiceReview.description",
-      ),
-    },
+  const signedIn = useAppSelector((state) => state.auth.isAuthenticated);
+  const { currentData: settings } = useGetMeSettingsQuery(undefined, {
+    skip: !signedIn,
+  });
+  const credits =
+    settings?.studioCreditsAvailable && settings.aiMode === STUDIO_CREDITS_MODE;
+  const shortcuts = [
+    ["/today", "anchor", "today"],
+    ["/paths", "dialogue", "paths"],
+    ["/plan", "origami", "plan"],
+    ["/history", "voice", "history"],
+    ["/profile", "bridge", "profile"],
+    credits
+      ? ["/credits", "shell", "credits"]
+      : ["/settings", "compass", "settings"],
   ];
-
   return (
     <div className="space-y-6">
       <PageHeader
@@ -41,57 +40,72 @@ export const GettingStarted = () => {
         subtitle={t("help.gettingStarted.header.subtitle")}
         actions={
           <>
-            <button
-              type="button"
-              onClick={() => openAiSetup?.()}
-              className="rounded-full bg-teal-400 px-5 py-2 text-sm font-semibold text-slate-950 shadow-lg shadow-teal-500/30 transition hover:bg-teal-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-300"
-            >
-              {t("help.gettingStarted.actions.launchSetup")}
-            </button>
-            <Link
-              to="/settings"
-              className="rounded-full border border-white/10 bg-white/5 px-5 py-2 text-sm font-semibold text-white transition hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-300"
-            >
-              {t("help.gettingStarted.actions.openSettings")}
+            <Link to="/rehearsal" className="studio-primary gap-2">
+              <Icon name="cube" size={18} />
+              {t("rehearsal3d.entry")}
             </Link>
+            {openAiSetup && (
+              <button
+                type="button"
+                onClick={openAiSetup}
+                className="studio-secondary"
+              >
+                {t(
+                  signedIn
+                    ? "help.gettingStarted.actions.launchSetup"
+                    : "help.gettingStarted.actions.signIn",
+                )}
+              </button>
+            )}
           </>
         }
       />
 
       <Section
-        title={t("help.gettingStarted.purpose.title")}
-        subtitle={t("help.gettingStarted.purpose.subtitle")}
-      >
-        <div className="space-y-3 text-sm text-slate-200">
-          <p>{t("help.gettingStarted.purpose.bodyOne")}</p>
-          <p>{t("help.gettingStarted.purpose.bodyTwo")}</p>
-        </div>
-      </Section>
-
-      <Section
         title={t("help.gettingStarted.quickStart.title")}
         subtitle={t("help.gettingStarted.quickStart.subtitle")}
       >
-        <ol className="grid gap-4 md:grid-cols-3">
-          {quickStartSteps.map((step, index) => (
-            <li
-              key={step.title}
-              className="rounded-3xl border border-white/10 bg-slate-950/60 p-4"
-            >
-              <div className="flex items-center gap-3">
-                <span className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-teal-400/10 text-sm font-semibold text-teal-200">
-                  {index + 1}
-                </span>
-                <div>
-                  <p className="text-sm font-semibold text-white">
-                    {step.title}
-                  </p>
-                  <p className="text-xs text-slate-400">{step.description}</p>
-                </div>
-              </div>
-            </li>
-          ))}
+        <ol className="qt-start-steps">
+          {["chooseTask", "configureAi", "practiceReview"].map(
+            (step, index) => (
+              <li key={step}>
+                <h3>
+                  <span aria-hidden="true">{index + 1}</span>
+                  {t("help.gettingStarted.quickStart.steps." + step + ".title")}
+                </h3>
+                <p>
+                  {t(
+                    "help.gettingStarted.quickStart.steps." +
+                      step +
+                      ".description",
+                  )}
+                </p>
+              </li>
+            ),
+          )}
         </ol>
+      </Section>
+      <Section title={t("help.shortcuts.title")}>
+        <div className="qt-help-links">
+          {shortcuts.map(([href, art, key]) => (
+            <Link key={key} to={href}>
+              <img
+                src={"/quoti/art/" + art + ".webp"}
+                width={56}
+                height={56}
+                alt=""
+                loading="lazy"
+              />
+              <div>
+                <h3>
+                  {t("help.shortcuts." + key + ".title")}{" "}
+                  <Icon name="arrow" size={16} />
+                </h3>
+                <p>{t("help.shortcuts." + key + ".body")}</p>
+              </div>
+            </Link>
+          ))}
+        </div>
       </Section>
 
       <Section

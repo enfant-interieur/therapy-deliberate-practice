@@ -830,3 +830,59 @@ test("public French progress wraps long labels and never includes a learner's ho
   await noOverflow(page);
   await expectNoSeriousAccessibilityViolations(page);
 });
+
+test("Help gives guests a free rehearsal and shows credit activity only for an eligible account", async ({
+  page,
+}) => {
+  const { auth } = await account(page);
+  auth.setAuthenticated(false);
+  let creditCalls = 0;
+  page.on("request", (req) => {
+    if (/^\/api\/v1\/(me|practice)\/credits/.test(new URL(req.url()).pathname))
+      creditCalls++;
+  });
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.goto("/help");
+  await expect(
+    page.locator(".qt-help-content a[href='/rehearsal']"),
+  ).toBeVisible();
+  await expect(page.locator(".qt-help-links a[href='/credits']")).toHaveCount(
+    0,
+  );
+  await expect(
+    page.locator(".qt-help-links a[href='/settings']"),
+  ).toBeVisible();
+  await noOverflow(page);
+  await expectNoSeriousAccessibilityViolations(page);
+  await button(page, "Open help navigation").click();
+  await page
+    .getByRole("searchbox", { name: "Find answers" })
+    .fill("spaced review");
+  await expect(
+    page
+      .getByRole("navigation", { name: "Help sections" })
+      .getByRole("link", { name: /Getting started/ }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  expect(creditCalls).toBe(0);
+  auth.setAuthenticated(true);
+  await page.route("**/api/v1/me/settings", (r) =>
+    fulfillJson(r, {
+      aiMode: "studio_credits",
+      studioCreditsAvailable: true,
+      hasOpenAiKey: false,
+      storeAudio: false,
+    }),
+  );
+  await page.route("**/api/v1/me/credits*", (r) =>
+    fulfillJson(r, { balanceMicros: 0, availableMicros: 0 }),
+  );
+  await page.addInitScript(() => localStorage.setItem("i18nextLng", "fr"));
+  await page.goto("/help");
+  await expect(page.locator(".qt-help-links a[href='/credits']")).toBeVisible();
+  await expect(page.locator(".qt-help-links a[href='/settings']")).toHaveCount(
+    0,
+  );
+  await noOverflow(page);
+  await expectNoSeriousAccessibilityViolations(page);
+});

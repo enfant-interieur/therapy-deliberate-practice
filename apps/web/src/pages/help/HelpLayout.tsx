@@ -9,13 +9,17 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAccessibleDialog } from "../../hooks/useAccessibleDialog";
 import { StudioArtwork } from "../../components/StudioArtwork";
+import "./Help.css";
 
 type HelpContext = {
   openAiSetup?: () => void;
 };
 
 const normalizeHelpSearch = (text: string) =>
-  text.toLowerCase().normalize("NFD").replace(/\p{Mark}/gu, "");
+  text
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/\p{Mark}/gu, "");
 
 export const HelpLayout = () => {
   const location = useLocation();
@@ -32,6 +36,7 @@ export const HelpLayout = () => {
         slug: "getting-started",
         title: t("help.nav.gettingStarted.title"),
         description: t("help.nav.gettingStarted.description"),
+        keywords: t("help.nav.gettingStarted.keywords"),
         icon: (
           <svg
             viewBox="0 0 24 24"
@@ -92,6 +97,7 @@ export const HelpLayout = () => {
         slug: "about",
         title: t("help.nav.about.title"),
         description: t("help.nav.about.description"),
+        keywords: t("help.nav.about.keywords"),
         icon: (
           <svg
             viewBox="0 0 24 24"
@@ -136,9 +142,9 @@ export const HelpLayout = () => {
     const normalized = normalizeHelpSearch(query.trim());
     if (!normalized) return helpPages;
     return helpPages.filter((page) =>
-      normalizeHelpSearch(`${page.title} ${page.description}`).includes(
-        normalized,
-      ),
+      normalizeHelpSearch(
+        `${page.title} ${page.description} ${page.keywords ?? ""}`,
+      ).includes(normalized),
     );
   }, [helpPages, query]);
 
@@ -201,7 +207,7 @@ export const HelpLayout = () => {
                       : "opacity-0 group-hover:opacity-60"
                   }`}
                 />
-                <span className="mt-1 inline-flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-slate-900/70 text-teal-200">
+                <span className="mt-1 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-slate-900/70 text-teal-200">
                   {page.icon}
                 </span>
                 <span className="space-y-1">
@@ -232,7 +238,7 @@ export const HelpLayout = () => {
         className="studio-help-mobile-art lg:hidden"
         sizes="calc(100vw - 32px)"
       />
-      <div className="flex items-center justify-between rounded-3xl border border-white/10 bg-slate-950/60 px-4 py-4 lg:hidden">
+      <div className="flex flex-wrap items-center justify-between gap-3 lg:hidden">
         <div>
           <p className="text-xs uppercase tracking-[0.3em] text-teal-300">
             {t("help.layout.mobile.kicker")}
@@ -243,7 +249,7 @@ export const HelpLayout = () => {
         </div>
         <button
           type="button"
-          className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-2 text-sm font-semibold text-white transition hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-400/70"
+          className="studio-secondary shrink-0 gap-2 whitespace-nowrap"
           onClick={() => setIsDrawerOpen(true)}
           aria-label={t("help.layout.mobile.openNavLabel")}
         >
@@ -289,7 +295,7 @@ export const HelpLayout = () => {
           </div>
         </aside>
 
-        <section className="flex-1">
+        <section className="qt-help-content min-w-0 flex-1">
           <div
             key={location.pathname}
             className="animate-[helpFadeSlide_0.35s_ease] space-y-6 motion-reduce:animate-none"

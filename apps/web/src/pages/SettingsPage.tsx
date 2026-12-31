@@ -653,9 +653,9 @@ export const SettingsPage = () => {
         <p className="text-xs uppercase tracking-[0.3em] text-teal-300">
           {t("settings.tagline")}
         </p>
-        <h2 className="studio-heading mt-3 text-4xl sm:text-5xl">
+        <h1 className="studio-heading mt-3 text-4xl sm:text-5xl">
           {t("settings.title")}
-        </h2>
+        </h1>
         <p className="mt-3 text-sm text-slate-300">{t("settings.subtitle")}</p>
         {usesSharedStudioConnection && (
           <p className="mt-3 text-sm text-slate-300">

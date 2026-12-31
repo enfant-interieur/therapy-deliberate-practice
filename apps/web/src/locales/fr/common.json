@@ -814,19 +814,21 @@
     "nav": {
       "gettingStarted": {
         "title": "Bien démarrer",
-        "description": "Commencez la pratique en quelques minutes avec une configuration guidée."
+        "description": "Essayez une scène, choisissez un parcours ou planifiez votre semaine.",
+        "keywords": "favoris exercice enregistré avatar crédits de pratique solde file jour objectifs parcours progrès semaine révision espacée comparer essais retours paramètres historique programme 3D"
       },
       "howItWorks": {
-        "title": "Ce que fait l'application",
-        "description": "Suivez la boucle de coaching de bout en bout."
+        "title": "Comprendre les retours",
+        "description": "Découvrez comment lire un score et réessayer."
       },
       "deliberatePractice": {
-        "title": "Qu'est-ce que la pratique délibérée",
-        "description": "Affinez les micro-compétences grâce à des retours ciblés."
+        "title": "Pratique délibérée",
+        "description": "Travaillez une compétence à la fois."
       },
       "about": {
         "title": "À propos",
-        "description": "Aperçu du produit et posture de confidentialité."
+        "description": "Ce qui est enregistré, partagé ou gardé privé.",
+        "keywords": "confidentialité vie privée audio local données clés"
       },
       "localSuite": {
         "title": "Suite locale",
@@ -839,15 +841,15 @@
       "navAriaLabel": "Sections d'aide",
       "noMatches": "Aucune correspondance. Essayez un autre mot-clé.",
       "mobile": {
-        "kicker": "Portail d'aide",
-        "title": "Besoin d'accompagnement ?",
-        "menu": "Menu",
+        "kicker": "Aide",
+        "title": "Vos questions",
+        "menu": "Rubriques",
         "openNavLabel": "Ouvrir la navigation d'aide"
       },
       "sidebar": {
-        "kicker": "Besoin de plus ?",
-        "title": "Contactez votre responsable administrateur.",
-        "subtitle": "Nous maintenons le centre d'aide à jour pour les parcours principaux. Les politiques propres à votre équipe se trouvent dans votre documentation interne."
+        "kicker": "Conseil",
+        "title": "Essayez deux formulations.",
+        "subtitle": "Gardez la même idée et changez les mots. Quelle réponse laisse plus de place à l’autre ?"
       },
       "dialog": {
         "ariaLabel": "Navigation d'aide",
@@ -858,63 +860,57 @@
     "gettingStarted": {
       "header": {
         "kicker": "Bien démarrer",
-        "title": "Lancez votre première session de pratique",
-        "subtitle": "Faites le tour en moins de cinq minutes. Ce portail vous guide dans le flux principal et vous donne un accès rapide aux outils de configuration."
+        "title": "Par où commencer ?",
+        "subtitle": "Écoutez un patient fictif et imaginez votre réponse. La scène 3D propose deux répliques, sans compte, micro ni crédits."
       },
       "actions": {
         "launchSetup": "Configurer la pratique",
-        "openSettings": "Ouvrir les paramètres"
-      },
-      "purpose": {
-        "title": "À quoi sert cette application",
-        "subtitle": "Un studio de pratique premium conçu pour les micro-compétences thérapeutiques.",
-        "bodyOne": "Quoti Therapy vous aide à répéter des conversations client à fort enjeu en simulant des scénarios réalistes et en évaluant votre réponse selon les critères qui comptent pour vous. Chaque session est pensée pour être intentionnelle, mesurable et répétable.",
-        "bodyTwo": "Chaque pratique repose sur une tâche de la bibliothèque. Vous exprimez votre réponse, examinez l'évaluation IA, puis itérez avec intention. Le résultat : une progression délibérée et fondée sur les preuves, sans organiser une supervision complète."
+        "signIn": "Se connecter pour un retour"
       },
       "quickStart": {
-        "title": "Démarrage rapide en 3 étapes",
-        "subtitle": "De la sélection au feedback dans une boucle courte et répétable.",
+        "title": "Votre premier exercice",
+        "subtitle": "Pour recevoir une évaluation, connectez-vous et choisissez un exercice publié. Utilisez uniquement des situations fictives.",
         "steps": {
           "chooseTask": {
-            "title": "Choisir une tâche",
-            "description": "Ouvrez la bibliothèque, filtrez par difficulté et sélectionnez une tâche qui cible la compétence à développer."
+            "title": "Choisir une compétence",
+            "description": "Choisissez un exercice dans la bibliothèque. Parmi les critères, retenez un point à travailler, comme la reformulation d’une émotion."
           },
           "configureAi": {
-            "title": "Configurer votre IA",
-            "description": "Choisissez OpenAI via le Studio, votre clé OpenAI personnelle ou votre ordinateur."
+            "title": "Répondre",
+            "description": "Écoutez ou lisez, puis écrivez ou parlez. Relisez le texte avant l’envoi. Les paramètres indiquent les modes d’évaluation disponibles."
           },
           "practiceReview": {
-            "title": "Pratiquer + revoir",
-            "description": "Lancez le scénario, donnez votre réponse et examinez le score ainsi que les points de coaching dans une seule vue."
+            "title": "Réessayer",
+            "description": "Lisez le retour sur le critère choisi. Changez une phrase puis comparez les deux essais dans l’historique."
           }
         }
       },
       "troubleshooting": {
-        "title": "Dépannage",
-        "subtitle": "Correctifs rapides lorsque la configuration ou la lecture bloque.",
+        "title": "En cas de difficulté",
+        "subtitle": "Gardez votre réponse à portée de main pendant la vérification.",
         "localEndpoints": {
-          "title": "Endpoints locaux inaccessibles",
-          "body": "Confirmez que le lanceur local fonctionne et que l’URL de base de l’IA locale dans Paramètres correspond au port affiché dans l’application de bureau. Le problème le plus courant est un décalage de port ou une restriction de pare-feu."
+          "title": "L’application de bureau ne répond pas",
+          "body": "Ouvrez l’application de bureau. Vérifiez l’adresse et le port dans les paramètres, puis testez la connexion. Gardez votre clé d’association privée."
         },
         "missingOpenAiKey": {
           "title": "Clé OpenAI manquante",
           "body": "Si l’évaluation OpenAI ne démarre pas, testez votre clé dans les réglages ou choisissez une autre configuration."
         },
         "workingOffline": {
-          "title": "Travailler hors ligne",
-          "body": "Vous pouvez toujours parcourir la bibliothèque et revoir les sessions passées hors ligne. Les sessions de pratique nécessitent une inférence locale ou une clé OpenAI connectée."
+          "title": "Connexion interrompue",
+          "body": "Reconnectez-vous avant de valider. En cas de doute, consultez l’historique avant de renvoyer votre réponse. La répétition hors ligne s’ouvre depuis le fichier téléchargé."
         }
       }
     },
     "howItWorks": {
       "header": {
-        "kicker": "Flux système",
-        "title": "Ce que fait l'application",
-        "subtitle": "Chaque session suit une boucle prévisible pour vous concentrer sur la compétence, pas l'outil."
+        "kicker": "Exercice évalué",
+        "title": "Comprendre les retours",
+        "subtitle": "Suivez une réponse depuis la réplique du patient jusqu’au prochain essai."
       },
       "flow": {
-        "title": "Flux de bout en bout",
-        "subtitle": "De la sélection de tâche aux insights de performance."
+        "title": "Pendant un exercice",
+        "subtitle": "Vous décidez quand envoyer votre réponse."
       },
       "steps": {
         "selectTask": {
@@ -922,39 +918,39 @@
           "description": "Choisissez un scénario de la bibliothèque qui correspond à la micro-compétence que vous voulez pratiquer."
         },
         "generatePrompt": {
-          "title": "Générer le prompt patient",
+          "title": "Écoutez le patient",
           "description": "Le système fournit le prompt patient simulé via texte ou TTS, avec des services locaux ou OpenAI."
         },
         "recordResponse": {
-          "title": "Enregistrer votre réponse",
-          "description": "Parlez ou saisissez votre réponse. La session capture l'audio et la transcription pour évaluation."
+          "title": "Répondez avec vos mots",
+          "description": "Écrivez ou enregistrez une réponse puis vérifiez le texte. Écartez toute information sur vos patients."
         },
         "evaluateCriteria": {
-          "title": "Évaluer selon les critères",
-          "description": "Votre réponse est notée selon la grille et comparée aux exemples de référence."
+          "title": "Demandez une évaluation",
+          "description": "Le service choisi évalue le texte selon les critères de l’exercice. Si vous utilisez des crédits de pratique, vérifiez le coût maximal avant de confirmer."
         },
         "reviewFeedback": {
           "title": "Revoir les retours",
-          "description": "Les points de coaching, la grille de score et les notes d'amélioration sont regroupés dans une seule vue."
+          "description": "Lisez les commentaires qui accompagnent le score. Choisissez un changement qui pourrait rendre la réponse plus utile."
         },
         "trackProgress": {
           "title": "Suivre les progrès",
-          "description": "Les sessions sont enregistrées dans l'historique pour suivre l'évolution et revisiter les moments clés."
+          "description": "Dans l’historique, comparez deux essais ou reprenez la même réplique en vous concentrant sur un critère."
         }
       },
       "scoringSignals": {
-        "title": "Signaux qui influencent le score",
-        "subtitle": "L'évaluation équilibre clarté, empathie et conformité.",
+        "title": "Lire un score",
+        "subtitle": "Le score sur quatre concerne une réponse précise. Il donne un point de départ pour réfléchir.",
         "items": {
-          "rubric": "Critères de la grille définis par l'auteur de la tâche",
-          "tone": "Tonalité, rythme et intention clinique extraits de votre réponse",
-          "alignment": "Alignement avec les réponses d'exemple selon les niveaux de difficulté",
-          "context": "Contexte de session, y compris objectifs de tâche et domaine de compétence"
+          "rubric": "Relisez les critères avant de comparer deux scores.",
+          "tone": "Vérifiez le texte. L’évaluation porte sur les mots et une erreur de transcription peut modifier le retour.",
+          "alignment": "L’écart de score apparaît uniquement pour la même réplique, la même difficulté et le même type d’évaluation.",
+          "context": "Seuls les scores vérifiés sur des exercices publiés comptent dans le classement."
         }
       },
       "callout": {
-        "title": "Besoin d'un diagnostic plus fin ?",
-        "body": "Enregistrez quelques sessions pour la même tâche. La vue Historique facilite la comparaison de votre score au fil des itérations."
+        "title": "Que changer au prochain essai ?",
+        "body": "Choisissez un critère. Essayez une reformulation plus courte, une pause plus longue ou une question plus ouverte. Comparez les deux réponses en supervision."
       }
     },
     "deliberatePractice": {
@@ -988,26 +984,26 @@
       "header": {
         "kicker": "À propos",
         "title": "Quoti Therapy",
-        "subtitle": "Un environnement de pratique délibérée pour les thérapeutes qui souhaitent des retours cohérents et actionnables entre les supervisions."
+        "subtitle": "Un espace pour s’entraîner aux entretiens entre deux séances de supervision."
       },
       "product": {
-        "title": "Vision produit",
-        "subtitle": "Conçu pour la clarté, la répétabilité et l'autonomie.",
-        "bodyOne": "Quoti Therapy associe des simulations guidées à une évaluation structurée afin que les praticiens puissent s'entraîner à des moments difficiles avant qu'ils ne surviennent en situation réelle. Chaque session vous laisse le contrôle de la pile IA, du contenu et du rythme de pratique.",
-        "bodyTwo": "L'expérience se veut premium et focalisée : un environnement calme pour réfléchir, avec des prochaines étapes claires et une progression mesurable."
+        "title": "Un moment à la fois",
+        "subtitle": "Travaillez sur des situations fictives.",
+        "bodyOne": "Que dire à une personne qui se sent incomprise ? Faites une pause, réécoutez et essayez d’autres mots. La réponse proposée est une possibilité parmi d’autres.",
+        "bodyTwo": "Un score généré par l’IA porte sur une réponse et les critères de l’exercice. Le contexte peut lui échapper. Discutez-en en supervision et gardez toute information sur vos patients hors de l’application."
       },
       "privacy": {
-        "title": "Données + confidentialité",
-        "subtitle": "Positionnement général et transparence.",
+        "title": "Vos données et leur visibilité",
+        "subtitle": "La scène 3D et les exercices évalués enregistrent des données différentes.",
         "items": {
-          "audio": "Les enregistrements audio ne sont pas conservés. La transcription de votre réponse et son évaluation sont enregistrées avec la tentative pour vous permettre de suivre vos progrès.",
-          "apiKeys": "Les clés API sont stockées de manière sécurisée et ne sont jamais renvoyées au navigateur après enregistrement.",
-          "localInference": "L'inférence locale garde le traitement sur votre machine lorsque vous choisissez la pile locale."
+          "audio": "Dans la scène 3D, les brouillons sont effacés à votre départ. Les exercices évalués conservent le texte de votre réponse et les retours dans votre compte. L’application ne conserve pas l’enregistrement.",
+          "apiKeys": "Votre clé OpenAI personnelle, si vous en utilisez une, est chiffrée à l’enregistrement. La clé d’association au bureau reste dans le navigateur. Gardez ces deux clés privées.",
+          "localInference": "En mode local, le navigateur communique directement avec l’application de bureau. Le service peut tout de même enregistrer l’essai. Les scores locaux sont exclus des comparaisons publiques."
         }
       },
       "callout": {
-        "title": "Besoin des infos de version ?",
-        "body": "Les détails de build sont disponibles via votre environnement de déploiement. Si vous avez besoin d'un hash de build, consultez votre tableau de bord d'hébergement ou les notes de version."
+        "title": "Qui peut voir mon profil ?",
+        "body": "Les nouveaux profils sont privés. Si vous partagez le vôtre, les autres membres connectés voient votre nom, votre présentation, votre avatar et vos progrès vérifiés sur les exercices publiés. Vos réponses, votre programme et l’historique des jeux restent privés."
       }
     },
     "localSuite": {
@@ -1121,6 +1117,37 @@
         "constraints": "Limites",
         "inputLimit": "{{value}} Mo en entrée",
         "tokenLimit": "{{value}} jetons"
+      }
+    },
+    "shortcuts": {
+      "title": "Pour aller plus loin",
+      "today": {
+        "title": "Exercice du jour",
+        "body": "Essayez un exercice dans votre langue. Il change à minuit, heure de Zurich."
+      },
+      "paths": {
+        "title": "Parcours",
+        "body": "Avancez par étapes sur un thème. Chaque réponse terminée marque une étape comme travaillée."
+      },
+      "plan": {
+        "title": "Ma pratique",
+        "body": "Enregistrez des exercices, organisez votre file et fixez un objectif hebdomadaire. La révision espacée indique quand reprendre une compétence."
+      },
+      "history": {
+        "title": "Comparer mes essais",
+        "body": "Consultez les retours de deux essais. Sélectionnez un critère et répondez à nouveau à la même réplique."
+      },
+      "profile": {
+        "title": "Profil et progrès",
+        "body": "Choisissez un avatar, consultez vos scores et réglez la visibilité du profil. Tout nouveau profil est privé."
+      },
+      "credits": {
+        "title": "Crédits de pratique",
+        "body": "Consultez le solde disponible, les montants réservés et les reçus. Vérifiez le coût maximal avant de demander une évaluation."
+      },
+      "settings": {
+        "title": "Paramètres de pratique",
+        "body": "Choisissez un mode d’évaluation, testez votre connexion et consultez les options de votre compte."
       }
     }
   },
@@ -1371,7 +1398,8 @@
     "answersSubtitle": "Ces exemples montrent à quoi peut ressembler une réponse solide.",
     "patient": "Patient",
     "therapist": "Thérapeute",
-    "noInteractionExamples": "Aucun exemple d’interaction pour le moment. Revenez bientôt pour consulter des réponses modèles."
+    "noInteractionExamples": "Aucun exemple d’interaction pour le moment. Revenez bientôt pour consulter des réponses modèles.",
+    "criteriaEmpty": "Aucun critère n’a encore été publié pour cet exercice."
   },
   "minigameHub": {
     "kicker": "Mini-jeux",

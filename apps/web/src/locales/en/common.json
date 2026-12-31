@@ -814,19 +814,21 @@
     "nav": {
       "gettingStarted": {
         "title": "Getting started",
-        "description": "Start practicing in minutes with a guided setup."
+        "description": "Try a rehearsal, choose a path or plan your week.",
+        "keywords": "bookmarks saved exercise avatar practice credits balance queue daily today goals paths progress weekly spaced review compare attempts feedback privacy settings history practice plan 3D"
       },
       "howItWorks": {
-        "title": "What the app is doing",
-        "description": "Follow the end-to-end coaching loop."
+        "title": "How feedback works",
+        "description": "See what the score measures and how to try again."
       },
       "deliberatePractice": {
-        "title": "What is deliberate practice",
-        "description": "Sharpen micro-skills with targeted feedback."
+        "title": "Deliberate practice",
+        "description": "Choose one skill to work on at a time."
       },
       "about": {
         "title": "About",
-        "description": "Product overview and privacy posture."
+        "description": "What is saved, shared and kept private.",
+        "keywords": "privacy posture audio local data keys confidentiality"
       },
       "localSuite": {
         "title": "Local Suite",
@@ -839,15 +841,15 @@
       "navAriaLabel": "Help sections",
       "noMatches": "No matches. Try another keyword.",
       "mobile": {
-        "kicker": "Help portal",
-        "title": "Need guidance?",
-        "menu": "Menu",
+        "kicker": "Help",
+        "title": "Find an answer",
+        "menu": "Topics",
         "openNavLabel": "Open help navigation"
       },
       "sidebar": {
-        "kicker": "Need more?",
-        "title": "Reach out to your admin lead.",
-        "subtitle": "We keep the help center updated for core workflows. Team-specific policies live in your internal docs."
+        "kicker": "Practice tip",
+        "title": "Try saying it two ways.",
+        "subtitle": "Keep the meaning and change the wording. Which reply leaves more room for the other person?"
       },
       "dialog": {
         "ariaLabel": "Help navigation",
@@ -858,63 +860,57 @@
     "gettingStarted": {
       "header": {
         "kicker": "Getting started",
-        "title": "Launch your first practice session",
-        "subtitle": "Get oriented in under five minutes. This portal walks you through the core workflow and gives you quick access to setup tools."
+        "title": "What would you like to try?",
+        "subtitle": "Listen to a fictional client and try a response. In 3D practice, you can rehearse two turns without an account, a microphone or credits."
       },
       "actions": {
         "launchSetup": "Set up practice",
-        "openSettings": "Open settings"
-      },
-      "purpose": {
-        "title": "What this app is for",
-        "subtitle": "A premium practice studio built for therapy micro-skills.",
-        "bodyOne": "Quoti Therapy helps you rehearse high-stakes client conversations by simulating realistic scenarios and scoring your response against the criteria you care about. Every session is designed to feel intentional, measurable, and repeatable.",
-        "bodyTwo": "Each practice is centered on a task from the Library. You speak your response, review the AI evaluation, and then iterate with purpose. The result is deliberate, evidence-informed growth without the overhead of scheduling a full supervision session."
+        "signIn": "Sign in for feedback"
       },
       "quickStart": {
-        "title": "3-step quick start",
-        "subtitle": "From selection to feedback in a tight, repeatable loop.",
+        "title": "Your first exercise",
+        "subtitle": "For a scored response, sign in and choose a published exercise. Use fictional details throughout.",
         "steps": {
           "chooseTask": {
-            "title": "Choose a task",
-            "description": "Open the Library, filter by difficulty, and select a task that targets the skill you want to build."
+            "title": "Pick one skill",
+            "description": "Choose a prompt in the library. Read the criteria and pick one to focus on, such as reflecting a feeling."
           },
           "configureAi": {
-            "title": "Configure your AI",
-            "description": "Choose the Studio OpenAI connection, a personal OpenAI key, or your own computer."
+            "title": "Try a response",
+            "description": "Listen or read, then type or speak. Check the text before submitting. Settings shows your feedback options."
           },
           "practiceReview": {
-            "title": "Practice + review",
-            "description": "Run the scenario, speak your response, and review scoring plus coaching highlights in one view."
+            "title": "Try it again",
+            "description": "Read the feedback for your chosen criterion. Change one phrase, then compare the two attempts in History."
           }
         }
       },
       "troubleshooting": {
-        "title": "Troubleshooting",
-        "subtitle": "Quick fixes when setup or playback stalls.",
+        "title": "When something gets in the way",
+        "subtitle": "Keep your response while you check the connection.",
         "localEndpoints": {
-          "title": "Local endpoints not responding",
-          "body": "Confirm the local launcher is running and that the Local AI Base URL in Settings matches the port shown in the desktop app. The most common issue is a port mismatch or firewall restriction."
+          "title": "Desktop app not responding",
+          "body": "Open the desktop app. In Settings, check that its address and port match, then test the connection. Keep your pairing key private."
         },
         "missingOpenAiKey": {
           "title": "Missing OpenAI key",
           "body": "If OpenAI feedback won’t start, use Settings to test your key or choose another setup."
         },
         "workingOffline": {
-          "title": "Working offline",
-          "body": "You can still browse the library and review prior sessions while offline. Practice sessions require either local inference or a connected OpenAI key."
+          "title": "Connection interrupted",
+          "body": "Reconnect before submitting. If you’re unsure a response went through, check History before sending it again. The separate offline rehearsal works from its downloaded file."
         }
       }
     },
     "howItWorks": {
       "header": {
-        "kicker": "System flow",
-        "title": "What the app is doing",
-        "subtitle": "Every practice session follows a predictable loop so you can focus on the skill, not the tooling."
+        "kicker": "Scored practice",
+        "title": "How feedback works",
+        "subtitle": "Follow one response from the first prompt to the next attempt."
       },
       "flow": {
-        "title": "End-to-end flow",
-        "subtitle": "From task selection to performance insights."
+        "title": "During an exercise",
+        "subtitle": "You decide when to submit a response."
       },
       "steps": {
         "selectTask": {
@@ -922,39 +918,39 @@
           "description": "Pick a scenario from the Library that aligns with the micro-skill you want to practice."
         },
         "generatePrompt": {
-          "title": "Generate the patient prompt",
+          "title": "Hear the client",
           "description": "Read the simulated patient prompt or, when available, listen to its hosted narration."
         },
         "recordResponse": {
-          "title": "Record your response",
-          "description": "Speak or type your reply. The session captures audio and transcript data for evaluation."
+          "title": "Answer in your own words",
+          "description": "Type a reply or record one and check the transcript. Leave out any real client details."
         },
         "evaluateCriteria": {
-          "title": "Evaluate against criteria",
-          "description": "Your response is scored against the rubric and compared to example benchmarks for the task."
+          "title": "Submit for feedback",
+          "description": "The selected service evaluates the text against the exercise criteria. When using Practice Credits, check the maximum charge before confirming."
         },
         "reviewFeedback": {
           "title": "Review feedback",
-          "description": "Coaching highlights, rubric scoring, and improvement notes are surfaced in a single view."
+          "description": "Read the comments alongside the score. Choose one change that could make the reply more helpful."
         },
         "trackProgress": {
           "title": "Track progress",
-          "description": "Sessions are saved in History so you can monitor growth and revisit coaching moments."
+          "description": "In History you can compare two attempts on one exercise or retry the same prompt with a chosen focus."
         }
       },
       "scoringSignals": {
-        "title": "Signals that influence scoring",
-        "subtitle": "The evaluation balances clarity, empathy, and adherence.",
+        "title": "Reading a score",
+        "subtitle": "A score out of four describes a specific response. Use it as a starting point for reflection.",
         "items": {
-          "rubric": "Rubric criteria defined by the task author",
-          "tone": "Tone, pacing, and clinical intent extracted from your response",
-          "alignment": "Alignment with example answers across difficulty levels",
-          "context": "Session context, including task objectives and skill domain"
+          "rubric": "Read the exercise criteria before comparing scores.",
+          "tone": "Check the transcript. The evaluator sees the words, so a transcription error can affect feedback.",
+          "alignment": "A direct score change is shown only for the same prompt, difficulty and type of evaluation.",
+          "context": "Only verified scores on published exercises count toward the leaderboard."
         }
       },
       "callout": {
-        "title": "Want deeper diagnostics?",
-        "body": "Save a few sessions for the same task. The History view makes it easy to compare how your scoring shifts as you iterate on the same micro-skill."
+        "title": "What would you try next?",
+        "body": "Pick one criterion. Try a shorter reflection, a longer pause or a more open question, then read both responses side by side with your supervisor."
       }
     },
     "deliberatePractice": {
@@ -988,26 +984,26 @@
       "header": {
         "kicker": "About",
         "title": "Quoti Therapy",
-        "subtitle": "A deliberate practice environment for therapists who want consistent, actionable feedback between supervision sessions."
+        "subtitle": "A space for therapists and trainees to practise a conversation between supervision sessions."
       },
       "product": {
-        "title": "Product statement",
-        "subtitle": "Built for clarity, repeatability, and autonomy.",
-        "bodyOne": "Quoti Therapy blends guided simulations with structured evaluation so practitioners can rehearse difficult moments before they happen in real client care. Every session keeps you in control of the AI stack, the content, and the pace of practice.",
-        "bodyTwo": "The experience is designed to feel premium and focused: a calm environment for reflection, with clear next steps and measurable progress."
+        "title": "One moment at a time",
+        "subtitle": "Practise with fictional situations.",
+        "bodyOne": "How would you respond if someone said they felt misunderstood? You can pause, listen again and try different words. A sample reply offers one possibility.",
+        "bodyTwo": "An AI score describes one response against the exercise criteria. It can miss context. Bring questions to supervision and keep real client information out of practice."
       },
       "privacy": {
-        "title": "Data + privacy",
-        "subtitle": "High-level posture and transparency.",
+        "title": "Your data and visibility",
+        "subtitle": "The 3D rehearsal and scored practice save different things.",
         "items": {
-          "audio": "Audio recordings are not retained. Your response transcript and evaluation are stored with the attempt so you can review your progress.",
-          "apiKeys": "API keys are stored securely and are never returned to the browser after saving.",
-          "localInference": "Local inference keeps processing on your machine when you choose the local stack."
+          "audio": "In 3D rehearsal, written drafts clear when you leave. Scored practice saves the response transcript and feedback in your account. The app does not keep the recording.",
+          "apiKeys": "An optional personal OpenAI key is encrypted when saved. Desktop pairing keys stay in your browser. Keep both private.",
+          "localInference": "In local mode, your browser talks directly to the desktop app. The service can still save the resulting attempt. Local scores stay out of shared comparisons."
         }
       },
       "callout": {
-        "title": "Looking for version info?",
-        "body": "Build details are available from your deployment environment. If you need a specific build hash, check your hosting dashboard or release notes."
+        "title": "Who can see my profile?",
+        "body": "New profiles are private. If you share yours, other signed-in learners can see your name, bio, avatar and verified progress on published exercises. Your replies, practice plan and game history stay private."
       }
     },
     "localSuite": {
@@ -1121,6 +1117,37 @@
         "constraints": "Constraints",
         "inputLimit": "{{value}} MB input",
         "tokenLimit": "{{value}} tokens"
+      }
+    },
+    "shortcuts": {
+      "title": "Find your next step",
+      "today": {
+        "title": "Today’s exercise",
+        "body": "Try a new prompt in your language. The exercise changes at midnight in Zurich."
+      },
+      "paths": {
+        "title": "Practice paths",
+        "body": "Work through a skill in order. A completed response marks a step as practiced."
+      },
+      "plan": {
+        "title": "My practice",
+        "body": "Bookmark exercises, arrange your queue and set a weekly goal. Spaced review tells you when to revisit a skill."
+      },
+      "history": {
+        "title": "Compare attempts",
+        "body": "Open Review to compare feedback. Select a criterion and retry the same prompt."
+      },
+      "profile": {
+        "title": "Profile and progress",
+        "body": "Choose an avatar, see weekly scores and decide whether to share your profile. New profiles start private."
+      },
+      "credits": {
+        "title": "Practice Credits",
+        "body": "Check your available balance, amounts set aside and receipts. Review the maximum cost before submitting an evaluation."
+      },
+      "settings": {
+        "title": "Practice settings",
+        "body": "Choose how to get feedback, test your connection and check which options your account supports."
       }
     }
   },
@@ -1371,7 +1398,8 @@
     "answersSubtitle": "These show what a strong response can look like.",
     "patient": "Patient",
     "therapist": "Therapist",
-    "noInteractionExamples": "No interaction examples yet. Check back soon for model answers."
+    "noInteractionExamples": "No interaction examples yet. Check back soon for model answers.",
+    "criteriaEmpty": "This exercise has no published criteria yet."
   },
   "minigameHub": {
     "kicker": "Minigames",

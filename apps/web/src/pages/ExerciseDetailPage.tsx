@@ -1,3 +1,5 @@
+import { artFor } from "../practice/catalogue";
+import "./ExerciseDetail.css";
 import { learningReturn } from "../practice/learningReturn";
 import { PlanActions, PlanNotice } from "../components/quoti/PlanActions";
 import { usePlan } from "../practice/usePlan";
@@ -95,64 +97,64 @@ export const ExerciseDetailPage = () => {
   const authors = data.authors ?? [];
 
   return (
-    <div className="space-y-8">
-      <section className="studio-hero">
-        <p className="break-words text-xs uppercase tracking-[0.3em] text-teal-300">
-          {data.skill_domain}
-        </p>
-        <h1 className="studio-heading mt-3 break-words text-4xl sm:text-5xl">
-          {data.title}
-        </h1>
-        <p className="mt-4 break-words text-sm text-slate-300">
-          {data.description}
-        </p>
-        <div className="mt-6 flex flex-wrap gap-3 text-xs text-slate-200">
-          <span className="max-w-full break-words rounded-full border border-white/10 px-3 py-1">
+    <div className="space-y-8 qt-exercise">
+      <section className="studio-hero exercise-intro">
+        <img
+          key={data.id}
+          src={"/quoti/art/" + artFor(data) + ".webp"}
+          width={440}
+          height={440}
+          alt=""
+          onError={(event) => {
+            event.currentTarget.hidden = true;
+          }}
+        />
+        <div className="exercise-domain">
+          <p className="studio-eyebrow" lang={data.language}>
+            {data.skill_domain}
+          </p>
+          <p>
             {t("exercise.difficulty", { difficulty: data.base_difficulty })}
-          </span>
-          {data.tags.map((tag) => (
-            <span
-              key={tag}
-              className="max-w-full break-words rounded-full border border-white/10 px-3 py-1"
-            >
-              {tag}
-            </span>
-          ))}
+          </p>
         </div>
-        {authors.length > 0 && (
-          <div className="mt-6 rounded-2xl border border-white/10 bg-slate-900/50 p-4">
-            <p className="text-xs font-semibold uppercase tracking-[0.3em] text-slate-400">
-              {t("exercise.authors")}
-            </p>
-            <div className="mt-3 flex flex-wrap gap-2">
+        <div className="exercise-overview">
+          <h1 className="studio-heading" lang={data.language}>
+            {data.title}
+          </h1>
+          <p lang={data.language}>{data.description}</p>
+          <div className="exercise-actions">
+            <Link
+              to={`/practice/${data.id}`}
+              state={{ libraryReturnTo, learningReturn: origin?.path }}
+              className="studio-primary"
+            >
+              {t("exercise.startPractice")}
+            </Link>
+            <PlanActions task={data} controls={controls} />
+            <Link
+              to={origin?.path ?? libraryReturnTo}
+              className="exercise-back"
+            >
+              {t(origin?.label ?? "exercise.backToLibrary")}
+            </Link>
+          </div>
+          <PlanNotice controls={controls} />
+          {data.tags.length > 0 && (
+            <ul className="exercise-tags" lang={data.language}>
+              {data.tags.map((tag) => (
+                <li key={tag}>{tag}</li>
+              ))}
+            </ul>
+          )}
+          {authors.length > 0 && (
+            <div className="exercise-byline">
+              <span>{t("exercise.authors")}</span>
               {authors.map((author) => (
-                <span
-                  key={author}
-                  className="rounded-full border border-teal-400/30 bg-teal-500/10 px-3 py-1 text-xs font-semibold text-teal-100"
-                >
-                  {author}
-                </span>
+                <strong key={author}>{author}</strong>
               ))}
             </div>
-          </div>
-        )}
-        <div className="mt-6 flex flex-wrap gap-3">
-          <Link
-            to={`/practice/${data.id}`}
-            state={{ libraryReturnTo, learningReturn: origin?.path }}
-            className="studio-primary"
-          >
-            {t("exercise.startPractice")}
-          </Link>
-          <Link
-            to={origin?.path ?? libraryReturnTo}
-            className="studio-secondary"
-          >
-            {t(origin?.label ?? "exercise.backToLibrary")}
-          </Link>
-          <PlanActions task={data} controls={controls} />
+          )}
         </div>
-        <PlanNotice controls={controls} />
       </section>
 
       <PracticeJourney active={0} />
@@ -161,7 +163,10 @@ export const ExerciseDetailPage = () => {
           <h2 className="text-lg font-semibold">
             {t("exercise.generalObjective")}
           </h2>
-          <p className="mt-3 break-words text-sm text-slate-300">
+          <p
+            className="mt-3 break-words text-sm text-slate-300"
+            lang={data.general_objective ? data.language : undefined}
+          >
             {data.general_objective ?? t("exercise.generalObjectiveEmpty")}
           </p>
           {data.example_counts && (
@@ -186,13 +191,20 @@ export const ExerciseDetailPage = () => {
         <div className="min-w-0 rounded-3xl border border-white/10 bg-slate-900/40 p-6">
           <h2 className="text-lg font-semibold">{t("exercise.criteria")}</h2>
           <div className="mt-4 space-y-4">
+            {!data.criteria?.length && (
+              <p className="text-sm text-slate-300">
+                {t("exercise.criteriaEmpty")}
+              </p>
+            )}
             {data.criteria?.map((criterion) => (
               <div
                 key={criterion.id}
                 className="min-w-0 break-words rounded-2xl border border-white/10 p-4"
               >
-                <p className="font-semibold">{criterion.label}</p>
-                <p className="text-sm text-slate-300">
+                <p className="font-semibold" lang={data.language}>
+                  {criterion.label}
+                </p>
+                <p className="text-sm text-slate-300" lang={data.language}>
                   {criterion.description}
                 </p>
               </div>
@@ -201,7 +213,7 @@ export const ExerciseDetailPage = () => {
         </div>
       </section>
 
-      <section className="rounded-3xl border border-white/10 bg-gradient-to-br from-slate-900/80 via-slate-900/50 to-slate-800/40 p-5 shadow-xl backdrop-blur sm:p-8">
+      <section className="studio-card p-5 sm:p-8">
         <div className="flex flex-wrap items-baseline justify-between gap-3">
           <div>
             <h2 className="text-2xl font-semibold">
@@ -217,7 +229,7 @@ export const ExerciseDetailPage = () => {
             interactionExamples.map((example) => (
               <div
                 key={example.id}
-                className="rounded-2xl border border-white/10 bg-slate-950/40 p-4 transition duration-300 hover:-translate-y-1 hover:border-teal-300/40 hover:shadow-2xl motion-reduce:transform-none motion-reduce:transition-none sm:p-6"
+                className="rounded-2xl border border-white/10 bg-slate-950/40 p-4 sm:p-6"
               >
                 <div className="flex flex-wrap items-center gap-2 text-xs text-slate-200">
                   <span className="rounded-full bg-white/10 px-3 py-1">
@@ -237,7 +249,9 @@ export const ExerciseDetailPage = () => {
                       <p className="text-xs uppercase tracking-wide text-slate-400">
                         {t("exercise.patient")}
                       </p>
-                      <p className="mt-2 break-words">{example.patient_text}</p>
+                      <p className="mt-2 break-words" lang={data.language}>
+                        {example.patient_text}
+                      </p>
                     </div>
                   </div>
                   <div className="flex justify-end">
@@ -245,7 +259,7 @@ export const ExerciseDetailPage = () => {
                       <p className="text-xs uppercase tracking-wide text-teal-200">
                         {t("exercise.therapist")}
                       </p>
-                      <p className="mt-2 break-words">
+                      <p className="mt-2 break-words" lang={data.language}>
                         {example.therapist_text}
                       </p>
                     </div>
