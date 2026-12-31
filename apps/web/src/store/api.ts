@@ -60,9 +60,15 @@ export type UserSettingsInput = {
 };
 
 export type UserProfileInput = {
+  owner: string;
+  expected: {
+    displayName: string;
+    bio: string | null;
+    isPublicProfile: boolean;
+  };
   displayName: string;
   bio?: string | null;
-  isPublicProfile: boolean;
+  isPublicProfile?: boolean;
 };
 
 export type LocalPracticePreparation = {
@@ -398,9 +404,14 @@ export const api = createApi({
         }
       },
     }),
-    getMe: builder.query<UserProfile, void>({
-      query: () => "/me",
+    getMe: builder.query<UserProfile, string>({
+      query: (owner) => ({
+        url: "/me",
+        headers: { "X-Practice-Owner": owner },
+        cache: "no-store",
+      }),
       providesTags: ["Profile"],
+      keepUnusedDataFor: 0,
     }),
     updateMeProfile: builder.mutation<
       {
@@ -411,7 +422,12 @@ export const api = createApi({
       },
       UserProfileInput
     >({
-      query: (body) => ({ url: "/me/profile", method: "PUT", body }),
+      query: ({ owner, ...body }) => ({
+        url: "/me/profile",
+        method: "PUT",
+        headers: { "X-Practice-Owner": owner },
+        body,
+      }),
       invalidatesTags: (result) => (result?.ok ? ["Profile"] : []),
     }),
     getPublicProfile: builder.query<PublicProfileResponse, string>({

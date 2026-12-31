@@ -109,11 +109,50 @@ test("profile routes enforce ownership and validation and persist a save across 
     });
     assert.equal(unauthenticated.status, 401);
 
-    const ownerHeaders = await authHeaders(db, "profile-owner");
+    const session = await authHeaders(db, "profile-owner");
+    const ownerHeaders = { ...session, "X-Practice-Owner": "profile-owner" };
+    const expected = {
+      displayName: "Original owner",
+      bio: "Original biography.",
+      isPublicProfile: false,
+    };
+    const wrongSession = await authHeaders(db, "other-user");
+    const switched = { ...wrongSession, "X-Practice-Owner": "profile-owner" };
+    const profilePath = "/api/v1/me/profile";
+    const put = (headers: HeadersInit, body: unknown) =>
+      app.request(profilePath, {
+        method: "PUT",
+        headers,
+        body: JSON.stringify(body),
+      });
+    for (const headers of [session, switched]) {
+      const mismatch = await put(headers, {
+        displayName: "Stale draft",
+        isPublicProfile: true,
+        expected,
+      });
+      assert.equal(mismatch.status, 403);
+      assert.match(mismatch.headers.get("cache-control") ?? "", /no-store/);
+    }
+    const crossRead = await app.request("/api/v1/me", { headers: switched });
+    assert.equal(crossRead.status, 403);
+    assert.equal(
+      (
+        await put(ownerHeaders, {
+          displayName: "No baseline",
+          isPublicProfile: true,
+        })
+      ).status,
+      400,
+    );
     const invalidDisplayName = await app.request("/api/v1/me/profile", {
       method: "PUT",
       headers: ownerHeaders,
-      body: JSON.stringify({ displayName: "x", bio: "Valid biography." }),
+      body: JSON.stringify({
+        expected,
+        displayName: "x",
+        bio: "Valid biography.",
+      }),
     });
     assert.equal(invalidDisplayName.status, 400);
 
@@ -121,6 +160,7 @@ test("profile routes enforce ownership and validation and persist a save across 
       method: "PUT",
       headers: ownerHeaders,
       body: JSON.stringify({
+        expected,
         displayName: "Valid owner",
         bio: "a".repeat(161),
       }),
@@ -139,6 +179,7 @@ test("profile routes enforce ownership and validation and persist a save across 
       headers: ownerHeaders,
       body: JSON.stringify({
         id: "other-user",
+        expected,
         displayName: "  Updated owner  ",
         bio: "  Practising deliberate reflection.  ",
       }),
@@ -174,7 +215,72 @@ test("profile routes enforce ownership and validation and persist a save across 
     assert.equal(other[0]?.display_name, "Other user");
     assert.equal(other[0]?.bio, "Must remain unchanged.");
 
-    const viewer = await authHeaders(db, "other-user");
+    assert.equal(other[0]?.is_profile_public, false);
+    const snapshot = {
+      displayName: "Updated owner",
+      bio: "Practising deliberate reflection.",
+      isPublicProfile: false,
+    };
+    // The previous biography cannot be overwritten or made public by a stale tab.
+    assert.equal(
+      (
+        await put(ownerHeaders, {
+          ...expected,
+          isPublicProfile: true,
+          expected,
+        })
+      ).status,
+      409,
+    );
+    const publish = await put(ownerHeaders, {
+      ...snapshot,
+      isPublicProfile: true,
+      expected: snapshot,
+    });
+    assert.equal(publish.status, 200);
+    const shared = { ...snapshot, isPublicProfile: true };
+    const edit = await put(ownerHeaders, {
+      displayName: shared.displayName,
+      bio: null,
+      expected: shared,
+    });
+    assert.equal(edit.status, 200);
+    assert.deepEqual(await edit.json(), {
+      ok: true,
+      display_name: shared.displayName,
+      bio: null,
+      is_profile_public: true,
+    });
+    const cleared = { ...shared, bio: null };
+    const hide = await put(ownerHeaders, {
+      displayName: shared.displayName,
+      isPublicProfile: false,
+      expected: cleared,
+    });
+    assert.equal(hide.status, 200);
+    for (const fields of [{}, { isPublicProfile: true }]) {
+      const stale = await put(ownerHeaders, {
+        ...fields,
+        displayName: shared.displayName,
+        bio: "Stale biography",
+        expected: cleared,
+      });
+      assert.equal(stale.status, 409);
+      assert.deepEqual(await stale.json(), { error: "profile_conflict" });
+    }
+    const afterConflict = await app.request("/api/v1/me", {
+      headers: ownerHeaders,
+    });
+    assert.match(afterConflict.headers.get("cache-control") ?? "", /no-store/);
+    const profile = await afterConflict.json();
+    assert.equal(profile.bio, null);
+    assert.equal(profile.is_profile_public, false);
+    const restore = await put(ownerHeaders, {
+      ...snapshot,
+      expected: { ...cleared, isPublicProfile: false },
+    });
+    assert.equal(restore.status, 200);
+    const viewer = wrongSession;
     const path = "/api/v1/profiles/profile-owner";
     assert.equal((await app.request(path, { headers: viewer })).status, 403);
     const newcomer = await authHeaders(db, "new-learner");

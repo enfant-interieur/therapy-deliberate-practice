@@ -158,6 +158,31 @@ try {
     "Plan persistence, stale writes, user separation and private profile verified.",
   );
   await browserChecks({ tasks, user });
+  const afterTabs = await api("/api/v1/me");
+  assert.equal(afterTabs.is_profile_public, false);
+  assert.equal(afterTabs.bio, me.bio);
+  await api("/api/v1/profiles/" + me.id, { headers: second.headers }, 403);
+  await api(
+    "/api/v1/me/profile",
+    {
+      headers: { ...actor, ...second.headers },
+      method: "PUT",
+      body: JSON.stringify({
+        displayName: me.display_name,
+        isPublicProfile: true,
+        expected: {
+          displayName: me.display_name,
+          bio: me.bio,
+          isPublicProfile: false,
+        },
+      }),
+    },
+    403,
+  );
+  assert.equal(
+    (await api("/api/v1/me", { headers: second.headers })).is_profile_public,
+    false,
+  );
   // Cross D1's variable limit without binding each session ID separately.
   const count = 120;
   for (let start = 0; start < count; start += 30) {
@@ -232,7 +257,7 @@ async function browserChecks({ tasks, user }) {
         }
         return r.continue();
       });
-      await page.addInitScript(
+      await context.addInitScript(
         ([lang, id]) => {
           localStorage.setItem("i18nextLng", lang);
           sessionStorage.setItem("aiSetupDismissed", id);
@@ -330,6 +355,7 @@ async function browserChecks({ tasks, user }) {
           .waitFor();
       }
       await visit("/profile", ".portrait-preview img");
+      await checkProfileTabs({ page, context, lang });
       await visit("/help/getting-started", ".qt-help-links a");
       console.log("Verified plan, queue and identity", lang);
       if (bad.length) failures.push([lang, bad]);
@@ -338,4 +364,61 @@ async function browserChecks({ tasks, user }) {
     }
   }
   assert.deepEqual(failures, []);
+}
+
+async function checkProfileTabs({ page, context, lang }) {
+  const fr = lang === "fr";
+  const save = (tab) =>
+    tab.getByRole("button", {
+      name: fr ? "Enregistrer le profil" : "Save profile",
+      exact: true,
+    });
+  const share = (tab) =>
+    tab.getByRole("button", {
+      name: fr ? "Copier le lien" : "Copy link",
+      exact: true,
+    });
+  const visibility = page.getByRole("switch", {
+    name: fr
+      ? "Basculer la visibilité du profil public"
+      : "Toggle public profile visibility",
+  });
+  const submit = async (tab, status) => {
+    const response = tab.waitForResponse(
+      (r) =>
+        r.url() === origin + "/api/v1/me/profile" &&
+        r.request().method() === "PUT",
+    );
+    await save(tab).click();
+    assert.equal((await response).status(), status);
+  };
+  // Two tabs, one real local session. Only this ephemeral D1 instance sees the profile.
+  assert.equal(await visibility.isChecked(), false);
+  await visibility.click();
+  await submit(page, 200);
+  await share(page).waitFor();
+  const stale = await context.newPage();
+  try {
+    await stale.goto(origin + "/profile");
+    await share(stale).waitFor();
+    const bio = stale.getByRole("textbox", {
+      name: fr ? "Bio courte" : "Short bio",
+      exact: true,
+    });
+    await bio.fill("Unsaved text");
+    await visibility.click();
+    await submit(page, 200);
+    await submit(stale, 409);
+    await stale
+      .getByRole("button", {
+        name: fr ? "Recharger le profil" : "Reload profile",
+      })
+      .waitFor();
+    assert.equal(await save(stale).isDisabled(), true);
+    assert.equal(await share(stale).count(), 0);
+    assert.equal(await bio.inputValue(), "Unsaved text");
+    console.log("Verified stale profile rejection in two tabs", lang);
+  } finally {
+    await stale.close();
+  }
 }

@@ -580,7 +580,11 @@
       "window": "Ces statistiques couvrent jusqu’à 2 000 réponses évaluées, 1 000 séances et 200 parties organisées, en commençant par les plus récentes. Les séries et graphiques suivent l’heure UTC."
     },
     "accountDetails": "Informations du compte",
-    "toProgress": "Mes progrès"
+    "toProgress": "Mes progrès",
+    "accountChanged": "Votre session a changé. Rechargez le profil pour vérifier le compte actif.",
+    "conflict": "Votre profil a changé dans un autre onglet. Rien n’a été enregistré ici. Copiez les modifications à conserver avant de recharger le profil.",
+    "reload": "Recharger le profil",
+    "refreshError": "Impossible d’actualiser le profil. Vos modifications sont toujours là. Vérifiez votre connexion et rechargez le profil pour continuer."
   },
   "publicProfile": {
     "tagline": "En lumière",

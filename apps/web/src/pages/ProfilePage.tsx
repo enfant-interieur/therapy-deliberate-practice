@@ -1,48 +1,124 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { signOut } from "../auth/client";
+import { useAppSelector } from "../store/hooks";
 import { PortraitPicker } from "../components/profile/PortraitPicker";
 import { AccountSecurity } from "../components/profile/AccountSecurity";
 import {
+  type UserProfile,
   useGetMeQuery,
   useGetPersonalProfileQuery,
   useUpdateMeProfileMutation,
 } from "../store/api";
 import { ProfileInsightsSection } from "../components/profile/ProfileInsightsSection";
 
+const ReloadProfile = ({
+  message,
+  reload,
+}: {
+  message: string;
+  reload?: () => void;
+}) => {
+  const { t } = useTranslation();
+  return (
+    <div className="flex flex-wrap items-center gap-4" role="alert">
+      <p className="text-sm text-rose-300">{message}</p>
+      <button
+        type="button"
+        className="studio-secondary"
+        onClick={reload ?? (() => window.location.reload())}
+      >
+        {t("profile.reload")}
+      </button>
+    </div>
+  );
+};
+
 export const ProfilePage = () => {
+  const { t } = useTranslation();
+  const owner = useAppSelector((state) => state.auth.userId);
+  const {
+    currentData: data,
+    isFetching,
+    error,
+    refetch,
+  } = useGetMeQuery(owner ?? "", { skip: !owner });
+  const changed =
+    (data && data.id !== owner) ||
+    (error && "status" in error && [401, 403].includes(Number(error.status)));
+  if (changed || !data) {
+    return (
+      <header className="space-y-4">
+        <h1 className="studio-heading text-4xl">{t("profile.title")}</h1>
+        {!error && !data ? (
+          <p role="status">{t("profile.loading")}</p>
+        ) : (
+          <ReloadProfile
+            message={t(changed ? "profile.accountChanged" : "profile.error")}
+          />
+        )}
+      </header>
+    );
+  }
+  // A connection failure during a portrait refresh must not unmount a pending draft.
+  return (
+    <ProfileEditor
+      key={owner}
+      data={data}
+      refreshing={isFetching}
+      retry={error ? () => void refetch() : undefined}
+    />
+  );
+};
+
+const ProfileEditor = ({
+  data,
+  refreshing,
+  retry,
+}: {
+  data: UserProfile;
+  refreshing: boolean;
+  retry?: () => void;
+}) => {
   const { t, i18n } = useTranslation();
-  const { data, isLoading, isError } = useGetMeQuery();
   const {
     currentData: analyticsResponse,
     isFetching: isInsightsLoading,
     isError: insightsError,
     refetch: refreshInsights,
-  } = useGetPersonalProfileQuery(data?.id ?? "", { skip: !data?.id });
+  } = useGetPersonalProfileQuery(data.id);
   const [updateProfile, updateState] = useUpdateMeProfileMutation();
-  const [displayName, setDisplayName] = useState("");
-  const [bio, setBio] = useState("");
-  const [isProfilePublic, setIsProfilePublic] = useState(false);
+  // Keep the exact server values this draft started with, even if a portrait
+  // change triggers a background refresh of the profile.
+  const [saved, setSaved] = useState(() => ({
+    displayName: data.display_name,
+    bio: data.bio ?? null,
+    isPublicProfile: Boolean(data.is_profile_public),
+  }));
+  const [displayName, setDisplayName] = useState(saved.displayName);
+  const [bio, setBio] = useState(saved.bio ?? "");
+  const [isProfilePublic, setIsProfilePublic] = useState(saved.isPublicProfile);
   const [copyFeedback, setCopyFeedback] = useState<"idle" | "copied" | "error">(
     "idle",
   );
   const copyTimeoutRef = useRef<number | null>(null);
 
-  // A portrait-only refresh must never discard pending name, biography or privacy edits.
-  const savedId = data?.id;
-  const savedName = data?.display_name ?? "";
-  const savedBio = data?.bio ?? "";
-  const savedVisibility = Boolean(data?.is_profile_public);
+  const savedVisibility = saved.isPublicProfile;
   const dirty =
-    savedName !== displayName ||
-    savedBio !== bio ||
+    saved.displayName !== displayName ||
+    (saved.bio ?? "") !== bio ||
     savedVisibility !== isProfilePublic;
-  useEffect(() => {
-    if (!savedId) return;
-    setDisplayName(savedName);
-    setBio(savedBio);
-    setIsProfilePublic(savedVisibility);
-  }, [savedId, savedName, savedBio, savedVisibility]);
+  const error = updateState.error;
+  const status = error && "status" in error ? error.status : undefined;
+  const blocked = status === 401 || status === 403;
+  const conflict =
+    status === 409 ||
+    (!refreshing &&
+      (data.display_name !== saved.displayName ||
+        (data.bio ?? null) !== saved.bio ||
+        Boolean(data.is_profile_public) !== savedVisibility));
+  const locked = updateState.isLoading || conflict || blocked;
+  const canSave = !locked && !refreshing && !retry;
 
   useEffect(
     () => () => {
@@ -65,18 +141,34 @@ export const ProfilePage = () => {
 
   const handleProfileSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    await updateProfile({
+    if (!canSave) return;
+    const result = await updateProfile({
+      owner: data.id,
+      expected: saved,
       displayName: displayName.trim(),
-      bio: bio.trim() ? bio.trim() : null,
-      isPublicProfile: isProfilePublic,
+      bio: bio.trim() || null,
+      ...(isProfilePublic !== savedVisibility
+        ? { isPublicProfile: isProfilePublic }
+        : {}),
     });
+    if (!result.data) return;
+    const next = result.data;
+    setSaved({
+      displayName: next.display_name,
+      bio: next.bio,
+      isPublicProfile: next.is_profile_public,
+    });
+    setDisplayName(next.display_name);
+    setBio(next.bio ?? "");
+    setIsProfilePublic(next.is_profile_public);
   };
 
   const publicProfileUrl = useMemo(() => {
-    if (!data?.id || !data.is_profile_public) return null;
+    if (blocked || conflict || !savedVisibility || !data.is_profile_public)
+      return null;
     if (typeof window === "undefined") return null;
     return `${window.location.origin}/profiles/${encodeURIComponent(data.id)}`;
-  }, [data?.id, data?.is_profile_public]);
+  }, [blocked, conflict, savedVisibility, data.id, data.is_profile_public]);
 
   const handleCopyLink = async () => {
     if (!publicProfileUrl) return;
@@ -102,21 +194,17 @@ export const ProfilePage = () => {
     ? t("profile.privacy.toggleOn")
     : t("profile.privacy.toggleOff");
 
+  if (blocked)
+    return (
+      <header className="space-y-4">
+        <h1 className="studio-heading text-4xl">{t("profile.title")}</h1>
+        <ReloadProfile message={t("profile.accountChanged")} />
+      </header>
+    );
+
   return (
     <div className="space-y-8">
-      {data ? (
-        <PortraitPicker current={data.portrait} name={savedName} />
-      ) : (
-        <header>
-          <h1 className="studio-heading text-4xl">{t("profile.title")}</h1>
-          {isLoading && <p role="status">{t("profile.loading")}</p>}
-        </header>
-      )}
-      {isError && (
-        <p role="alert" className="text-sm text-rose-300">
-          {t("profile.error")}
-        </p>
-      )}
+      <PortraitPicker current={data.portrait} name={saved.displayName} />
       <section className="studio-card p-5 sm:p-8">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
@@ -127,7 +215,7 @@ export const ProfilePage = () => {
               {t("profile.profileSubtitle")}
             </p>
           </div>
-          {updateState.isSuccess && !dirty && (
+          {updateState.isSuccess && !dirty && !conflict && (
             <span className="rounded-full border border-teal-400/40 bg-teal-400/10 px-3 py-1 text-xs font-semibold text-teal-200">
               {t("profile.profileSaved")}
             </span>
@@ -143,6 +231,7 @@ export const ProfilePage = () => {
             </span>
             <input
               className="mt-2 w-full rounded-2xl border border-white/10 bg-slate-950/40 px-4 py-3 text-sm text-white placeholder:text-slate-500 focus:border-teal-400 focus:outline-none focus:ring-2 focus:ring-teal-400/30"
+              readOnly={locked}
               value={displayName}
               onChange={(event) => setDisplayName(event.target.value)}
               placeholder={t("profile.displayNamePlaceholder")}
@@ -156,6 +245,7 @@ export const ProfilePage = () => {
             </span>
             <textarea
               className="mt-2 min-h-[96px] w-full resize-y rounded-2xl border border-white/10 bg-slate-950/40 px-4 py-3 text-sm text-white placeholder:text-slate-500 focus:border-teal-400 focus:outline-none focus:ring-2 focus:ring-teal-400/30"
+              readOnly={locked}
               value={bio}
               onChange={(event) => setBio(event.target.value)}
               placeholder={t("profile.bioPlaceholder")}
@@ -174,6 +264,7 @@ export const ProfilePage = () => {
               </div>
               <button
                 type="button"
+                disabled={locked}
                 role="switch"
                 aria-checked={isProfilePublic}
                 aria-label={t("profile.privacy.ariaLabel")}
@@ -200,88 +291,99 @@ export const ProfilePage = () => {
                 </span>
               </button>
             </div>
-            <p className="mt-3 text-xs text-slate-400">
-              {savedVisibility
-                ? t("profile.privacy.helperOn")
-                : t("profile.privacy.helperOff")}
-            </p>
-            {isProfilePublic && publicProfileUrl ? (
-              <div className="mt-4 space-y-2">
-                <p className="text-xs uppercase tracking-[0.3em] text-slate-400">
-                  {t("profile.privacy.linkLabel")}
-                </p>
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-                  <div className="min-w-0 flex-1 break-all rounded-2xl border border-white/10 bg-slate-950/60 px-4 py-3 text-sm text-white">
-                    {publicProfileUrl}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleCopyLink}
-                    className="rounded-full border border-teal-400/40 px-5 py-2 text-sm font-semibold text-teal-200 transition hover:border-teal-300/70"
-                  >
-                    {copyFeedback === "copied"
-                      ? t("profile.privacy.copied")
-                      : copyFeedback === "error"
-                        ? t("profile.privacy.copyError")
-                        : t("profile.privacy.copyLink")}
-                  </button>
-                </div>
+            {conflict || retry ? (
+              <div className="mt-3">
+                <ReloadProfile
+                  message={t(
+                    conflict ? "profile.conflict" : "profile.refreshError",
+                  )}
+                  reload={conflict ? undefined : retry}
+                />
               </div>
             ) : (
-              <p className="mt-4 rounded-2xl border border-white/5 bg-slate-950/40 px-4 py-3 text-xs text-slate-400">
-                {t(
-                  isProfilePublic !== savedVisibility
-                    ? "profile.privacy.unsaved"
-                    : "profile.privacy.privateHint",
+              <>
+                <p className="mt-3 text-xs text-slate-400">
+                  {savedVisibility
+                    ? t("profile.privacy.helperOn")
+                    : t("profile.privacy.helperOff")}
+                </p>
+                {isProfilePublic && publicProfileUrl ? (
+                  <div className="mt-4 space-y-2">
+                    <p className="text-xs uppercase tracking-[0.3em] text-slate-400">
+                      {t("profile.privacy.linkLabel")}
+                    </p>
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                      <div className="min-w-0 flex-1 break-all rounded-2xl border border-white/10 bg-slate-950/60 px-4 py-3 text-sm text-white">
+                        {publicProfileUrl}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleCopyLink}
+                        className="rounded-full border border-teal-400/40 px-5 py-2 text-sm font-semibold text-teal-200 transition hover:border-teal-300/70"
+                      >
+                        {copyFeedback === "copied"
+                          ? t("profile.privacy.copied")
+                          : copyFeedback === "error"
+                            ? t("profile.privacy.copyError")
+                            : t("profile.privacy.copyLink")}
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="mt-4 rounded-2xl border border-white/5 bg-slate-950/40 px-4 py-3 text-xs text-slate-400">
+                    {t(
+                      isProfilePublic !== savedVisibility
+                        ? "profile.privacy.unsaved"
+                        : "profile.privacy.privateHint",
+                    )}
+                  </p>
                 )}
-              </p>
+              </>
             )}
           </div>
           <div className="flex flex-wrap items-center gap-4 md:col-span-2">
             <button
               className="studio-primary"
               type="submit"
-              disabled={updateState.isLoading}
+              disabled={!canSave}
             >
               {updateState.isLoading
                 ? t("profile.profileSaving")
                 : t("profile.profileSave")}
             </button>
-            {updateState.isError && (
-              <span className="text-sm text-rose-300">
+            {updateState.isError && !conflict && (
+              <span role="alert" className="text-sm text-rose-300">
                 {t("profile.profileError")}
               </span>
             )}
           </div>
         </form>
       </section>
-      {data && (
-        <details className="studio-card profile-account">
-          <summary>{t("profile.accountDetails")}</summary>
-          <dl>
-            <div>
-              <dt>{t("profile.identity")}</dt>
-              <dd>{data.email ?? t("profile.emailUnavailable")}</dd>
-              <dd>{t("profile.userIdLabel", { id: data.id })}</dd>
-            </div>
-            <div>
-              <dt>{t("profile.accountCreated")}</dt>
-              <dd>
-                {data.created_at
-                  ? new Date(data.created_at).toLocaleString(i18n.language)
-                  : t("profile.unknown")}
-              </dd>
-              <dd>
-                {t("profile.openAiKeyLabel", {
-                  status: data.hasOpenAiKey
-                    ? t("profile.openAiKeyConnected")
-                    : t("profile.openAiKeyNotConnected"),
-                })}
-              </dd>
-            </div>
-          </dl>
-        </details>
-      )}
+      <details className="studio-card profile-account">
+        <summary>{t("profile.accountDetails")}</summary>
+        <dl>
+          <div>
+            <dt>{t("profile.identity")}</dt>
+            <dd>{data.email ?? t("profile.emailUnavailable")}</dd>
+            <dd>{t("profile.userIdLabel", { id: data.id })}</dd>
+          </div>
+          <div>
+            <dt>{t("profile.accountCreated")}</dt>
+            <dd>
+              {data.created_at
+                ? new Date(data.created_at).toLocaleString(i18n.language)
+                : t("profile.unknown")}
+            </dd>
+            <dd>
+              {t("profile.openAiKeyLabel", {
+                status: data.hasOpenAiKey
+                  ? t("profile.openAiKeyConnected")
+                  : t("profile.openAiKeyNotConnected"),
+              })}
+            </dd>
+          </div>
+        </dl>
+      </details>
       <AccountSecurity />
       <ProfileInsightsSection
         insights={analyticsResponse?.profile.insights}

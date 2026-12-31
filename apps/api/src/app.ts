@@ -3559,7 +3559,11 @@ export const createApiApp = ({
   });
 
   app.get("/api/v1/me", async (c) => {
+    c.header("Cache-Control", "private, no-store");
     const user = c.get("user");
+    const owner = c.req.header("X-Practice-Owner");
+    if (owner !== undefined && owner !== user.id)
+      return c.json({ error: "Account changed" }, 403);
     const log = logger.child({ requestId: c.get("requestId"), endpoint: "me" });
     const [profiles, settings] = await Promise.all([
       db
@@ -3601,7 +3605,10 @@ export const createApiApp = ({
   });
 
   app.put("/api/v1/me/profile", async (c) => {
+    c.header("Cache-Control", "private, no-store");
     const user = c.get("user");
+    if (c.req.header("X-Practice-Owner") !== user.id)
+      return c.json({ error: "Account changed" }, 403);
     const log = logger.child({
       requestId: c.get("requestId"),
       endpoint: "me_profile_update",
@@ -3621,6 +3628,11 @@ export const createApiApp = ({
         .max(40, "Display name is too long."),
       bio: z.string().trim().max(160, "Bio is too long.").optional().nullable(),
       isPublicProfile: z.boolean().optional(),
+      expected: z.object({
+        displayName: z.string(),
+        bio: z.string().nullable(),
+        isPublicProfile: z.boolean(),
+      }),
     });
     const parsed = schema.safeParse(body);
     if (!parsed.success) {
@@ -3631,23 +3643,32 @@ export const createApiApp = ({
       );
     }
     const data = parsed.data;
-    const normalizedBio = data.bio?.trim() || null;
-    const isPublicProfile = data.isPublicProfile ?? false;
-    await db
+    // Compare and save in a single statement. A stale draft must never undo
+    // another tab's privacy choice or publish a biography the editor hasn't seen.
+    const { expected } = data;
+    const [updated] = await db
       .update(users)
       .set({
         display_name: data.displayName,
-        bio: normalizedBio,
-        is_profile_public: isPublicProfile,
+        bio: data.bio === undefined ? undefined : data.bio || null,
+        is_profile_public: data.isPublicProfile,
       })
-      .where(eq(users.id, user.id));
+      .where(
+        and(
+          eq(users.id, user.id),
+          eq(users.display_name, expected.displayName),
+          expected.bio === null ? isNull(users.bio) : eq(users.bio, expected.bio),
+          eq(users.is_profile_public, expected.isPublicProfile),
+        ),
+      )
+      .returning({
+        display_name: users.display_name,
+        bio: users.bio,
+        is_profile_public: users.is_profile_public,
+      });
+    if (!updated) return c.json({ error: "profile_conflict" }, 409);
     log.info("Profile updated", { userId: user.id });
-    return c.json({
-      ok: true,
-      display_name: data.displayName,
-      bio: normalizedBio,
-      is_profile_public: isPublicProfile,
-    });
+    return c.json({ ok: true, ...updated });
   });
 
   app.get("/api/v1/me/settings", async (c) => {

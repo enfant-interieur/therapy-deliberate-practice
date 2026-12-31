@@ -580,7 +580,11 @@
       "window": "Progress covers up to your latest 2,000 scored responses, 1,000 practice sessions and 200 hosted games. Streaks and charts use UTC."
     },
     "accountDetails": "Account details",
-    "toProgress": "My progress"
+    "toProgress": "My progress",
+    "accountChanged": "Your sign-in changed. Reload to check which account is active.",
+    "conflict": "Your profile changed in another tab. Nothing was saved here. Copy any edits you want to keep before reloading.",
+    "reload": "Reload profile",
+    "refreshError": "We couldn’t refresh your profile. Your edits are still here. Reconnect and reload your profile to continue."
   },
   "publicProfile": {
     "tagline": "Player spotlight",

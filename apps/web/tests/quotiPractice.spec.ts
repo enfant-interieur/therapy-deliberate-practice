@@ -391,6 +391,97 @@ test("personalized path actions wait for available history while individual exer
   await expect.poll(() => plan.current().queue).toEqual(["task-1", "task-2"]);
 });
 
+test("an old profile draft cannot re-share results after a privacy change or account switch", async ({
+  page,
+}) => {
+  await account(page);
+  const profile = {
+    id: "user-1",
+    display_name: "Learner",
+    email: "learner@example.test",
+    bio: "Original",
+    is_profile_public: true,
+    hasOpenAiKey: true,
+  };
+  let writes = 0;
+  await page.route("**/api/v1/me", (route) => {
+    expect(route.request().headers()["x-practice-owner"]).toBe("user-1");
+    return fulfillJson(route, profile);
+  });
+  await page.route("**/api/v1/profiles/user-1?view=personal", (route) =>
+    fulfillJson(route, { profile: { ...profile, insights: null } }),
+  );
+  await page.route("**/api/v1/me/profile", (route) => {
+    writes++;
+    const request = route.request();
+    expect(request.headers()["x-practice-owner"]).toBe("user-1");
+    expect(request.postDataJSON()).toEqual({
+      expected: {
+        displayName: "Learner",
+        bio: "Original",
+        isPublicProfile: writes === 1,
+      },
+      displayName: "Learner",
+      bio: "Text to keep",
+    });
+    profile.is_profile_public = false;
+    return writes === 1
+      ? fulfillJson(route, { error: "profile_conflict" }, 409)
+      : fulfillJson(route, { error: "Account changed" }, 403);
+  });
+  await page.setViewportSize({ width: 320, height: 760 });
+  await page.goto("/profile");
+  const share = button(page, "Copy link");
+  const submit = button(page, "Save profile");
+  const bio = page.getByRole("textbox", { name: "Short bio" });
+  await expect(share).toBeVisible();
+  await bio.fill("Text to keep");
+  await submit.click();
+  await expect(page.getByRole("alert")).toContainText(
+    "Your profile changed in another tab.",
+  );
+  await expect(bio).toHaveValue("Text to keep");
+  await expect(bio).not.toBeEditable();
+  await expect(share).toHaveCount(0);
+  await expect(submit).toBeDisabled();
+  await noOverflow(page);
+  await expectNoSeriousAccessibilityViolations(page);
+  await button(page, "Reload profile").click();
+  await expect(bio).toHaveValue("Original");
+  await expect(
+    page.getByRole("switch", { name: "Toggle public profile visibility" }),
+  ).not.toBeChecked();
+  await expect(share).toHaveCount(0);
+  await bio.fill("Text to keep");
+  await submit.click();
+  await expect(page.getByRole("alert")).toContainText("Your sign-in changed.");
+  await expect(submit).toHaveCount(0);
+  await expect(bio).toHaveCount(0);
+  await expect(page.locator(".profile-account")).toHaveCount(0);
+  await noOverflow(page);
+  expect(writes).toBe(2);
+});
+
+test("a profile from a different session is never shown or editable", async ({
+  page,
+}) => {
+  await account(page);
+  await page.route("**/api/v1/me", (route) =>
+    fulfillJson(route, {
+      id: "another-user",
+      display_name: "Different learner",
+      bio: "Other person's biography",
+      is_profile_public: true,
+    }),
+  );
+  await page.goto("/profile");
+  await expect(page.getByRole("alert")).toContainText("Your sign-in changed.");
+  await expect(button(page, "Save profile")).toHaveCount(0);
+  await expect(page.getByText("Different learner")).toHaveCount(0);
+  await expect(page.getByRole("textbox", { name: "Short bio" })).toHaveCount(0);
+  await expect(button(page, "Copy link")).toHaveCount(0);
+});
+
 test("saving the owl avatar preserves unsaved profile and privacy edits across refetches", async ({
   page,
 }) => {
@@ -407,6 +498,8 @@ test("saving the owl avatar preserves unsaved profile and privacy edits across r
     profileReads = 0;
   await page.route("**/api/v1/me", (route) => {
     profileReads++;
+    if (profileReads === 2)
+      return fulfillJson(route, { error: "Offline" }, 503);
     return fulfillJson(route, {
       ...profile,
       portrait: plan.current().portrait,
@@ -464,12 +557,21 @@ test("saving the owl avatar preserves unsaved profile and privacy edits across r
   await expectNoSeriousAccessibilityViolations(page);
   await button(page, "Save avatar").click();
   await expect(dialog).toHaveCount(0);
-  await expect.poll(() => profileReads).toBeGreaterThan(1);
+  await expect(page.getByRole("alert")).toContainText(
+    "Your edits are still here.",
+  );
+  await expect(name).toHaveValue("Sam");
+  await expect(bio).toHaveValue("Unsaved draft");
+  await expect(button(page, "Save profile")).toBeDisabled();
+  await expect(button(page, "Copy link")).toHaveCount(0);
+  await expect(open).toBeFocused();
+  await button(page, "Reload profile").click();
+  await expect.poll(() => profileReads).toBeGreaterThan(2);
   await expect(page.locator(".portrait-preview img")).toHaveAttribute(
     "src",
     "/quoti/portraits/0.webp",
   );
-  await expect(open).toBeFocused();
+  await expect(button(page, "Save profile")).toBeEnabled();
   await expect(name).toHaveValue("Sam");
   await expect(bio).toHaveValue("Unsaved draft");
   await expect(privacy).not.toBeChecked();

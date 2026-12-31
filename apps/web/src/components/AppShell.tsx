@@ -49,15 +49,20 @@ export const AppShell = () => {
   const returnFromCredits = useCreditReturn();
   const { t, i18n } = useTranslation();
   const dispatch = useAppDispatch();
-  const { isAdmin, isAuthenticated, authChecked, email, sessionId } =
+  const { isAdmin, isAuthenticated, authChecked, email, sessionId, userId } =
     useAppSelector((state) => state.auth);
   const isAppShellHidden = useAppSelector(
     (state) => state.minigames.ui.appShellHidden,
   );
   const { data, isError } = useGetAdminWhoamiQuery();
-  const { data: profileData } = useGetMeQuery(undefined, {
-    skip: !isAuthenticated,
-  });
+  const { currentData: profile, isError: profileFailed } = useGetMeQuery(
+    userId ?? "",
+    {
+      skip: !userId,
+    },
+  );
+  const profileData =
+    !profileFailed && profile?.id === userId ? profile : undefined;
   const { data: settingsData } = useGetMeSettingsQuery(undefined, {
     skip: !isAuthenticated,
   });
