@@ -1714,7 +1714,9 @@
         "tagHint": "Appliquez un tag commun sans remplacer les tags existants.",
         "tagPlaceholder": "p. ex. supervision, intégration",
         "tagAction": "Appliquer le tag"
-      }
+      },
+      "loadError": "Impossible de charger la bibliothèque d’exercices.",
+      "retry": "Réessayer"
     },
     "searchPlaceholder": "Rechercher des tâches",
     "tasksTitle": "Tâches",

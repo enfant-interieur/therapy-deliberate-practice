@@ -29,6 +29,9 @@ type TaskFilters = {
   tag: string;
 };
 
+// A stable fallback keeps the selection effect idle while the request is pending.
+const emptyTasks: Task[] = [];
+
 const defaultFilters: TaskFilters = {
   search: "",
   published: "all",
@@ -90,7 +93,13 @@ const AdminLibraryPageContent = () => {
   const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
   const [bulkBusy, setBulkBusy] = useState(false);
 
-  const { data: tasks = [], isLoading } = useGetAdminTasksQuery();
+  const {
+    data: tasks = emptyTasks,
+    isLoading,
+    isError,
+    isFetching,
+    refetch,
+  } = useGetAdminTasksQuery();
   const [updateTask] = useUpdateTaskMutation();
   const [deleteTask] = useDeleteTaskMutation();
 
@@ -105,9 +114,12 @@ const AdminLibraryPageContent = () => {
   }, [filters.search]);
 
   useEffect(() => {
-    setSelectedTaskIds((prev) =>
-      prev.filter((id) => tasks.some((task) => task.id === id)),
-    );
+    setSelectedTaskIds((prev) => {
+      if (!prev.length) return prev;
+      const available = new Set(tasks.map((task) => task.id));
+      const retained = prev.filter((id) => available.has(id));
+      return retained.length === prev.length ? prev : retained;
+    });
   }, [tasks]);
 
   const filteredTasks = useMemo(
@@ -234,19 +246,41 @@ const AdminLibraryPageContent = () => {
     }
   };
 
+  const heading = (
+    <div className="flex flex-wrap items-center justify-between gap-4">
+      <SectionHeader
+        kicker={t("admin.library.kicker")}
+        title={t("admin.library.title")}
+        subtitle={t("admin.library.subtitle")}
+      />
+      <Button variant="secondary" onClick={() => navigate("/admin")}>
+        {t("admin.library.backToPortal")}
+      </Button>
+    </div>
+  );
+  if (isError) {
+    return (
+      <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-8">
+        {heading}
+        <Card className="flex flex-wrap items-center justify-between gap-4 p-6">
+          <p role="alert">{t("admin.library.loadError")}</p>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => void refetch()}
+            disabled={isFetching}
+          >
+            {t("admin.library.retry")}
+          </Button>
+        </Card>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen">
       <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-8">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <SectionHeader
-            kicker={t("admin.library.kicker")}
-            title={t("admin.library.title")}
-            subtitle={t("admin.library.subtitle")}
-          />
-          <Button variant="secondary" onClick={() => navigate("/admin")}>
-            {t("admin.library.backToPortal")}
-          </Button>
-        </div>
+        {heading}
 
         <Card className="space-y-4 p-6">
           <form
@@ -285,7 +319,9 @@ const AdminLibraryPageContent = () => {
                   : t("admin.status.ready")}
               </Badge>
               <span>
-                {t("admin.library.results", { count: filteredTasks.length })}
+                {t("admin.library.results", {
+                  count: filteredTasks.length,
+                })}
               </span>
             </div>
             <Button
@@ -320,7 +356,10 @@ const AdminLibraryPageContent = () => {
               <Select
                 value={filters.skillDomain}
                 onChange={(event) =>
-                  setFilters({ ...filters, skillDomain: event.target.value })
+                  setFilters({
+                    ...filters,
+                    skillDomain: event.target.value,
+                  })
                 }
               >
                 <option value="">{t("admin.list.filters.domainAll")}</option>

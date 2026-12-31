@@ -1714,7 +1714,9 @@
         "tagHint": "Apply a shared tag without overwriting existing tags.",
         "tagPlaceholder": "e.g. supervision, onboarding",
         "tagAction": "Apply tag"
-      }
+      },
+      "loadError": "Couldn’t load the task library.",
+      "retry": "Try again"
     },
     "searchPlaceholder": "Search tasks",
     "tasksTitle": "Tasks",

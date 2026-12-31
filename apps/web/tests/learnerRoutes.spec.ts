@@ -759,6 +759,15 @@ test.describe("requirements-mapped learner routes", () => {
       bio: "Initial biography.",
       is_profile_public: false,
     };
+    await page.route("**/api/v1/profiles/user-1?view=personal", (route) =>
+      fulfillJson(route, {
+        profile: {
+          id: "user-1",
+          ...storedProfile,
+          stats: { average_score: null, tasks_played: 0, last_active_at: null },
+        },
+      }),
+    );
     await page.route("**/api/v1/me/profile", async (route) => {
       const body = route.request().postDataJSON() as {
         displayName: string;

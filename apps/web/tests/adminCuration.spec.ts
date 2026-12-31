@@ -305,6 +305,7 @@ test("admin duplicate, translate, and delete actions bind to their API outcomes"
 });
 
 test("non-admin users are denied every admin entry point", async ({ page }) => {
+  await page.route("**/api/v1/tasks?*", (route) => fulfillJson(route, []));
   for (const route of [
     "/admin",
     "/admin/library",
@@ -314,4 +315,36 @@ test("non-admin users are denied every admin entry point", async ({ page }) => {
     await page.goto(route);
     await expect(page).toHaveURL("/");
   }
+});
+
+test("admin library can recover a failed request without an update loop or false empty state", async ({
+  page,
+}) => {
+  await installAdmin(page);
+  let requests = 0;
+  let renderLoop = false;
+  page.on("console", (message) => {
+    if (message.text().includes("Maximum update depth exceeded"))
+      renderLoop = true;
+  });
+  await page.route("**/api/v1/admin/tasks", (route) => {
+    requests++;
+    return requests === 1
+      ? fulfillJson(route, { error: "Temporary issue" }, 503)
+      : fulfillJson(route, [adminTask]);
+  });
+
+  await page.goto("/admin/library?q=reflection");
+  await expect(page.getByRole("alert")).toHaveText(
+    "Couldn’t load the task library.",
+  );
+  await expect(page.getByText("API ready")).toHaveCount(0);
+  await expect(page.getByText("No tasks match these filters.")).toHaveCount(0);
+  await expectNoSeriousAccessibilityViolations(page);
+  await page.getByRole("button", { name: "Try again", exact: true }).click();
+  await expect(page.getByText(adminTask.title)).toBeVisible();
+  await expect(page.getByRole("textbox")).toHaveValue("reflection");
+  await expect(page.getByText("API ready")).toBeVisible();
+  expect(requests).toBe(2);
+  expect(renderLoop).toBe(false);
 });
