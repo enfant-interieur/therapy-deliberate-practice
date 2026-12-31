@@ -37,7 +37,9 @@ export function DailyFeature({
           <Link
             to={"/practice/" + encodeURIComponent(task.id)}
             state={{ learningReturn: pathname }}
-            className="studio-primary"
+            className={
+              compact && !controls.owner ? "studio-secondary" : "studio-primary"
+            }
           >
             {t(practiced ? "paths.again" : "plan.startToday")}
             <Icon name="arrow" size={17} />

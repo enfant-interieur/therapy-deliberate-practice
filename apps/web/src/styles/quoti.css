@@ -197,6 +197,10 @@ body {
   object-fit: contain;
   flex: none;
 }
+:root[data-theme="night"] .studio-brand-lockup > img {
+  filter: drop-shadow(0 1px 0 #fff1d9cc) drop-shadow(0 -1px 0 #fff1d9cc)
+    drop-shadow(-1px 0 0 #fff1d9aa) drop-shadow(1px 0 0 #fff1d9aa);
+}
 .studio-brand {
   font:
     700 clamp(1.5rem, 2.06vw, 1.89rem)/1.2 Space,
@@ -271,11 +275,19 @@ body {
 .qt-profile:hover {
   background: var(--studio-raised);
 }
+.qt-plan-link[aria-current="page"] {
+  box-shadow: inset 0 0 0 2px var(--studio-accent);
+  background: var(--qt-tint-bg);
+}
+.qt-plan-link[aria-current="page"] svg {
+  fill: currentColor;
+}
 .qt-login {
-  background: var(--studio-action);
-  color: var(--studio-canvas);
+  box-shadow: inset 0 0 0 1.5px var(--studio-accent);
+  color: var(--studio-accent-hover);
 }
 .qt-login:hover {
+  color: var(--studio-canvas);
   background: var(--studio-action-hover);
 }
 .qt-locale {
