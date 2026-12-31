@@ -1,3 +1,4 @@
+import { creditReturn } from "../credits/creditReturn";
 import { useCreditWallet } from "../credits/useCreditWallet";
 import { withLocalStorage } from "../utils/optionalStorage";
 import { PracticeTarget } from "../components/practice/PracticeTarget";
@@ -126,8 +127,15 @@ export const PracticePage = () => {
   const { t, i18n } = useTranslation();
   const { taskId } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
-  const requestedSessionId = searchParams.get("session");
+  const userId = useAppSelector((state) => state.auth.userId);
   const location = useLocation();
+  const returned = creditReturn(location.state, userId);
+  const returnedSession =
+    returned?.practicePath === location.pathname
+      ? returned.practiceSession
+      : undefined;
+  const requestedSessionId =
+    searchParams.get("session") ?? returnedSession ?? null;
   const origin = learningReturn(location.state, searchParams);
   const {
     currentData: task,
@@ -152,7 +160,6 @@ export const PracticePage = () => {
   const dispatch = useAppDispatch();
   const practice = useAppSelector((state) => state.practice);
   const settings = useAppSelector((state) => state.settings);
-  const userId = useAppSelector((state) => state.auth.userId);
   const usingStudioCredits = settings.aiMode === STUDIO_CREDITS_MODE;
   const {
     currentData: creditWallet,
@@ -792,11 +799,15 @@ export const PracticePage = () => {
             loadPracticeDraft(storage, userId, practice.sessionId!, itemId),
           ) ?? null)
         : null;
-    if (restoredDraft !== null)
+    if (restoredDraft !== null) {
       writtenDraft.current = { key: draftKey, value: restoredDraft };
+      if (returnedSession && returnedSession === practice.sessionId)
+        setResponseInputMode("typed");
+    }
     setTypedResponse(restoredDraft ?? practice.transcript ?? "");
   }, [
     draftKey,
+    returnedSession,
     practice.currentSessionItemId,
     practice.sessionId,
     practice.transcript,

@@ -1,6 +1,9 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { learningReturn } from "../practice/learningReturn";
-import { practiceTaskId } from "../utils/exerciseDestination";
+import {
+  creditReturn,
+  rememberCreditReturn,
+  restoreCreditReturn,
+} from "../credits/creditReturn";
 import { Link, Navigate, useLocation, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
@@ -42,10 +45,6 @@ const AccountCredits = ({ owner }: { owner: string }) => {
   const dispatch = useAppDispatch();
   const [params] = useSearchParams();
   const { state } = useLocation();
-  const selected =
-    typeof state?.practicePath === "string"
-      ? practiceTaskId(state.practicePath)
-      : undefined;
   const checkout = params.get("checkout");
   const order = params.get("order") ?? undefined;
   const { currentData: settings, isLoading: loadingSettings } =
@@ -77,6 +76,9 @@ const AccountCredits = ({ owner }: { owner: string }) => {
     fromCheckout && !isError && order && wallet?.order?.id === order
       ? wallet.order.status
       : undefined;
+  const destination =
+    creditReturn(state, owner) ??
+    (order && orderStatus ? restoreCreditReturn(order, owner) : undefined);
   const waiting = checkout === "returned" && orderStatus === "pending";
   const inReview = orderStatus === "in_review";
   const needsStatusCheck = waiting || inReview;
@@ -212,6 +214,7 @@ const AccountCredits = ({ owner }: { owner: string }) => {
         url.password
       )
         throw new Error(t("credits.checkoutError"));
+      rememberCreditReturn(result.orderId, destination);
       checkoutOpened = true;
       setCheckoutLink(url.href);
       window.location.assign(url.href);
@@ -251,11 +254,11 @@ const AccountCredits = ({ owner }: { owner: string }) => {
 
   return (
     <div className="credit-page">
-      {selected && (
+      {destination && (
         <Link
           className="credit-return mr-5"
-          to={"/practice/" + selected}
-          state={{ learningReturn: learningReturn(state)?.path }}
+          to={destination.practicePath}
+          state={destination}
         >
           {t("firstPractice.returnPractice")}
         </Link>
@@ -331,7 +334,7 @@ const AccountCredits = ({ owner }: { owner: string }) => {
       {confirmed && (
         <div className="credit-note credit-note-success">
           <p role="status">{t("credits.confirmed")}</p>
-          {canPractise && (
+          {canPractise && !destination && (
             <Link className="credit-next-step" to="/">
               {t("credits.findExercise")}
             </Link>

@@ -1291,3 +1291,121 @@ test("the header cannot pin an old balance and a stale account cannot complete c
     page.getByRole("button", { name: /Continue to payment/ }),
   ).toBeEnabled();
 });
+
+for (const outcome of ["cancelled", "returned"] as const) {
+  test(
+    "after " +
+      (outcome === "cancelled" ? "cancellation" : "payment") +
+      ", the order returns its owner to the right exercise, origin and draft",
+    async ({ page }) => {
+      const fixture = await installCredits(page, "studio_credits", 10_000);
+      const session = {
+        id: "credit-session",
+        source_task_id: syntheticTask.id,
+        mode: "single_task",
+        created_at: 1,
+        ended_at: null,
+        item_count: 1,
+        completed_count: 0,
+        items: [item],
+      };
+      const recent = {
+        ...session,
+        id: "new-session",
+        created_at: 2,
+        items: [
+          {
+            ...item,
+            session_item_id: "new-item",
+            patient_text: "A different turn.",
+          },
+        ],
+      };
+      await page.route("**/api/v1/sessions?*", (route) =>
+        fulfillJson(route, [recent, session]),
+      );
+      await page.route("**/api/v1/sessions/new-session/attempts", (route) =>
+        fulfillJson(route, []),
+      );
+      await page.goto(
+        "/practice/credit-task?session=credit-session&from=today",
+      );
+      await page.getByRole("radio", { name: /^Type/ }).check();
+      const draft = page.getByLabel("Written response", { exact: true });
+      await draft.fill(answer);
+      await page.getByRole("link", { name: "Add credits" }).click();
+      const returnLink = page.getByRole("link", {
+        name: "Return to your exercise",
+      });
+      await expect(returnLink).toHaveAttribute("href", "/practice/credit-task");
+      await page.getByRole("button", { name: /Continue to payment/ }).click();
+      await expect(
+        page.getByRole("heading", { name: "Synthetic secure checkout" }),
+      ).toBeVisible();
+      const request = fixture.calls.checkout[0] as { orderId: string };
+      expect(Object.keys(request).sort()).toEqual([
+        "credits",
+        "orderId",
+        "packId",
+        "priceCents",
+      ]);
+      expect(page.url()).not.toContain("credit-task");
+      expect(page.url()).not.toContain("credit-session");
+      if (outcome === "returned") fixture.confirmOrder();
+      const landing = "/credits?checkout=" + outcome + "&order=";
+      await page.goto(landing + exampleOrder);
+      await expect(
+        page.getByText(
+          outcome === "returned" ? /Payment confirmed/ : /Checkout cancelled/,
+        ),
+      ).toBeVisible();
+      await expect(returnLink).toHaveCount(0);
+      await page.goto(landing + request.orderId);
+      await expect(returnLink).toHaveAttribute("href", "/practice/credit-task");
+      const cached = await page.evaluate(
+        (key) => sessionStorage.getItem(key),
+        "quoti.creditReturn." + request.orderId,
+      );
+      expect(cached).not.toContain(answer);
+      await returnLink.click();
+      await expect(page).toHaveURL(/\/practice\/credit-task$/);
+      await expect(draft).toHaveValue(answer);
+      await expect(page.locator('a[href="/today"]')).toBeVisible();
+      expect(fixture.calls.practice).toHaveLength(0);
+    },
+  );
+}
+
+test("unavailable tab storage leaves checkout and the normal post-payment library link usable", async ({
+  page,
+}) => {
+  const fixture = await installCredits(page, "studio_credits", 10_000);
+  await page.addInitScript(() => {
+    const original = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key.startsWith("quoti.creditReturn."))
+        throw new DOMException("Storage disabled", "SecurityError");
+      return original.call(this, key, value);
+    };
+  });
+  await page.goto("/practice/credit-task?session=credit-session");
+  await page.getByRole("link", { name: "Add credits" }).click();
+  await expect(
+    page.getByRole("link", { name: "Return to your exercise" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: /Continue to payment/ }).click();
+  await expect(
+    page.getByRole("heading", { name: "Synthetic secure checkout" }),
+  ).toBeVisible();
+  const { orderId } = fixture.calls.checkout[0] as { orderId: string };
+  fixture.confirmOrder();
+  await page.goto("/credits?checkout=returned&order=" + orderId);
+  await expect(page.getByText(/Payment confirmed/)).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Find an exercise" }),
+  ).toHaveAttribute("href", "/");
+  await expect(
+    page.getByRole("link", { name: "Return to your exercise" }),
+  ).toHaveCount(0);
+  expect(fixture.calls.checkout).toHaveLength(1);
+});

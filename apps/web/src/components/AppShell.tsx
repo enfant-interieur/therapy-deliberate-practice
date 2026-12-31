@@ -39,14 +39,14 @@ import {
 import { Tooltip } from "./Tooltip";
 import { Drawer } from "./Drawer";
 import { useMediaQuery } from "../hooks/useMediaQuery";
-import { learningReturn } from "../practice/learningReturn";
-import { practiceTaskId } from "../utils/exerciseDestination";
+import { useCreditReturn } from "../credits/useCreditReturn";
 import { safeInternalReturnTo } from "../utils/safeReturnTo";
 
 const linkClass = "qt-nav-link";
 
 export const AppShell = () => {
   const scene = useEnvironment();
+  const returnFromCredits = useCreditReturn();
   const { t, i18n } = useTranslation();
   const dispatch = useAppDispatch();
   const { isAdmin, isAuthenticated, authChecked, email, sessionId } =
@@ -199,18 +199,7 @@ export const AppShell = () => {
     dispatch(hydrateSettings(settings));
     closeAiSetup();
     if (settings.aiMode === STUDIO_CREDITS_MODE) {
-      const task = practiceTaskId(location.pathname);
-      navigate("/credits", {
-        state: task
-          ? {
-              practicePath: "/practice/" + task,
-              learningReturn: learningReturn(
-                location.state,
-                new URLSearchParams(location.search),
-              )?.path,
-            }
-          : null,
-      });
+      navigate("/credits", { state: returnFromCredits });
     }
   };
 

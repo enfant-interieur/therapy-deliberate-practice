@@ -18,6 +18,16 @@ A completed assessment includes one patient cue and full rubric feedback, with o
 
 Reservations expire after 15 minutes. Feedback and the final charge commit together. A learner can check the status of an interrupted request without resending audio or authorizing another charge. The check closes an ID that the server has never received so a delayed upload cannot charge it later.
 
+## Returning to practice
+
+The browser sends `X-Practice-Owner` on balance and checkout requests. The server checks it against the signed-in user before reading balances or starting a checkout. A missing or mismatched value returns `403 CREDIT_ACCOUNT_CHANGED`. The session remains the authority. The payment provider webhook retains its separate signature check.
+
+Balances refresh when practice or the wallet opens and when the tab regains focus or reconnects. Offers, rates, available funds and holds must form a valid summary before the browser enables a paid action. The estimate uses the spendable balance and the ceiling for each response format. The browser keeps exact integer amounts until it displays a value.
+
+On the way to checkout the app remembers the validated exercise path, learning destination and current practice session reference in this tab’s session storage, scoped to the account and order. Success and cancellation URLs contain the outcome and order ID only. The browser matches the signed-in owner and the order returned by the server before offering the previous exercise. A missing entry or blocked storage leaves the ordinary library route available. Drafts follow the existing separate storage rules.
+
+The test wallet and checkout in `apps/web/tests/practiceCredits.spec.ts` use synthetic balances and a browser-intercepted payment page. The API suite checks credits against the local ledger, including a switch between two signed-in accounts. Neither check requires live payments.
+
 ## Setup and release
 
 1. Verify the business merchant, supported territories, USD checkout, the CHF settlement route, payment and return policies, and tax treatment. Configure Stripe hosted Checkout and receipt emails. Verify the budget for the most expensive supported payment and settlement combination. Use a dedicated Studio key in an authorized, funded OpenAI project. Confirm how Stripe payouts will cover the OpenAI bill and where to track the Studio’s API usage. Set a spend alert and use a key-level hard limit when available. Set enough headroom to cover outstanding credits, payout delays, and the time it takes OpenAI to enforce a limit. Confirm Standard rates for the project’s endpoint, geography and model permissions.

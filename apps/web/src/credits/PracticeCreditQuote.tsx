@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import type { CreditInputMode } from "@deliberate/shared";
 import type { StudioCreditWallet } from "../store/api";
+import { useCreditReturn } from "./useCreditReturn";
 import { formatCredits } from "./creditPresentation";
 
 export const PracticeCreditQuote = ({
@@ -18,6 +19,7 @@ export const PracticeCreditQuote = ({
   receiptMicros?: number;
 }) => {
   const { t, i18n } = useTranslation();
+  const returnTo = useCreditReturn();
   const maximum = wallet?.ceilingMicros[inputMode];
   return (
     <div className="credit-practice-note">
@@ -66,7 +68,7 @@ export const PracticeCreditQuote = ({
                 : !wallet.packs.length
                   ? t("credits.noTopUp")
                   : null}{" "}
-              <Link to="/credits">
+              <Link to="/credits" state={returnTo}>
                 {t(
                   wallet.balanceMicros < maximum && wallet.packs.length
                     ? "credits.topUp"

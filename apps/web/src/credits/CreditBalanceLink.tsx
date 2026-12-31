@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { useCreditReturn } from "./useCreditReturn";
 import { useCreditWallet } from "./useCreditWallet";
 import {
   creditSprite,
@@ -10,6 +11,7 @@ import "./PracticeCredits.css";
 
 export const CreditBalanceLink = () => {
   const { t, i18n } = useTranslation();
+  const returnTo = useCreditReturn();
   const { currentData, isError } = useCreditWallet({ refreshOnEntry: false });
   const wallet = isError ? undefined : currentData;
   const reserved = wallet && wallet.availableMicros < wallet.balanceMicros;
@@ -20,6 +22,7 @@ export const CreditBalanceLink = () => {
     <Link
       className="credit-balance-link"
       to="/credits"
+      state={returnTo}
       aria-label={
         wallet
           ? t(
