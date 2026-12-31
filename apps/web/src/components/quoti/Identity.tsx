@@ -80,7 +80,8 @@ export function FamilyFooter() {
   return (
     <nav className="qt-family-footer" aria-label={t("quoti.family")}>
       <h2>
-        Quoti<span>Family</span>
+        {t("quoti.first")}
+        <span>{t("quoti.familySuffix")}</span>
       </h2>
       <FamilyLinks siblingsOnly />
     </nav>

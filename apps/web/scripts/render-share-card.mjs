@@ -39,6 +39,7 @@ try {
     <p>Deliberate practice for therapists</p>
   </main></html>`);
   await page.evaluate(async () => {
+    const { document } = globalThis;
     await Promise.all([
       document.fonts.ready,
       ...Array.from(document.images, (image) => image.decode()),

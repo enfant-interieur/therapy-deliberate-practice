@@ -26,6 +26,7 @@ export function ExerciseSummary({
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const id = useId();
+  const moreLabel = t(open ? "quoti.less" : "quoti.more");
   const text = task.description.trim();
   const preview = excerpt(text);
   const showAll = preview !== text || (withTags && task.tags.length > 2);
@@ -55,10 +56,10 @@ export function ExerciseSummary({
           className="qt-read-more"
           aria-controls={id}
           aria-expanded={open}
+          aria-label={`${moreLabel} — ${task.title}`}
           onClick={() => setOpen(!open)}
         >
-          {t(open ? "quoti.less" : "quoti.more")}
-          <span className="sr-only"> — {task.title}</span>
+          {moreLabel}
           <Icon name="chevron" size={14} />
         </button>
       )}

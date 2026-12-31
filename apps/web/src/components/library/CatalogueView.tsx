@@ -2,29 +2,13 @@ import { useId, useState, type Ref } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import type { Task } from "@deliberate/shared";
-import { withLocalStorage } from "../../utils/optionalStorage";
+import type { View, useCatalogueView } from "./useCatalogueView";
 import { artFor } from "../../practice/catalogue";
 import type { PlanControls } from "../../practice/usePlan";
 import { Icon } from "../quoti/Icon";
 import { PlanActions } from "../quoti/PlanActions";
 import { ExerciseSummary } from "../quoti/ExerciseSummary";
 import "./CatalogueView.css";
-
-const preference = "quoti.therapy.catalogueView";
-type View = "list" | "cards";
-
-export function useCatalogueView() {
-  const [view, setView] = useState<View>(() =>
-    withLocalStorage((s) => s.getItem(preference)) === "cards"
-      ? "cards"
-      : "list",
-  );
-  function choose(next: View) {
-    setView(next);
-    withLocalStorage((s) => s.setItem(preference, next));
-  }
-  return { view, choose };
-}
 
 export function CatalogueView({
   view,
@@ -69,6 +53,7 @@ export function ExerciseResult({
   const { t } = useTranslation();
   const [expanded, setExpanded] = useState(false);
   const controlsId = useId();
+  const moreLabel = t(expanded ? "quoti.less" : "quoti.more");
   const list = view === "list";
   const detail = {
     to: "/tasks/" + encodeURIComponent(task.id),
@@ -129,11 +114,11 @@ export function ExerciseResult({
               type="button"
               className="qt-read-more"
               aria-expanded={expanded}
+              aria-label={`${moreLabel} — ${task.title}`}
               aria-controls={controlsId}
               onClick={() => setExpanded(!expanded)}
             >
-              {t(expanded ? "quoti.less" : "quoti.more")}
-              <span className="sr-only"> — {task.title}</span>
+              {moreLabel}
               <Icon name="chevron" size={14} />
             </button>
           )

@@ -2319,7 +2319,8 @@
     "sampleShort": "Exemple guidé",
     "more": "En savoir plus",
     "less": "Réduire",
-    "newTab": "S’ouvre dans un nouvel onglet"
+    "newTab": "S’ouvre dans un nouvel onglet",
+    "familySuffix": "Family"
   },
   "paths": {
     "alliance": {

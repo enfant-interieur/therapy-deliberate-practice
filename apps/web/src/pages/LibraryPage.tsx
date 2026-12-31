@@ -3,8 +3,8 @@ import { PlanNotice } from "../components/quoti/PlanActions";
 import {
   CatalogueView,
   ExerciseResult,
-  useCatalogueView,
 } from "../components/library/CatalogueView";
+import { useCatalogueView } from "../components/library/useCatalogueView";
 import { usePlan } from "../practice/usePlan";
 import { Icon } from "../components/quoti/Icon";
 import { StudioArtwork } from "../components/StudioArtwork";
