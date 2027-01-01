@@ -45,16 +45,29 @@ jobs:
         run: |
           npm run build
           npm run build -w services/local-runtime-suite/desktop
-      - name: Install browser for maintained web flows
-        run: npx playwright install --with-deps chromium
-      - name: Run all maintained browser flows
-        run: |
-          (
-            cd apps/web
-            npx playwright test --grep-invert "existing deployed HTTPS origin"
-          )
       - name: Audit production dependency placement
         run: npm run audit:production
+
+  browser:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: "24.12.0"
+          cache: npm
+      - run: npm ci
+      - name: Install browser for maintained web flows
+        run: npx playwright install --with-deps chromium
+      - name: Run maintained browser flows
+        working-directory: apps/web
+        run: npx playwright test --shard=${{ matrix.shard }}/4 --grep-invert "existing deployed HTTPS origin"
 
   python:
     runs-on: ubuntu-24.04

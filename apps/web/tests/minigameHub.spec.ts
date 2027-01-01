@@ -265,7 +265,9 @@ test.describe("minigame hub", () => {
     await page.goto(`${baseURL ?? "http://localhost:5173"}/minigames`);
     await page.getByRole("button", { name: "View", exact: true }).click();
     await expect(page).toHaveURL(/minigames\/session\/session-ended/);
-    await expect(page.getByText("Leaderboard")).toBeVisible();
+    await page.getByRole("button", { name: "Leaderboard", exact: true }).click();
+    await expect(page.getByText("Ava", { exact: true })).toBeVisible();
+    await expect(page.getByText("4.20", { exact: true })).toHaveCount(2);
 
     await page.goto(`${baseURL ?? "http://localhost:5173"}/minigames`);
     const deleteInvoker = page
