@@ -1,3 +1,4 @@
+import { useActivity } from "../../../progress/activity";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { EvaluationResult } from "@deliberate/shared";
@@ -66,6 +67,7 @@ export const useFfaTurnController = ({
   onResult,
 }: FfaTurnControllerOptions) => {
   const { t } = useTranslation();
+  const earn = useActivity();
   const [startRound] = useStartMinigameRoundMutation();
   const runAttempt = useMinigameAttemptRunner();
   const { recordingState, startRecording, stopRecording, cancelRecording } =
@@ -190,6 +192,7 @@ export const useFfaTurnController = ({
         throw new Error(t("minigameUi.audioStatus.error"));
       }
       startedRoundRef.current = round.id;
+      earn("round");
       setState("patient_ready");
       const token = (playTokenRef.current += 1);
       await play(round.task_id, round.example_id, audioElement, {
@@ -216,6 +219,7 @@ export const useFfaTurnController = ({
     round,
     sessionId,
     startRound,
+    earn,
     t,
   ]);
 

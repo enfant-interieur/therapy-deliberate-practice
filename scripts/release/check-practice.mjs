@@ -69,7 +69,7 @@ try {
   const tasks = Array.from({ length: 12 }, (_, i) => {
     const fr = i % 2 === 1;
     return {
-      id: "exercise-" + i,
+      id: i === 1 ? "task_disarming_critic_fr" : "exercise-" + i,
       slug: "exercise-" + i,
       title: (fr ? "Demander un retour " : "Ask for feedback ") + i,
       description: fr ? "Posez une question ouverte." : "Use an open question.",
@@ -135,6 +135,36 @@ try {
     "X-Practice-Owner": me.id,
     "Content-Type": "application/json",
   };
+  // Exercise the same view, request validation and D1 conflict handling as production.
+  const line =
+    "C’est comme s’il y avait une voix qui énumère tout ce qui ne va pas chez moi. Elle dit que je suis paresseux, égoïste et une déception.";
+  await db
+    .prepare(
+      "INSERT INTO task_examples(id,task_id,language,difficulty,patient_text,created_at,updated_at) VALUES ('ex_dc_3_fr',?,'fr',3,?,1,1)",
+    )
+    .bind(tasks[1].id, line.replace("paresseux", "paresseux\u00b7se"))
+    .run();
+  const published = await api("/api/v1/tasks/" + tasks[1].id + "/examples", {
+    headers: {},
+  });
+  assert.equal(published[0].patient_text, line);
+
+  const xpPath = "/api/v1/me/progress";
+  const initial = await api(xpPath, { headers: actor });
+  const listen = {
+    method: "POST",
+    headers: actor,
+    body: JSON.stringify({ day: initial.day, activity: "listen", slot: 1 }),
+  };
+  const credited = await api(xpPath, listen);
+  assert.equal(credited.total.listen, 1);
+  assert.deepEqual(await api(xpPath, listen), credited);
+  await api(xpPath, { headers: { ...actor, ...second.headers } }, 403);
+  await api(xpPath, { headers: {} }, 401);
+  const other = await api(xpPath, {
+    headers: { ...second.headers, "X-Practice-Owner": "local-second" },
+  });
+  assert.deepEqual(other.total, {});
   const plan = await api(planPath, { headers: actor });
   const selection = {
     ...plan,
@@ -162,6 +192,12 @@ try {
     "Plan persistence, stale writes, user separation and private profile verified.",
   );
   await browserChecks({ tasks, user });
+  const afterBrowser = await api(xpPath, { headers: actor });
+  assert.equal(afterBrowser.total.exercise, 1);
+  assert.equal(afterBrowser.total.queue, 1);
+  assert.equal(afterBrowser.total.save, 1);
+  assert.equal(afterBrowser.total.listen, 1);
+  assert.equal(afterBrowser.responses, 0);
   const afterTabs = await api("/api/v1/me");
   assert.equal(afterTabs.is_profile_public, false);
   assert.equal(afterTabs.bio, me.bio);
@@ -351,6 +387,18 @@ async function browserChecks({ tasks, user }) {
           .waitFor();
       }
       await visit("/plan", "#saved");
+      await page.locator(".xp-trigger").click();
+      const panel = page.locator(".xp-panel");
+      await panel.locator(".xp-pins button").last().waitFor();
+      assert.equal(await panel.locator(".xp-pins button").count(), 12);
+      assert.ok(
+        await panel
+          .locator("[aria-valuenow]")
+          .first()
+          .getAttribute("aria-valuenow"),
+      );
+      await panel.locator(".xp-panel-title button").click();
+      await panel.waitFor({ state: "hidden" });
       for (const group of ["saved", "queue"]) {
         await page
           .locator("#" + group)

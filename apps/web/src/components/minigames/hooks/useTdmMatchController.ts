@@ -1,3 +1,4 @@
+import { useActivity } from "../../../progress/activity";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { EvaluationResult } from "@deliberate/shared";
@@ -67,6 +68,7 @@ export const useTdmMatchController = ({
   onResult,
 }: TdmMatchControllerOptions) => {
   const { t } = useTranslation();
+  const earn = useActivity();
   const [startRound] = useStartMinigameRoundMutation();
   const runAttempt = useMinigameAttemptRunner();
   const { recordingState, startRecording, stopRecording, cancelRecording } =
@@ -215,6 +217,7 @@ export const useTdmMatchController = ({
         return false;
       }
       startedRoundRef.current = round.id;
+      earn("round");
       if (introShownRef.current !== round.id) {
         introShownRef.current = round.id;
         setIntroOpen(true);
@@ -245,6 +248,7 @@ export const useTdmMatchController = ({
     round,
     sessionId,
     startRound,
+    earn,
     state,
     play,
     resetTiming,

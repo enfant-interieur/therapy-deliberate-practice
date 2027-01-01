@@ -793,6 +793,42 @@ test("written feedback discloses the maximum, submits the exact quote and draws 
   ).toBeVisible();
 });
 
+test("a pending progress request cannot delay the balance after a paid attempt", async ({
+  page,
+}) => {
+  const fixture = await installCredits(page, "studio_credits", 700_000);
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let intercepted = false;
+  await page.route("**/api/v1/me/progress", async (route) => {
+    intercepted = true;
+    await pending;
+    await route.fallback();
+  });
+  try {
+    await page.goto("/practice/credit-task?session=credit-session");
+    await page.getByRole("radio", { name: /^Type/ }).check();
+    await page.getByLabel("Written response", { exact: true }).fill(answer);
+    await expect.poll(() => intercepted).toBe(true);
+    await expect.poll(() => fixture.calls.summary).toBeGreaterThan(0);
+    const before = fixture.calls.summary;
+    await page
+      .getByRole("button", { name: "Get feedback · up to 20.39 credits" })
+      .click();
+    await expect(
+      page.getByText("Feedback saved. 1.48 credits used."),
+    ).toBeVisible();
+    await expect
+      .poll(() => fixture.calls.summary, { timeout: 2500 })
+      .toBeGreaterThan(before);
+    expect(fixture.calls.practice).toHaveLength(1);
+  } finally {
+    release();
+  }
+});
+
 const installSyntheticMicrophone = async (page: Page) => {
   await page.addInitScript(() => {
     Object.defineProperty(navigator, "mediaDevices", {
@@ -860,9 +896,18 @@ test("spoken feedback sends no audio on stop and requires the displayed-price ac
   await page
     .getByRole("button", { name: "Start recording", exact: true })
     .click();
-  await page
-    .getByRole("button", { name: "Stop recording", exact: true })
-    .click();
+  const stop = page.getByRole("button", {
+    name: "Stop recording",
+    exact: true,
+  });
+  const menu = page.locator(".menu-trigger");
+  const progress = page.locator(".xp-trigger");
+  await expect(stop).toBeVisible();
+  await expect(menu).toBeDisabled();
+  await expect(progress).toBeDisabled();
+  await stop.click();
+  await expect(progress).toBeEnabled();
+  await expect(menu).toBeEnabled();
   const action = page.getByRole("button", {
     name: "Transcribe and assess · up to 21.29 credits",
   });
@@ -1410,4 +1455,44 @@ test("unavailable tab storage leaves checkout and the normal post-payment librar
     page.getByRole("link", { name: "Return to your exercise" }),
   ).toHaveCount(0);
   expect(fixture.calls.checkout).toHaveLength(1);
+});
+
+test("signed-in phone header keeps XP, credits, account and drawer usable at 320 px in French", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 670 });
+  await installCredits(page, "studio_credits", 13000000, {
+    dismissAiSetup: true,
+  });
+  await page.addInitScript(() => localStorage.setItem("i18nextLng", "fr"));
+  await page.goto("/credits");
+  const bar = page.locator(".xp-trigger");
+  const menu = page.locator(".menu-trigger");
+  await expect(bar).toHaveAccessibleName(/0 XP/);
+  const header = page.locator("header.studio-header");
+  await expect(header.getByRole("link", { name: /crédits/i })).toBeVisible();
+  const targets = await header
+    .locator("a:visible,button:visible")
+    .evaluateAll((nodes) =>
+      nodes.map((node) => {
+        const { top, left, right, bottom } = node.getBoundingClientRect();
+        return { top, left, right, bottom };
+      }),
+    );
+  expect(targets.length).toBeGreaterThanOrEqual(5);
+  for (const [i, target] of targets.entries()) {
+    expect(target.left).toBeGreaterThanOrEqual(-1);
+    expect(target.right).toBeLessThanOrEqual(321);
+    for (const b of targets.slice(i + 1)) {
+      expect(
+        Math.min(target.right, b.right) - Math.max(target.left, b.left) <= 1 ||
+          Math.min(target.bottom, b.bottom) - Math.max(target.top, b.top) <= 1,
+      ).toBeTruthy();
+    }
+  }
+  await bar.click();
+  await expect(page.locator(".xp-panel")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await menu.click();
+  await expect(page.locator("#practice-drawer")).toBeVisible();
 });

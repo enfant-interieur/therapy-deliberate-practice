@@ -1,3 +1,4 @@
+import { useVisit } from "../../progress/activity";
 import { useLayoutEffect } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -25,6 +26,9 @@ export default function LearningPage({ view }: { view: View }) {
   const catalogue = useGetTasksQuery(catalogueQuery, {
     skip: !controls.authChecked,
   });
+  const available = !catalogue.isError && catalogue.currentData;
+  useVisit("today", view === "today" && available && dailyExercise(available, language, day) ? String(day) : undefined);
+  useVisit("path", view === "paths" && available && name && practicePaths(available, language).some(path => path.key === name) ? name : undefined);
   const history = useGetAttemptsQuery(
     {},
     {

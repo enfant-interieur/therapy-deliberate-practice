@@ -1,3 +1,4 @@
+import { useActivity, useVisit } from "../../progress/activity";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -61,6 +62,8 @@ export function AttemptReview({
     !comparison.isError
       ? comparison.currentData
       : undefined;
+  useVisit("feedback", isReady ? selectedData?.id : undefined);
+  useVisit("compare", isReady && canCompare ? peer?.id : undefined);
   return (
     <section className="attempt-review">
       <h3 tabIndex={-1} ref={title}>
@@ -222,6 +225,7 @@ export function AttemptReview({
 function RepeatPrompt({ feedback }: { feedback: AttemptFeedback }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const earn = useActivity();
   const [start, state] = useStartSessionMutation();
   const suggested = [...feedback.criteria].sort((a, b) => a.score - b.score)[0]
     ?.id;
@@ -244,6 +248,7 @@ function RepeatPrompt({ feedback }: { feedback: AttemptFeedback }) {
         item_count: 1,
         retry_attempt_id: feedback.id,
       }).unwrap();
+      earn("retry");
       if (alive.current)
         navigate(
           "/practice/" +

@@ -1,3 +1,4 @@
+import { useActivity } from "../progress/activity";
 import { useState } from "react";
 import {
   type PracticePlan,
@@ -15,6 +16,7 @@ type PlanChanges = Partial<Omit<PracticePlan, "revision">>;
 export type PlanControls = ReturnType<typeof usePlan>;
 
 export function usePlan() {
+  const earn = useActivity();
   const { userId, isAuthenticated, authChecked } = useAppSelector(
     (state) => state.auth,
   );
@@ -52,7 +54,12 @@ export function usePlan() {
       plan: { ...plan, ...patch },
       portraitChanged: patch.portrait !== undefined,
     });
-    return "data" in result;
+    if (!result.data) return false;
+    if (patch.saved && patch.saved.length > plan.saved.length) earn("save");
+    if (patch.queue && patch.queue.length >= plan.queue.length) earn("queue");
+    if (patch.weeklyGoal && patch.weeklyGoal !== plan.weeklyGoal) earn("goal");
+    if (patch.portrait != null && patch.portrait !== plan.portrait) earn("portrait");
+    return true;
   }
   function toggle(key: PlanList, id: string) {
     if (!plan) return;

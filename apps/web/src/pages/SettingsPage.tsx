@@ -1,3 +1,4 @@
+import { useActivity } from "../progress/activity";
 import { IllustratedHeading } from "../components/quoti/IllustratedHeading";
 import { MatchSiteColors } from "../components/patient-avatar/ScenePicker";
 import { CloudModelGuide } from "../components/CloudModelGuide";
@@ -158,6 +159,7 @@ const summarizeTranscriptionPayload = (payload: unknown) => {
 };
 
 export const SettingsPage = () => {
+  const earn = useActivity();
   const { t } = useTranslation();
   const dispatch = useAppDispatch();
   const { data, isLoading, isError } = useGetMeSettingsQuery();
@@ -339,6 +341,7 @@ export const SettingsPage = () => {
       setLocalLlmUrl("");
       setShowAdvanced(false);
       setSaveStatus(t("settings.status.saved"));
+      earn("settings");
       if (localModeEnabled) {
         setLocalPairingStatus(t("settings.localPairing.saved"));
       }

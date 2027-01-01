@@ -581,9 +581,11 @@ test("sound check is opt-in, stops local input and preserves a typed draft", asy
         () =>
           (window as unknown as { records: Record<string, number> }).records,
       );
-    const writes: string[] = [];
+    const writes: { method: string; url: string; body: string | null }[] = [];
     page.on("request", (r) => {
-      if (r.method() !== "GET") writes.push(r.method());
+      if (r.method() !== "GET") {
+        writes.push({ method: r.method(), url: r.url(), body: r.postData() });
+      }
     });
     await page.goto(practice);
     await page.getByRole("radio", { name: /^Type/ }).check();
@@ -628,7 +630,20 @@ test("sound check is opt-in, stops local input and preserves a typed draft", asy
     const input = page.getByLabel("Written response", { exact: true });
     await expect(input).toBeFocused();
     await expect(input).toHaveValue("A draft remains here.");
-    expect(writes).toEqual([]);
+    // Neither the recording, the meter reading nor the draft may leave the browser.
+    // Verify the complete destination and payload of both participation events.
+    expect(
+      writes.map((request) => ({
+        ...request,
+        body: JSON.parse(request.body ?? "null"),
+      })),
+    ).toEqual(
+      ["resume", "sound"].map((activity) => ({
+        method: "POST",
+        url: new URL("/api/v1/me/progress", page.url()).href,
+        body: { activity, day: expect.any(Number), slot: 1 },
+      })),
+    );
   } finally {
     await context.close();
   }

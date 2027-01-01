@@ -1,3 +1,4 @@
+import { useVisit } from "../../progress/activity";
 import {
   NavLink,
   Outlet,
@@ -23,6 +24,7 @@ const normalizeHelpSearch = (text: string) =>
 
 export const HelpLayout = () => {
   const location = useLocation();
+  useVisit("guide", location.pathname === "/help" ? undefined : location.pathname);
   const { t } = useTranslation();
   const parentContext = useOutletContext<HelpContext | undefined>() ?? {};
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);

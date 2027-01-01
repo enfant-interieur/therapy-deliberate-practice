@@ -1,3 +1,4 @@
+import { useVisit } from "../../progress/activity";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAccessibleDialog } from "../../hooks/useAccessibleDialog";
@@ -15,6 +16,7 @@ export function SoundCheck({
   const active = useRef<AbortController | null>(null);
   const [status, setStatus] = useState<CheckState>("idle");
   const [level, setLevel] = useState(0);
+  useVisit("sound", status === "heard" || status === "played" || status === "quiet" ? "checked" : undefined);
   const testing = status === "asking" || status === "listening";
   const close = () => {
     active.current?.abort();

@@ -1,0 +1,413 @@
+.xp-panel {
+  color: var(--studio-paper);
+  background: var(--studio-surface);
+  width: min(95vw, 36rem);
+  max-width: none;
+  max-height: min(93dvh, 55rem);
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--studio-line);
+  border-radius: 1.65rem;
+  box-shadow: 0 20px 95px #15132f42;
+  overscroll-behavior: contain;
+  overflow-y: auto;
+  line-height: 1.45;
+}
+.xp-panel::backdrop {
+  background: #17192f77;
+  backdrop-filter: blur(6px);
+}
+.xp-panel-title,
+.xp-collection-title,
+.xp-explain li,
+.xp-problem,
+.xp-tabs,
+.xp-companion header,
+.xp-next button,
+.xp-looks span,
+.xp-done,
+.xp-lock {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.xp-panel-title,
+.xp-collection-title {
+  justify-content: space-between;
+}
+.xp-panel-title {
+  position: sticky;
+  top: 0;
+  background: var(--studio-surface);
+  padding: 0.7rem 1.1rem 0.48rem 1.5rem;
+  z-index: 2;
+}
+.xp-panel-title h2 {
+  font-size: 1.35rem;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+}
+.xp-panel-title button {
+  background: var(--qt-tint-bg);
+}
+.xp-body {
+  padding: 0.3rem 1.5rem 1.3rem;
+}
+.xp-hero {
+  background: linear-gradient(102deg, #5e4c7e, #39335f 42%, #292945);
+  color: #fffaf1;
+  border-radius: 1.25rem;
+  overflow: hidden;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: 31% 1fr;
+  align-items: center;
+  min-height: 9rem;
+  gap: 0.8rem;
+  padding-right: 1.5rem;
+}
+.xp-scenery {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+}
+.xp-companion-image {
+  width: 100%;
+  max-width: 9.3rem;
+  align-self: end;
+  justify-self: center;
+  transform: translateY(4px);
+  filter: drop-shadow(0 2px 1px #24173755);
+}
+.xp-level {
+  padding: 1rem 0 1.55rem;
+  color: #fffaf1;
+  text-shadow: 0 1px 1px #2d2251;
+}
+.xp-level small,
+.xp-detail small,
+.xp-companion small {
+  font-size: 0.75rem;
+  font-weight: 800;
+  color: #ffda9d;
+}
+.xp-level h3 {
+  font: 680 2.05rem/1.22 var(--therapy-quote);
+  letter-spacing: -0.04em;
+  color: inherit;
+}
+.xp-level .xp-track {
+  height: 0.85rem;
+  margin: 0.44rem 0 0.32rem;
+  box-shadow: 0 1px 0 #fff4;
+  --meter-track: #211c39;
+}
+.xp-level p {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #fff;
+}
+.xp-next {
+  font-size: 0.82rem;
+  font-weight: 740;
+  color: var(--studio-accent);
+  margin: 0.26rem 0 0.64rem;
+  display: grid;
+  justify-items: center;
+}
+.xp-next button {
+  min-height: 44px;
+  line-height: 1.3;
+  border-radius: 1rem;
+  text-align: start;
+  padding-inline: 0.3rem;
+}
+.xp-next button:hover span {
+  text-decoration: underline;
+}
+.xp-next img,
+.xp-next svg,
+.xp-problem button {
+  flex: none;
+}
+.xp-tabs {
+  padding: 4px;
+  background: var(--qt-tint-bg);
+  border-radius: 1rem;
+  gap: 3px;
+  margin-bottom: 1rem;
+}
+.xp-tabs button {
+  display: block;
+  flex: 1;
+  font-weight: 750;
+  min-height: 42px;
+  font-size: 0.86rem;
+  padding: 0.45rem 0.22rem;
+  color: var(--studio-muted);
+  border-radius: 0.8rem;
+}
+.xp-tabs button[aria-pressed="true"] {
+  background: var(--studio-surface);
+  color: var(--studio-accent-hover);
+  box-shadow: 0 2px 5px #1916351c;
+}
+.xp-detail,
+.xp-companion header {
+  background: var(--therapy-peach);
+  padding: 0.84rem 1rem;
+  min-height: 7.4rem;
+  border-radius: 1.12rem;
+}
+.xp-detail {
+  display: grid;
+  grid-template-columns: min(16%, 4.5rem) 1fr auto;
+  gap: 0.9rem;
+  align-items: center;
+}
+.xp-detail h3,
+.xp-companion h3,
+.xp-explain h3,
+.xp-collection-title h3 {
+  font-size: 1.04rem;
+  line-height: 1.3;
+  letter-spacing: -0.025em;
+  font-weight: 800;
+}
+.xp-detail small,
+.xp-detail > b,
+.xp-companion small {
+  color: var(--therapy-warm);
+}
+.xp-detail p,
+.xp-companion p,
+.xp-explain p,
+.xp-scope,
+.xp-problem p {
+  font-size: 0.84rem;
+  color: var(--studio-secondary-text);
+  margin-top: 0.22rem;
+}
+.xp-detail > b,
+.xp-collection-title b {
+  white-space: nowrap;
+  font-weight: 800;
+  font-size: 0.82rem;
+}
+.xp-collection-title {
+  margin: 1.1rem 0 0.75rem;
+}
+.xp-collection-title b {
+  background: var(--qt-tint-bg);
+  color: var(--studio-accent);
+  border-radius: 2rem;
+  padding: 0.15rem 0.56rem;
+}
+.xp-pins,
+.xp-looks {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+.xp-pins button,
+.xp-looks button {
+  border-radius: 1rem;
+  position: relative;
+  display: grid;
+  align-items: center;
+  justify-items: center;
+  background: var(--studio-canvas);
+  border: 1.5px solid var(--studio-line);
+  padding: 0.26rem;
+  min-height: 44px;
+  box-shadow: 0 2px 0 var(--studio-line);
+}
+.xp-pins button {
+  aspect-ratio: 1;
+}
+.xp-pins button[data-unlocked="true"] {
+  background: var(--therapy-peach);
+}
+.xp-pins button[aria-pressed="true"],
+.xp-looks button[aria-pressed="true"] {
+  outline: 2px solid var(--studio-accent);
+  outline-offset: 1px;
+}
+.xp-pins button:focus-visible,
+.xp-looks button:focus-visible {
+  outline: 3px solid var(--therapy-cta);
+  outline-offset: 2px;
+}
+.xp-pins img {
+  width: 100%;
+  height: auto;
+  transition: transform 0.18s;
+}
+.xp-pins [data-unlocked="false"]:not([aria-pressed="true"]) img {
+  filter: saturate(0.42);
+  opacity: 0.75;
+}
+@media (hover: hover) {
+  .xp-pins button:hover img,
+  .xp-looks button:hover img {
+    transform: translateY(-2px);
+  }
+}
+.xp-lock,
+.xp-done {
+  background: var(--studio-surface);
+  justify-content: center;
+  color: var(--studio-accent-hover);
+  border-radius: 50%;
+  width: 1.3rem;
+  height: 1.3rem;
+  border: 1px solid var(--studio-line);
+}
+.xp-pins :is(.xp-done, .xp-lock) {
+  position: absolute;
+  right: -0.15rem;
+  bottom: -0.16rem;
+}
+.xp-done {
+  background: #42395e;
+  color: #fff2c9;
+  border: 2px solid #f2c478;
+}
+.xp-detail .xp-done {
+  width: 1.95rem;
+  height: 1.95rem;
+}
+.xp-companion header {
+  justify-content: flex-start;
+  gap: 1.25rem;
+}
+.xp-companion header img {
+  width: 29%;
+}
+.xp-looks {
+  margin: 1.2rem 0 0.8rem;
+}
+.xp-looks button {
+  gap: 0.4rem;
+  padding-block: 0.5rem;
+}
+.xp-looks span {
+  font-size: 0.74rem;
+  font-weight: 820;
+  white-space: nowrap;
+  gap: 0.2rem;
+}
+.xp-explain h3 {
+  margin-top: 1rem;
+}
+.xp-explain ol {
+  padding: 0;
+  list-style: none;
+  margin: 0.45rem 0;
+}
+.xp-explain li {
+  min-height: 2.6rem;
+  padding: 0.44rem 0;
+  border-bottom: 1px solid var(--studio-line);
+  font-size: 0.85rem;
+}
+.xp-explain li > span {
+  flex: 1;
+}
+.xp-explain li > b,
+.xp-explain li > small {
+  white-space: nowrap;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+.xp-explain li > b {
+  color: var(--studio-clay);
+  min-width: 4.3rem;
+  text-align: right;
+}
+.xp-explain li > small {
+  color: var(--studio-muted);
+}
+.xp-scope {
+  margin-top: 1.25rem;
+  padding-top: 0.84rem;
+  border-top: 1px solid var(--studio-line);
+  color: var(--studio-muted);
+  font-size: 0.78rem;
+}
+.xp-problem {
+  margin-block: 0.55rem;
+  justify-content: space-between;
+}
+@media (max-width: 530px) {
+  .xp-panel-title {
+    padding: 0.52rem 0.72rem 0.35rem 1rem;
+  }
+  .xp-panel-title h2 {
+    font-size: 1.17rem;
+  }
+  .xp-body {
+    padding: 0.32rem 0.95rem 1rem;
+  }
+  .xp-hero {
+    min-height: 7.6rem;
+    gap: 0.36rem;
+    padding-right: 0.88rem;
+  }
+  .xp-level {
+    padding: 0.75rem 0 1.35rem;
+  }
+  .xp-level h3 {
+    font-size: 1.56rem;
+  }
+  .xp-level p,
+  .xp-next {
+    font-size: 0.77rem;
+  }
+  .xp-detail {
+    padding: 0.7rem;
+    gap: 0.6rem;
+    min-height: 7rem;
+  }
+  .xp-detail p {
+    font-size: 0.8rem;
+  }
+  .xp-detail h3 {
+    font-size: 1rem;
+  }
+  .xp-pins {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .xp-looks {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .xp-companion header {
+    gap: 0.69rem;
+  }
+  .xp-tabs button {
+    font-size: 0.78rem;
+  }
+}
+@media (max-width: 355px) {
+  .xp-detail {
+    grid-template-columns: 1fr auto;
+  }
+  .xp-detail > img {
+    display: none;
+  }
+  .xp-panel {
+    border-radius: 1.3rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .xp-pins img {
+    transition: none;
+  }
+  .xp-pins button:hover img,
+  .xp-looks button:hover img {
+    transform: none;
+  }
+}

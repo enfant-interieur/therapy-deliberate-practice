@@ -1,3 +1,4 @@
+import { useActivity, useVisit } from "../../progress/activity";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { AvatarStage } from "../../components/patient-avatar/PatientAvatar";
@@ -20,6 +21,8 @@ export function Rehearsal({
   children?: ReactNode;
 }) {
   const { t, i18n } = useTranslation();
+  const earn = useActivity();
+  useVisit("rehearsal", "room");
   const lang = i18n.resolvedLanguage === "fr" ? "fr" : "en";
   const [person, setPerson] = useState(savedCharacter);
   const [show, setShow] = useState(true);
@@ -29,8 +32,10 @@ export function Rehearsal({
   const storyKey = person + "-" + lang;
   const part = parts[storyKey] ?? "opening";
   const next = part === "followUp";
-  const setPart = (value: StoryPart) =>
+  const setPart = (value: StoryPart) => {
+    if (value === "followUp" && part !== value) earn("followUp");
     setParts((current) => ({ ...current, [storyKey]: value }));
+  };
   const story =
     (next ? "rehearsal3d.followUps." : "rehearsal3d.stories.") + person;
   const line = t(story + ".line");
@@ -104,6 +109,7 @@ export function Rehearsal({
             <audio
               key={source}
               {...player}
+              onEnded={() => { player.onEnded(); earn("listen"); }}
               playsInline
               preload="auto"
               aria-label={t("practice.patientAudio")}

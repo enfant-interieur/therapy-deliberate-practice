@@ -15,6 +15,7 @@ type NavigationProps = {
   theme: ReturnType<typeof useTheme>;
   onClose: () => void;
   onLogout: () => void;
+  onProgress: () => void;
 };
 
 export function PracticeNavigation({
@@ -24,6 +25,7 @@ export function PracticeNavigation({
   theme,
   onClose,
   onLogout,
+  onProgress,
 }: NavigationProps) {
   const { t, i18n } = useTranslation();
   const { pathname, search } = useLocation();
@@ -75,6 +77,10 @@ export function PracticeNavigation({
               <span>{title}</span>
             </NavLink>
           ))}
+          <button type="button" onClick={onProgress} aria-haspopup="dialog">
+            <img width="35" height="35" src="/quoti/progress/cup.webp" alt="" />
+            <span>{t("progress.title")}</span>
+          </button>
         </nav>
         <FamilyMenu />
         <div className="drawer-account">

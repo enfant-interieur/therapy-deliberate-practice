@@ -1,3 +1,4 @@
+import { useActivity } from "../../progress/activity";
 import { useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -27,6 +28,7 @@ export function RehearsalReply({
   const story =
     (part === "opening" ? "rehearsal3d.stories." : "rehearsal3d.followUps.") +
     person;
+  const earn = useActivity();
   const id = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   const answer = useRef<HTMLTextAreaElement>(null);
@@ -38,6 +40,8 @@ export function RehearsalReply({
     setDrafts((current) => ({ ...current, [key]: { ...reply, ...changes } }));
   }
   function move(step: Reply["step"]) {
+    if (reply.step === "first" && step === "second" && first.trim()) earn("reply");
+    if (step === "review" && first.trim() && second.trim()) earn("rewrite");
     update({ step });
     requestAnimationFrame(() => {
       const target = step === "first" ? answer.current : heading.current;

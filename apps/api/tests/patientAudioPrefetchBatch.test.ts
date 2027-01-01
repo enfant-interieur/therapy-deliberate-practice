@@ -1,9 +1,6 @@
-import {
-  applyAuthTestMigration,
-  createAuthTestEnv,
-  createManagedSessionHeaders,
-} from "./authFixture";
+import { createAuthTestEnv, createManagedSessionHeaders } from "./authFixture";
 import assert from "node:assert/strict";
+import { applyMigrations } from "./applyMigrations";
 import { test } from "node:test";
 import Database from "better-sqlite3";
 import { drizzle } from "drizzle-orm/better-sqlite3";
@@ -41,74 +38,7 @@ const createEnv = (overrides: Partial<RuntimeEnv> = {}): RuntimeEnv => ({
 
 const setupDb = () => {
   const sqlite = new Database(":memory:");
-  sqlite.exec(`
-    CREATE TABLE users (
-      id TEXT PRIMARY KEY,
-      email TEXT NOT NULL,
-      display_name TEXT NOT NULL DEFAULT 'Player',
-      bio TEXT,
-      is_profile_public INTEGER NOT NULL DEFAULT 1,
-      created_at INTEGER NOT NULL
-    );
-    CREATE TABLE user_settings (
-      user_id TEXT PRIMARY KEY,
-      ai_mode TEXT NOT NULL DEFAULT 'local_prefer',
-      local_base_url TEXT,
-      local_stt_url TEXT,
-      local_llm_url TEXT,
-      store_audio INTEGER NOT NULL DEFAULT 0,
-      openai_key_ciphertext TEXT,
-      openai_key_iv TEXT,
-      openai_key_kid TEXT,
-      updated_at INTEGER NOT NULL,
-      created_at INTEGER NOT NULL
-    );
-    CREATE TABLE tasks (
-      id TEXT PRIMARY KEY,
-      slug TEXT NOT NULL UNIQUE,
-      title TEXT NOT NULL,
-      description TEXT NOT NULL,
-      skill_domain TEXT NOT NULL,
-      base_difficulty INTEGER NOT NULL,
-      general_objective TEXT,
-      tags TEXT NOT NULL,
-      authors TEXT NOT NULL DEFAULT '[]',
-      language TEXT NOT NULL DEFAULT 'en',
-      is_published INTEGER NOT NULL,
-      parent_task_id TEXT,
-      created_at INTEGER NOT NULL,
-      updated_at INTEGER NOT NULL
-    );
-    CREATE TABLE task_examples (
-      id TEXT PRIMARY KEY,
-      task_id TEXT NOT NULL,
-      difficulty INTEGER NOT NULL,
-      severity_label TEXT,
-      patient_text TEXT NOT NULL,
-      language TEXT NOT NULL DEFAULT 'en',
-      meta TEXT,
-      created_at INTEGER NOT NULL,
-      updated_at INTEGER NOT NULL
-    );
-    CREATE TABLE tts_assets (
-      id TEXT PRIMARY KEY,
-      cache_key TEXT NOT NULL,
-      text TEXT NOT NULL,
-      voice TEXT NOT NULL,
-      model TEXT NOT NULL,
-      format TEXT NOT NULL,
-      r2_key TEXT NOT NULL,
-      bytes INTEGER,
-      content_type TEXT NOT NULL,
-      etag TEXT,
-      status TEXT NOT NULL,
-      error TEXT,
-      created_at INTEGER NOT NULL,
-      updated_at INTEGER NOT NULL
-    );
-    CREATE UNIQUE INDEX tts_assets_cache_key_idx ON tts_assets (cache_key);
-  `);
-  applyAuthTestMigration(sqlite);
+  applyMigrations(sqlite);
   const db = drizzle(sqlite);
   return { db, sqlite };
 };

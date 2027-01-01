@@ -1,3 +1,8 @@
+import { CaptureContext } from "../hooks/useCaptureGuard";
+import { ActivityContext } from "../progress/activity";
+import { useProgress } from "../progress/useProgress";
+import { ProgressBar } from "../progress/ProgressBar";
+import { ProgressDialog } from "../progress/ProgressDialog";
 import { TherapyIcon } from "./quoti/TherapyIcon";
 import { AccountMenu } from "./quoti/AccountMenu";
 import { useTheme } from "../hooks/useTheme";
@@ -84,6 +89,10 @@ export const AppShell = () => {
   const selectedLanguage = i18n.resolvedLanguage ?? i18n.language;
   const displayName = profileData?.display_name ?? email ?? "";
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const [showProgress, setShowProgress] = useState(false);
+  const progress = useProgress();
+  const [activeCaptures, setActiveCaptures] = useState(0);
+  const capturing = activeCaptures > 0;
   const [requestedSetupSession, setRequestedSetupSession] = useState<
     string | null
   >(null);
@@ -159,7 +168,8 @@ export const AppShell = () => {
 
   useEffect(() => {
     setIsDrawerOpen(false);
-  }, [location.pathname]);
+    setShowProgress(false);
+  }, [location.pathname, sessionId, capturing]);
 
   const handleLogout = async () => {
     setLogoutFailed(false);
@@ -202,166 +212,191 @@ export const AppShell = () => {
   const showLogin = authChecked && !isAuthenticated && !isAuthPage;
 
   return (
-    <div
-      className="studio-shell min-h-screen"
-      data-scene={scene?.match ? scene.id : undefined}
-    >
-      <a className="studio-skip" href="#studio-main">
-        {t("studio.skip")}
-      </a>
-      {shouldOfferSetup && settingsData && (
-        <AiSetupModal
-          key={sessionId}
-          settings={settingsData}
-          resumeLocal={
-            settingsData.aiMode === "local_only" &&
-            requestedSetupSession !== sessionId
-          }
-          onClose={closeAiSetup}
-          onComplete={completeAiSetup}
-        />
-      )}
-      {!isAppShellHidden && (
-        <header className="studio-header sticky top-0 z-20">
-          <div className="qt-frame qt-top">
-            <button
-              type="button"
-              onClick={(event) => {
-                event.currentTarget.focus();
-                setIsDrawerOpen(true);
-              }}
-              className="qt-icon-button menu-trigger"
-              aria-label={t("appShell.nav.menu")}
-              aria-haspopup="dialog"
-              aria-expanded={isDrawerOpen}
-              aria-controls={isDrawerOpen ? "practice-drawer" : undefined}
-            >
-              <TherapyIcon name="menu" size={32} />
-            </button>
-            <Wordmark />
-            <nav className="qt-navigation" aria-label={t("room.tools")}>
-              {!isMobile && (
-                <label className="qt-locale">
-                  <span className="sr-only">
-                    {t("appShell.language.label")}
-                  </span>
-                  <select
-                    id="language-select"
-                    value={selectedLanguage}
-                    onChange={handleLanguageChange}
-                  >
-                    <option
-                      value="en"
-                      aria-label={t("appShell.language.english")}
-                    >
-                      {t("quoti.en")}
-                    </option>
-                    <option
-                      value="fr"
-                      aria-label={t("appShell.language.french")}
-                    >
-                      {t("quoti.fr")}
-                    </option>
-                  </select>
-                  <Icon name="chevron" size={13} />
-                </label>
-              )}
-              {!compact && <ThemeControl {...theme} />}
-              <NavLink
-                to="/plan"
-                className="qt-plan-link"
-                aria-label={t("quoti.plan")}
-              >
-                <TherapyIcon name="plan" size={24} />
-                <span>{t("quoti.plan")}</span>
-              </NavLink>
-              {isAuthenticated &&
-                settingsData?.studioCreditsAvailable &&
-                settingsData.aiMode === STUDIO_CREDITS_MODE && (
-                  <CreditBalanceLink />
-                )}
-              {showLogin && (
-                <NavLink to="/login" className="qt-login">
-                  {t("appShell.nav.login")}
-                </NavLink>
-              )}
-              {!isMobile && authChecked && isAuthenticated && (
-                <AccountMenu
-                  key={sessionId}
-                  portrait={profileData?.portrait}
-                  email={email}
-                  displayName={displayName}
-                  logout={() => void handleLogout()}
-                />
-              )}
-            </nav>
-          </div>
-          {isAuthenticated &&
-            ["/history", "/settings", "/profile", "/credits"].includes(
-              location.pathname,
-            ) && (
-              <nav
-                className="studio-toolbar qt-frame"
-                aria-label={t("studio.workspace")}
-              >
-                <NavLink to="/profile">
-                  <Icon name="user" size={16} />
-                  {t("appShell.nav.profile")}
-                </NavLink>
-                <NavLink to="/history">
-                  <Icon name="clock" size={16} />
-                  {t("appShell.nav.history")}
-                </NavLink>
-                <NavLink to="/settings">
-                  <Icon name="settings" size={16} />
-                  {t("appShell.nav.settings")}
-                </NavLink>
-              </nav>
-            )}
-        </header>
-      )}
-      {isDrawerOpen && (
-        <PracticeNavigation
-          admin={Boolean(isAdmin)}
-          theme={theme}
-          account={
-            authChecked && isAuthenticated
-              ? { name: displayName, email, portrait: profileData?.portrait }
-              : undefined
-          }
-          showLogin={showLogin}
-          onClose={() => setIsDrawerOpen(false)}
-          onLogout={() => void handleLogout()}
-        />
-      )}
-      <main
-        id="studio-main"
-        tabIndex={-1}
-        className={
-          isAppShellHidden
-            ? "w-full p-0"
-            : location.pathname === "/"
-              ? "qt-home"
-              : "studio-main mx-auto max-w-6xl px-6 pb-16"
-        }
+    <ActivityContext.Provider value={progress.earn}>
+      <div
+        className="studio-shell min-h-screen"
+        data-scene={scene?.match ? scene.id : undefined}
       >
-        {logoutFailed && (
-          <p role="alert" className="mb-4 text-rose-200">
-            {t("auth.errors.signOut")}
-          </p>
+        <a className="studio-skip" href="#studio-main">
+          {t("studio.skip")}
+        </a>
+        {shouldOfferSetup && settingsData && (
+          <AiSetupModal
+            key={sessionId}
+            settings={settingsData}
+            resumeLocal={
+              settingsData.aiMode === "local_only" &&
+              requestedSetupSession !== sessionId
+            }
+            onClose={closeAiSetup}
+            onComplete={completeAiSetup}
+          />
         )}
-        <Outlet
-          context={{
-            openAiSetup,
-            needsConnection: Boolean(
-              isAuthenticated &&
-              settingsData &&
-              !hasInferenceSetup(settingsData) &&
-              !shouldOfferSetup,
-            ),
-          }}
-        />
-      </main>
-    </div>
+        {!isAppShellHidden && (
+          <header className="studio-header sticky top-0 z-20">
+            <div className="qt-frame qt-top">
+              <button
+                type="button"
+                onClick={(event) => {
+                  event.currentTarget.focus();
+                  setIsDrawerOpen(true);
+                }}
+                disabled={capturing}
+                className="qt-icon-button menu-trigger"
+                aria-label={t("appShell.nav.menu")}
+                aria-haspopup="dialog"
+                aria-expanded={isDrawerOpen}
+                aria-controls={isDrawerOpen ? "practice-drawer" : undefined}
+              >
+                <TherapyIcon name="menu" size={32} />
+              </button>
+              <Wordmark />
+              <nav className="qt-navigation" aria-label={t("room.tools")}>
+                {!isAuthPage && !location.pathname.startsWith("/admin") && (
+                  <ProgressBar
+                    key={"progress-" + (sessionId ?? "visitor")}
+                    progress={progress}
+                    open={() => setShowProgress(true)}
+                    expanded={showProgress}
+                    disabled={capturing}
+                  />
+                )}
+                {!isMobile && (
+                  <label className="qt-locale">
+                    <span className="sr-only">
+                      {t("appShell.language.label")}
+                    </span>
+                    <select
+                      id="language-select"
+                      value={selectedLanguage}
+                      onChange={handleLanguageChange}
+                    >
+                      <option
+                        value="en"
+                        aria-label={t("appShell.language.english")}
+                      >
+                        {t("quoti.en")}
+                      </option>
+                      <option
+                        value="fr"
+                        aria-label={t("appShell.language.french")}
+                      >
+                        {t("quoti.fr")}
+                      </option>
+                    </select>
+                    <Icon name="chevron" size={13} />
+                  </label>
+                )}
+                {!compact && <ThemeControl {...theme} />}
+                <NavLink
+                  to="/plan"
+                  className="qt-plan-link"
+                  aria-label={t("quoti.plan")}
+                >
+                  <TherapyIcon name="plan" size={24} />
+                  <span>{t("quoti.plan")}</span>
+                </NavLink>
+                {isAuthenticated &&
+                  settingsData?.studioCreditsAvailable &&
+                  settingsData.aiMode === STUDIO_CREDITS_MODE && (
+                    <CreditBalanceLink />
+                  )}
+                {showLogin && (
+                  <NavLink to="/login" className="qt-login">
+                    {t("appShell.nav.login")}
+                  </NavLink>
+                )}
+                {!isMobile && authChecked && isAuthenticated && (
+                  <AccountMenu
+                    key={sessionId}
+                    portrait={profileData?.portrait}
+                    email={email}
+                    displayName={displayName}
+                    logout={() => void handleLogout()}
+                  />
+                )}
+              </nav>
+            </div>
+            {isAuthenticated &&
+              ["/history", "/settings", "/profile", "/credits"].includes(
+                location.pathname,
+              ) && (
+                <nav
+                  className="studio-toolbar qt-frame"
+                  aria-label={t("studio.workspace")}
+                >
+                  <NavLink to="/profile">
+                    <Icon name="user" size={16} />
+                    {t("appShell.nav.profile")}
+                  </NavLink>
+                  <NavLink to="/history">
+                    <Icon name="clock" size={16} />
+                    {t("appShell.nav.history")}
+                  </NavLink>
+                  <NavLink to="/settings">
+                    <Icon name="settings" size={16} />
+                    {t("appShell.nav.settings")}
+                  </NavLink>
+                </nav>
+              )}
+          </header>
+        )}
+        {!capturing && showProgress && (
+          <ProgressDialog
+            key={"progress-dialog-" + sessionId}
+            progress={progress}
+            close={() => setShowProgress(false)}
+          />
+        )}
+        {!capturing && isDrawerOpen && (
+          <PracticeNavigation
+            admin={Boolean(isAdmin)}
+            theme={theme}
+            account={
+              authChecked && isAuthenticated
+                ? { name: displayName, email, portrait: profileData?.portrait }
+                : undefined
+            }
+            showLogin={showLogin}
+            onProgress={() => {
+              setIsDrawerOpen(false);
+              setShowProgress(true);
+            }}
+            onClose={() => setIsDrawerOpen(false)}
+            onLogout={() => void handleLogout()}
+          />
+        )}
+        <main
+          id="studio-main"
+          tabIndex={-1}
+          className={
+            isAppShellHidden
+              ? "w-full p-0"
+              : location.pathname === "/"
+                ? "qt-home"
+                : "studio-main mx-auto max-w-6xl px-6 pb-16"
+          }
+        >
+          {logoutFailed && (
+            <p role="alert" className="mb-4 text-rose-200">
+              {t("auth.errors.signOut")}
+            </p>
+          )}
+          <CaptureContext.Provider value={setActiveCaptures}>
+            <Outlet
+              context={{
+                openAiSetup,
+                needsConnection: Boolean(
+                  isAuthenticated &&
+                  settingsData &&
+                  !hasInferenceSetup(settingsData) &&
+                  !shouldOfferSetup,
+                ),
+              }}
+            />
+          </CaptureContext.Provider>
+        </main>
+      </div>
+    </ActivityContext.Provider>
   );
 };

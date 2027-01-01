@@ -1,3 +1,4 @@
+import { useActivity } from "../progress/activity";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { signOut } from "../auth/client";
@@ -81,6 +82,7 @@ const ProfileEditor = ({
   retry?: () => void;
 }) => {
   const { t, i18n } = useTranslation();
+  const earn = useActivity();
   const {
     currentData: analyticsResponse,
     isFetching: isInsightsLoading,
@@ -153,6 +155,7 @@ const ProfileEditor = ({
     });
     if (!result.data) return;
     const next = result.data;
+    earn("profile");
     setSaved({
       displayName: next.display_name,
       bio: next.bio,

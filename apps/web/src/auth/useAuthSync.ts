@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { withLocalStorage } from "../utils/optionalStorage";
 import { authClient } from "./client";
 import { api } from "../store/api";
+import { progressApi } from "../progress/progressApi";
 import { setUser } from "../store/authSlice";
 import { useAppDispatch } from "../store/hooks";
 import { resetMinigame } from "../store/minigamesSlice";
@@ -28,6 +29,7 @@ export function useAuthSync() {
     const userId = data?.user.id ?? null;
     if (previousUser.current !== userId) {
       dispatch(api.util.resetApiState());
+      dispatch(progressApi.util.resetApiState());
       dispatch(resetMinigame());
       dispatch(resetSessionState());
       dispatch(resetSettings());

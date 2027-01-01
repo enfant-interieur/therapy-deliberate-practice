@@ -2516,5 +2516,128 @@
     "sample": "Guided practice",
     "next": "Your next step",
     "quote": "“{{line}}”"
+  },
+  "progress": {
+    "title": "My progress",
+    "close": "Close progress",
+    "loading": "Loading your progress…",
+    "retry": "Try again",
+    "failed": "Progress couldn’t sync. You can keep practicing.",
+    "summary": "Level {{level}}, {{xp}} XP total. {{left}} XP to the next level.",
+    "level": "Level {{level}}",
+    "short": "Lv. {{level}}",
+    "gained": "+{{xp}} XP",
+    "total": "{{xp}} XP earned",
+    "next": "Progress to the next level",
+    "nextLevel": "{{xp}} XP to level {{level}}",
+    "pinsTitle": "Trophies",
+    "collection": "Your collection",
+    "mica": "Mica",
+    "guide": "Earn XP",
+    "how": "Next step",
+    "earned": "Earned",
+    "locked": "Locked",
+    "unlocked": "Trophy earned, {{name}}",
+    "nextLook": "Mica’s next look unlocks at level {{level}}",
+    "allLooks": "You’ve unlocked all six looks for Mica.",
+    "until": "{{xp}} more XP to unlock this look.",
+    "wearing": "Mica’s current look",
+    "companionHint": "Mica grows with you. Each new look appears automatically as you reach its level.",
+    "guideTitle": "Practicing earns points",
+    "guideNote": "Every completed response earns the same XP, whatever the score. A second try counts too. XP measures participation and has no cash or credit value.",
+    "response": "Complete a response",
+    "exerciseBonus": "First completed response in each exercise",
+    "dailyTitle": "Today’s activities",
+    "dailyHint": "See how many times you’ve earned each bonus today. Limits reset at midnight in Zurich. Your XP stays with you.",
+    "guest": "Guest progress stays in this browser, separate from any signed-in account.",
+    "member": "Only you can see this progress. XP tracks how much you practice. It doesn’t assess clinical skill.",
+    "pins": {
+      "key": {
+        "name": "First step",
+        "detail": "Earn your first XP."
+      },
+      "chair": {
+        "name": "Take a seat",
+        "detail": "Complete your first practice response."
+      },
+      "listening": {
+        "name": "A listening ear",
+        "detail": "Listen to three client lines."
+      },
+      "dialogue": {
+        "name": "Second thoughts",
+        "detail": "Write a reply in the 3D room and compare it with your second draft."
+      },
+      "book": {
+        "name": "Field notes",
+        "detail": "Save or queue exercises three times."
+      },
+      "compass": {
+        "name": "Finding your way",
+        "detail": "Open the daily exercise, a learning path and an exercise page."
+      },
+      "stage": {
+        "name": "Change of scene",
+        "detail": "Try three follow-ups or group rounds."
+      },
+      "time": {
+        "name": "Make time",
+        "detail": "Visit the daily exercise on three different days."
+      },
+      "summit": {
+        "name": "Wider view",
+        "detail": "Complete a response in five different exercises."
+      },
+      "lantern": {
+        "name": "Looking closer",
+        "detail": "Review feedback or compare attempts five times."
+      },
+      "tree": {
+        "name": "Taking root",
+        "detail": "Complete 25 practice responses."
+      },
+      "cup": {
+        "name": "A hundred tries",
+        "detail": "Complete 100 practice responses. Every try counts."
+      }
+    },
+    "activity": {
+      "filter": "Search or refine the library",
+      "exercise": "Open an exercise",
+      "path": "Explore a learning path",
+      "today": "Visit the daily exercise",
+      "guide": "Read a guide",
+      "rehearsal": "Enter the 3D room",
+      "scene": "Change the setting",
+      "speaker": "Choose a different speaker",
+      "listen": "Listen to a client line",
+      "followUp": "Explore a follow-up",
+      "reply": "Try a guided reply",
+      "rewrite": "Compare two drafts",
+      "save": "Bookmark an exercise",
+      "queue": "Build or rearrange the queue",
+      "goal": "Set a weekly goal",
+      "portrait": "Choose a portrait",
+      "start": "Start a practice session",
+      "resume": "Resume a practice session",
+      "feedback": "Review feedback",
+      "retry": "Try the same prompt again",
+      "history": "Revisit a session",
+      "compare": "Compare past attempts",
+      "group": "Create a group game",
+      "round": "Begin a group round",
+      "profile": "Save your profile",
+      "settings": "Save practice preferences",
+      "sound": "Check your audio"
+    },
+    "looks": {
+      "1": "A curious start",
+      "2": "The coral scarf",
+      "3": "A field journal",
+      "4": "A fresh perspective",
+      "5": "An open book",
+      "6": "Golden leaves"
+    },
+    "points": "{{xp}} XP"
   }
 }

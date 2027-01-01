@@ -1,5 +1,7 @@
 import {
   sqliteTable,
+  sqliteView,
+  primaryKey,
   text,
   integer,
   real,
@@ -25,6 +27,20 @@ export const users = sqliteTable("users", {
     .default(false),
   created_at: integer("created_at").notNull(),
 });
+
+export const practiceActivity = sqliteTable(
+  "practice_activity",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    activity: text("activity").notNull(),
+    day: integer("day").notNull(),
+    dailyCount: integer("daily_count").notNull(),
+    totalCount: integer("total_count").notNull(),
+  },
+  (table) => ({ pk: primaryKey({ columns: [table.userId, table.activity] }) }),
+);
 
 export const practicePlans = sqliteTable("practice_plans", {
   userId: text("user_id")
@@ -78,19 +94,26 @@ export const taskCriteria = sqliteTable(
   }),
 );
 
+const exampleColumns = () => ({
+  id: text("id").primaryKey(),
+  task_id: text("task_id").notNull(),
+  difficulty: integer("difficulty").notNull(),
+  severity_label: text("severity_label"),
+  patient_text: text("patient_text").notNull(),
+  language: text("language").notNull().default("en"),
+  meta: text("meta", { mode: "json" }),
+  created_at: integer("created_at").notNull(),
+  updated_at: integer("updated_at").notNull(),
+});
+
+export const spokenTaskExamples = sqliteView(
+  "spoken_task_examples",
+  exampleColumns(),
+).existing();
+
 export const taskExamples = sqliteTable(
   "task_examples",
-  {
-    id: text("id").primaryKey(),
-    task_id: text("task_id").notNull(),
-    difficulty: integer("difficulty").notNull(),
-    severity_label: text("severity_label"),
-    patient_text: text("patient_text").notNull(),
-    language: text("language").notNull().default("en"),
-    meta: text("meta", { mode: "json" }),
-    created_at: integer("created_at").notNull(),
-    updated_at: integer("updated_at").notNull(),
-  },
+  exampleColumns(),
   (table) => ({
     taskIdx: index("task_examples_task_id_idx").on(table.task_id),
     taskDifficultyIdx: index("task_examples_task_id_difficulty_idx").on(

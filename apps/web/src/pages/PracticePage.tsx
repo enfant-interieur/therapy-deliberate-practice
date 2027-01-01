@@ -1,3 +1,4 @@
+import { useActivity } from "../progress/activity";
 import { creditReturn } from "../credits/creditReturn";
 import { useCreditWallet } from "../credits/useCreditWallet";
 import { withLocalStorage } from "../utils/optionalStorage";
@@ -132,6 +133,7 @@ const blobToBase64 = (blob: Blob, errorMessage: string) =>
 
 export const PracticePage = () => {
   const { t, i18n } = useTranslation();
+  const earn = useActivity();
   const { taskId } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const userId = useAppSelector((state) => state.auth.userId);
@@ -624,6 +626,7 @@ export const PracticePage = () => {
         });
       }
       dispatch(resetSessionState());
+      earn("start");
       dispatch(
         setSession({ sessionId: result.session_id, items: result.items }),
       );
@@ -646,6 +649,7 @@ export const PracticePage = () => {
     requestedSessionId,
     refetchSessions,
     resetSessionUI,
+    earn,
     startSession,
     taskId,
   ]);
@@ -692,11 +696,12 @@ export const PracticePage = () => {
         // Storage may be blocked. The server still knows which items are complete.
       }
       dispatch(resetSessionState());
+      if (session.completed_count < session.item_count) earn("resume");
       dispatch(setSession({ sessionId: session.id, items: session.items }));
       dispatch(setCurrentIndex(initialPosition(session, saved)));
       resetSessionUI();
     },
-    [dispatch, resetSessionUI, sessionIndexKey],
+    [dispatch, earn, resetSessionUI, sessionIndexKey],
   );
 
   useEffect(() => {
@@ -2539,6 +2544,7 @@ export const PracticePage = () => {
                           }
                         }}
                         onEnded={() => {
+                          earn("listen");
                           if (patientAudioRef.current) {
                             patientAudioRef.current.currentTime = 0;
                           }

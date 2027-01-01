@@ -1,6 +1,8 @@
 import { attemptFeedback } from "./services/attemptFeedbackService";
+import { readProgress, recordProgress } from "./services/progressService";
 import { readPracticePlan, savePracticePlan } from "./services/practicePlanService";
 import { Hono, type Context } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { nanoid } from "nanoid";
 import { z } from "zod";
@@ -19,6 +21,7 @@ import {
   practicePlans,
   taskCriteria,
   taskExamples,
+  spokenTaskExamples,
   taskInteractionExamples,
   tasks,
   ttsAssets,
@@ -51,6 +54,8 @@ import {
   evaluationResultSchema,
   practiceRunInputSchema,
   practicePlanSchema,
+  dayNumber,
+  practiceMarker,
   taskCriterionSchema,
   taskExampleSchema,
   taskInteractionExampleSchema,
@@ -847,7 +852,11 @@ export const createApiApp = ({
           task_id: sql`excluded.task_id`,
           difficulty: sql`excluded.difficulty`,
           severity_label: sql`excluded.severity_label`,
-          patient_text: sql`excluded.patient_text`,
+          // A normal admin round trip sends display text back. Keep the
+          // original whenever the submitted line is its exact spoken form.
+          patient_text: sql`CASE WHEN excluded.patient_text IS (
+            SELECT patient_text FROM spoken_task_examples WHERE id = excluded.id
+          ) THEN task_examples.patient_text ELSE excluded.patient_text END`,
           language: sql`excluded.language`,
           meta: sql`excluded.meta`,
           updated_at: sql`
@@ -855,7 +864,7 @@ export const createApiApp = ({
               WHEN task_examples.task_id IS excluded.task_id
                 AND task_examples.difficulty IS excluded.difficulty
                 AND task_examples.severity_label IS excluded.severity_label
-                AND task_examples.patient_text IS excluded.patient_text
+                AND (SELECT patient_text FROM spoken_task_examples WHERE id = excluded.id) IS excluded.patient_text
                 AND task_examples.language IS excluded.language
                 AND task_examples.meta IS excluded.meta
               THEN task_examples.updated_at
@@ -1385,13 +1394,13 @@ export const createApiApp = ({
     if (!taskRow) {
       return c.json({ error: "Not found" }, 404);
     }
-    const filters = [eq(taskExamples.task_id, taskId)];
+    const filters = [eq(spokenTaskExamples.task_id, taskId)];
     if (difficulty) {
-      filters.push(eq(taskExamples.difficulty, Number(difficulty)));
+      filters.push(eq(spokenTaskExamples.difficulty, Number(difficulty)));
     }
     const rows = await db
       .select()
-      .from(taskExamples)
+      .from(spokenTaskExamples)
       .where(filters.length > 1 ? and(...filters) : filters[0]);
     const filtered = rows.filter((row) => !excludeIds.includes(row.id));
     const limited = limit ? filtered.slice(0, Number(limit)) : filtered;
@@ -1485,8 +1494,8 @@ export const createApiApp = ({
         data.difficulty ?? progress?.current_difficulty ?? task.base_difficulty;
       const examples = await db
         .select()
-        .from(taskExamples)
-        .where(eq(taskExamples.task_id, task.id));
+        .from(spokenTaskExamples)
+        .where(eq(spokenTaskExamples.task_id, task.id));
       const normalized = examples.map(normalizeExampleRow);
       const attemptedIds = attemptMap.get(task.id) ?? new Set<string>();
       const fresh = normalized.filter(
@@ -1539,8 +1548,8 @@ export const createApiApp = ({
           progressMap.get(task.id)?.current_difficulty ?? task.base_difficulty;
         const examples = await db
           .select()
-          .from(taskExamples)
-          .where(eq(taskExamples.task_id, task.id));
+          .from(spokenTaskExamples)
+          .where(eq(spokenTaskExamples.task_id, task.id));
         const normalized = examples.map(normalizeExampleRow);
         const attemptedIds = attemptMap.get(task.id) ?? new Set<string>();
         const fresh = normalized.filter(
@@ -1632,7 +1641,7 @@ export const createApiApp = ({
         task_id: practiceSessionItems.task_id,
         example_id: practiceSessionItems.example_id,
         target_difficulty: practiceSessionItems.target_difficulty,
-        patient_text: taskExamples.patient_text,
+        patient_text: spokenTaskExamples.patient_text,
         position: practiceSessionItems.position,
       })
       .from(practiceSessionItems)
@@ -1644,10 +1653,10 @@ export const createApiApp = ({
         ),
       )
       .innerJoin(
-        taskExamples,
+        spokenTaskExamples,
         and(
-          eq(practiceSessionItems.example_id, taskExamples.id),
-          eq(practiceSessionItems.task_id, taskExamples.task_id),
+          eq(practiceSessionItems.example_id, spokenTaskExamples.id),
+          eq(practiceSessionItems.task_id, spokenTaskExamples.task_id),
         ),
       )
       .where(inArray(practiceSessionItems.session_id, sessionIds))
@@ -1759,7 +1768,7 @@ export const createApiApp = ({
         task_id: practiceSessionItems.task_id,
         example_id: practiceSessionItems.example_id,
         target_difficulty: practiceSessionItems.target_difficulty,
-        patient_text: taskExamples.patient_text,
+        patient_text: spokenTaskExamples.patient_text,
         position: practiceSessionItems.position,
       })
       .from(practiceSessionItems)
@@ -1771,8 +1780,8 @@ export const createApiApp = ({
         ),
       )
       .leftJoin(
-        taskExamples,
-        eq(practiceSessionItems.example_id, taskExamples.id),
+        spokenTaskExamples,
+        eq(practiceSessionItems.example_id, spokenTaskExamples.id),
       )
       .where(eq(practiceSessionItems.session_id, sessionId))
       .orderBy(practiceSessionItems.position);
@@ -1971,6 +1980,40 @@ export const createApiApp = ({
     if (!feedback) return c.json({ error: "Feedback unavailable" }, 404);
     return c.json(feedback);
   });
+  app.use(
+    "/api/v1/me/progress",
+    bodyLimit({
+      maxSize: 1024,
+      onError: (c) => c.json({ error: "Activity too large" }, 413),
+    }),
+  );
+  app.on(["GET", "POST"], "/api/v1/me/progress", async (c) => {
+    c.header("Cache-Control", "private, no-store");
+    const owner = c.get("user").id;
+    const origin = c.req.header("Origin");
+    if (
+      (origin !== undefined && !applicationOrigins(env).includes(origin)) ||
+      c.req.header("Sec-Fetch-Site") === "cross-site"
+    )
+      return c.json({ error: "Request origin is not allowed" }, 403);
+    if (c.req.header("X-Practice-Owner") !== owner)
+      return c.json({ error: "Account changed" }, 403);
+    const day = dayNumber(new Date());
+    if (c.req.method === "POST") {
+      if (!/^application\/json(?:;|$)/i.test(c.req.header("Content-Type") ?? ""))
+        return c.json({ error: "JSON required" }, 415);
+      const parsed = practiceMarker.safeParse(
+        await c.req.json().catch(() => null),
+      );
+      if (!parsed.success)
+        return c.json({ error: "Invalid practice activity" }, 400);
+      // Never accept a client clock as the source of a fresh allowance.
+      if (parsed.data.day !== day)
+        return c.json(await readProgress(db, owner, day), 409);
+      await recordProgress(db, owner, parsed.data, day);
+    }
+    return c.json(await readProgress(db, owner, day));
+  });
   app.get("/api/v1/me/practice-plan", async (c) => {
     c.header("Cache-Control", "private, no-store");
     const owner = c.get("user").id;
@@ -2051,12 +2094,12 @@ export const createApiApp = ({
     }
 
     const [publishedAssociation] = await db
-      .select({ id: taskExamples.id })
-      .from(taskExamples)
-      .innerJoin(tasks, eq(taskExamples.task_id, tasks.id))
+      .select({ id: spokenTaskExamples.id })
+      .from(spokenTaskExamples)
+      .innerJoin(tasks, eq(spokenTaskExamples.task_id, tasks.id))
       .where(
         and(
-          eq(taskExamples.patient_text, asset.text),
+          eq(spokenTaskExamples.patient_text, asset.text),
           eq(tasks.is_published, true),
         ),
       )
@@ -2169,8 +2212,8 @@ export const createApiApp = ({
     if (statementId) {
       const [example] = await db
         .select()
-        .from(taskExamples)
-        .where(eq(taskExamples.id, statementId))
+        .from(spokenTaskExamples)
+        .where(eq(spokenTaskExamples.id, statementId))
         .limit(1);
       if (!example || example.task_id !== exerciseId) {
         return c.json({ error: "Statement not found for exercise." }, 404);
@@ -2180,9 +2223,9 @@ export const createApiApp = ({
     } else {
       const [example] = await db
         .select()
-        .from(taskExamples)
-        .where(eq(taskExamples.task_id, exerciseId))
-        .orderBy(taskExamples.difficulty)
+        .from(spokenTaskExamples)
+        .where(eq(spokenTaskExamples.task_id, exerciseId))
+        .orderBy(spokenTaskExamples.difficulty)
         .limit(1);
       if (!example) {
         return c.json({ error: "Exercise has no patient prompt." }, 404);
@@ -2373,11 +2416,11 @@ export const createApiApp = ({
     }
     const examples = await db
       .select()
-      .from(taskExamples)
+      .from(spokenTaskExamples)
       .where(
         and(
-          eq(taskExamples.task_id, exerciseId),
-          inArray(taskExamples.id, statementIds),
+          eq(spokenTaskExamples.task_id, exerciseId),
+          inArray(spokenTaskExamples.id, statementIds),
         ),
       );
     const exampleMap = new Map(
@@ -3054,8 +3097,8 @@ export const createApiApp = ({
       .orderBy(taskCriteria.sort_order);
     const exampleRows = await db
       .select()
-      .from(taskExamples)
-      .where(eq(taskExamples.task_id, id));
+      .from(spokenTaskExamples)
+      .where(eq(spokenTaskExamples.task_id, id));
     const interactionRows = await db
       .select()
       .from(taskInteractionExamples)
@@ -3099,8 +3142,8 @@ export const createApiApp = ({
       .orderBy(taskCriteria.sort_order);
     const exampleRows = await db
       .select()
-      .from(taskExamples)
-      .where(eq(taskExamples.task_id, id));
+      .from(spokenTaskExamples)
+      .where(eq(spokenTaskExamples.task_id, id));
     const interactionRows = await db
       .select()
       .from(taskInteractionExamples)
@@ -3208,8 +3251,8 @@ export const createApiApp = ({
       .orderBy(taskCriteria.sort_order);
     const exampleRows = await db
       .select()
-      .from(taskExamples)
-      .where(eq(taskExamples.task_id, id));
+      .from(spokenTaskExamples)
+      .where(eq(spokenTaskExamples.task_id, id));
     const interactionRows = await db
       .select()
       .from(taskInteractionExamples)
@@ -4539,9 +4582,9 @@ export const createApiApp = ({
     }
     const [exampleRow] = await db
       .select()
-      .from(taskExamples)
+      .from(spokenTaskExamples)
       .where(
-        and(eq(taskExamples.id, exampleId), eq(taskExamples.task_id, taskId)),
+        and(eq(spokenTaskExamples.id, exampleId), eq(spokenTaskExamples.task_id, taskId)),
       )
       .limit(1);
     if (!exampleRow) {
@@ -5224,14 +5267,14 @@ export const createApiApp = ({
         status: minigameRounds.status,
         started_at: minigameRounds.started_at,
         completed_at: minigameRounds.completed_at,
-        patient_text: taskExamples.patient_text,
+        patient_text: spokenTaskExamples.patient_text,
       })
       .from(minigameRounds)
       .innerJoin(
         tasks,
         and(eq(minigameRounds.task_id, tasks.id), publishedTasksCondition()),
       )
-      .leftJoin(taskExamples, eq(minigameRounds.example_id, taskExamples.id))
+      .leftJoin(spokenTaskExamples, eq(minigameRounds.example_id, spokenTaskExamples.id))
       .where(eq(minigameRounds.session_id, sessionId))
       .orderBy(minigameRounds.position);
     const results = await db
@@ -6658,9 +6701,9 @@ export const createApiApp = ({
       .orderBy(taskCriteria.sort_order);
     const [exampleRow] = await db
       .select()
-      .from(taskExamples)
+      .from(spokenTaskExamples)
       .where(
-        and(eq(taskExamples.id, exampleId), eq(taskExamples.task_id, taskId)),
+        and(eq(spokenTaskExamples.id, exampleId), eq(spokenTaskExamples.task_id, taskId)),
       )
       .limit(1);
     if (

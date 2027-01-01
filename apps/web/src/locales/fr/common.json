@@ -2516,5 +2516,128 @@
     "sample": "Exemple guidé",
     "next": "Prochaine étape",
     "quote": "« {{line}} »"
+  },
+  "progress": {
+    "title": "Ma progression",
+    "close": "Fermer la progression",
+    "loading": "Chargement de votre progression…",
+    "retry": "Réessayer",
+    "failed": "La progression n’a pas pu être synchronisée. Vous pouvez continuer à vous entraîner.",
+    "summary": "Niveau {{level}}, {{xp}} XP au total. Encore {{left}} XP avant le prochain niveau.",
+    "level": "Niveau {{level}}",
+    "short": "Niv. {{level}}",
+    "gained": "+{{xp}} XP",
+    "total": "{{xp}} XP cumulés",
+    "next": "Progression vers le niveau suivant",
+    "nextLevel": "Encore {{xp}} XP avant le niveau {{level}}",
+    "pinsTitle": "Trophées",
+    "collection": "Votre collection",
+    "mica": "Mica",
+    "guide": "Gagner des XP",
+    "how": "Prochaine étape",
+    "earned": "Obtenu",
+    "locked": "À débloquer",
+    "unlocked": "Trophée débloqué, {{name}}",
+    "nextLook": "Mica change de tenue au niveau {{level}}",
+    "allLooks": "Vous avez débloqué les six tenues de Mica.",
+    "until": "Encore {{xp}} XP pour débloquer cette tenue.",
+    "wearing": "La tenue actuelle de Mica",
+    "companionHint": "Mica évolue à vos côtés. Chaque tenue apparaît automatiquement quand vous atteignez le niveau indiqué.",
+    "guideTitle": "Chaque entraînement compte",
+    "guideNote": "Chaque réponse terminée rapporte les mêmes XP, quel que soit le score. Les nouvelles tentatives comptent aussi. Les XP reflètent la participation et ne sont pas échangeables contre de l’argent ou des crédits.",
+    "response": "Terminer une réponse",
+    "exerciseBonus": "Première réponse terminée pour chaque exercice",
+    "dailyTitle": "Activités du jour",
+    "dailyHint": "Retrouvez le nombre de bonus gagnés aujourd’hui pour chaque activité. Les limites sont réinitialisées à minuit, heure de Zurich. Vos XP restent acquis.",
+    "guest": "La progression en mode invité reste dans ce navigateur, sans lien avec les comptes connectés.",
+    "member": "Votre progression reste privée. Les XP reflètent votre pratique et ne mesurent pas vos compétences cliniques.",
+    "pins": {
+      "key": {
+        "name": "Premier pas",
+        "detail": "Gagnez vos premiers XP."
+      },
+      "chair": {
+        "name": "Prenez place",
+        "detail": "Terminez votre première réponse en entraînement."
+      },
+      "listening": {
+        "name": "À l’écoute",
+        "detail": "Écoutez trois répliques."
+      },
+      "dialogue": {
+        "name": "Autrement dit",
+        "detail": "Dans la salle 3D, comparez deux versions de votre réponse."
+      },
+      "book": {
+        "name": "Carnet de bord",
+        "detail": "Ajoutez trois exercices aux favoris ou à la file d’attente."
+      },
+      "compass": {
+        "name": "Points de repère",
+        "detail": "Ouvrez l’exercice du jour, un parcours et une fiche d’exercice."
+      },
+      "stage": {
+        "name": "Changement de scène",
+        "detail": "Essayez trois suites de dialogue ou manches en groupe."
+      },
+      "time": {
+        "name": "Au fil des jours",
+        "detail": "Consultez l’exercice du jour à trois dates différentes."
+      },
+      "summit": {
+        "name": "Panorama",
+        "detail": "Terminez une réponse dans cinq exercices différents."
+      },
+      "lantern": {
+        "name": "Un autre regard",
+        "detail": "Relisez un retour ou comparez des tentatives cinq fois."
+      },
+      "tree": {
+        "name": "Prendre racine",
+        "detail": "Terminez 25 réponses en entraînement."
+      },
+      "cup": {
+        "name": "Cent essais",
+        "detail": "Terminez 100 réponses en entraînement. Chaque essai compte."
+      }
+    },
+    "activity": {
+      "filter": "Rechercher ou filtrer des exercices",
+      "exercise": "Ouvrir un exercice",
+      "path": "Découvrir un parcours",
+      "today": "Ouvrir l’exercice du jour",
+      "guide": "Lire un guide",
+      "rehearsal": "Entrer dans la salle 3D",
+      "scene": "Changer de décor",
+      "speaker": "Changer de personnage",
+      "listen": "Écouter une réplique",
+      "followUp": "Découvrir la suite du dialogue",
+      "reply": "Proposer une réponse guidée",
+      "rewrite": "Comparer deux formulations",
+      "save": "Ajouter un exercice aux favoris",
+      "queue": "Compléter ou réorganiser la file",
+      "goal": "Fixer un objectif hebdomadaire",
+      "portrait": "Choisir un portrait",
+      "start": "Démarrer une séance",
+      "resume": "Reprendre une séance",
+      "feedback": "Relire un retour",
+      "retry": "Réessayer la même situation",
+      "history": "Revoir une séance",
+      "compare": "Comparer des tentatives",
+      "group": "Créer une partie en groupe",
+      "round": "Démarrer une manche en groupe",
+      "profile": "Enregistrer son profil",
+      "settings": "Enregistrer ses préférences",
+      "sound": "Tester le son"
+    },
+    "looks": {
+      "1": "Premiers pas",
+      "2": "Le foulard corail",
+      "3": "Le carnet de bord",
+      "4": "Un regard neuf",
+      "5": "Le livre ouvert",
+      "6": "Les feuilles d’or"
+    },
+    "points": "{{xp}} XP"
   }
 }

@@ -1,3 +1,4 @@
+import { useVisit } from "../progress/activity";
 import { IllustratedHeading } from "../components/quoti/IllustratedHeading";
 import { useState } from "react";
 import { AttemptReview } from "./history/AttemptReview";
@@ -12,6 +13,7 @@ import { useGetAttemptsQuery } from "../store/api";
 export const HistoryPage = () => {
   const { t, i18n } = useTranslation();
   const [selected, setSelected] = useState<string>();
+  useVisit("history", selected);
   const [taskFilter, setTaskFilter] = useState("");
   const { data, isLoading, isFetching, isError, refetch } = useGetAttemptsQuery(
     {},

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import i18n from "../i18n";
+import { useCaptureGuard } from "./useCaptureGuard";
 
 export type MicRecorderState =
   | "idle"
@@ -152,6 +153,11 @@ const buildInsecureContextError = (): MicRecorderError => ({
 
 export const useMicRecorder = ({ loggerScope }: UseMicRecorderOptions = {}) => {
   const [state, setState] = useState<MicRecorderState>("idle");
+  useCaptureGuard(
+    state === "requesting_permission" ||
+      state === "recording" ||
+      state === "stopping",
+  );
   const [error, setError] = useState<MicRecorderError | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);

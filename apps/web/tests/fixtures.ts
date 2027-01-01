@@ -1,3 +1,8 @@
+import {
+  dayNumber,
+  emptyProgress,
+  type PracticeMarker,
+} from "@deliberate/shared";
 import { expect, test as base, type Page, type Route } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
@@ -56,6 +61,37 @@ export const installManagedBrowser = async (
   page: Page,
   { authenticated = true }: { authenticated?: boolean } = {},
 ) => {
+  let currentSession: ManagedSession | null = authenticated
+    ? createManagedSession()
+    : null;
+  const progressByOwner = new Map<string, ReturnType<typeof emptyProgress>>();
+  await page.route("**/api/v1/me/progress", (route) => {
+    const request = route.request();
+    if (!currentSession) return fulfillJson(route, {}, 401);
+    if (request.headers()["x-practice-owner"] !== currentSession.user.id)
+      return fulfillJson(route, {}, 403);
+    const owner = currentSession.user.id;
+    const day = dayNumber(new Date());
+    const progress = progressByOwner.get(owner) ?? emptyProgress(day);
+    if (progress.day !== day) {
+      progress.day = day;
+      progress.today = {};
+    }
+    progressByOwner.set(owner, progress);
+    if (request.method() === "POST") {
+      const {
+        activity,
+        slot,
+        day: requested,
+      } = request.postDataJSON() as PracticeMarker;
+      if (requested !== day) return fulfillJson(route, progress, 409);
+      if (slot === 1 + (progress.today[activity] ?? 0)) {
+        progress.today[activity] = slot;
+        progress.total[activity] = (progress.total[activity] ?? 0) + 1;
+      }
+    }
+    return fulfillJson(route, progress);
+  });
   await page.route("**/api/v1/me/practice-plan", (route) =>
     fulfillJson(route, {
       revision: 0,
@@ -68,10 +104,6 @@ export const installManagedBrowser = async (
   await page.route("**/api/v1/me/practice-resume", (route) =>
     fulfillJson(route, null),
   );
-  let currentSession: ManagedSession | null = authenticated
-    ? createManagedSession()
-    : null;
-
   await page.route(/\/api\/auth\/get-session(?:\?.*)?$/, (route) =>
     fulfillJson(route, currentSession),
   );

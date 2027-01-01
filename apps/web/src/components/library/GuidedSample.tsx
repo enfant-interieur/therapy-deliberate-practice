@@ -1,3 +1,4 @@
+import { useActivity } from "../../progress/activity";
 import { useEffect, useRef, useState } from "react";
 import type { Task } from "@deliberate/shared";
 import { useTranslation } from "react-i18next";
@@ -55,6 +56,7 @@ function Rehearsal({
     true,
     close,
   );
+  const earn = useActivity();
   const [answer, choose] = useState<number>();
   const [draft, setDraft] = useState("");
   const feedback = useRef<HTMLHeadingElement>(null);
@@ -116,7 +118,7 @@ function Rehearsal({
               type="button"
               key={n}
               ref={n === 1 ? first : undefined}
-              onClick={() => choose(n)}
+              onClick={() => { choose(n); earn("reply"); }}
             >
               <span aria-hidden="true">{n}</span>
               {t("sample.reply" + n)}

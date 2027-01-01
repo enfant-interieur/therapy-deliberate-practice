@@ -1,20 +1,8 @@
 import type { Task } from "@deliberate/shared";
 import { inLanguage } from "./catalogue";
 
-// Calculate a civil-day ordinal. A Zurich day can be 23 or 25 hours long.
-const calendar = new Intl.DateTimeFormat("en-CA", {
-  timeZone: "Europe/Zurich",
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-});
-export const dayMs = 86_400_000;
-export function dayNumber(date: Date) {
-  const parts = calendar.formatToParts(date);
-  const value = (name: string) =>
-    Number(parts.find((part) => part.type === name)?.value);
-  return Date.UTC(value("year"), value("month") - 1, value("day")) / dayMs;
-}
+import { dayNumber, dayMs } from "@deliberate/shared";
+export { dayNumber, dayMs };
 export const mondayOf = (day: number) => day - ((day + 3) % 7);
 export function dailyExercise(
   tasks: Task[],

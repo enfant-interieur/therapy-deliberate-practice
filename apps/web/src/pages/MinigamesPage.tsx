@@ -1,3 +1,4 @@
+import { useActivity } from "../progress/activity";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -119,6 +120,7 @@ export const MinigamePlayPage = () => {
   const isMountedRef = useRef(true);
   const abortTurnRef = useRef<(reason?: string) => void>(() => undefined);
 
+  const earn = useActivity();
   const [createSession] = useCreateMinigameSessionMutation();
   const [addTeams] = useAddMinigameTeamsMutation();
   const [addPlayers] = useAddMinigamePlayersMutation();
@@ -832,6 +834,7 @@ export const MinigamePlayPage = () => {
     }
 
     await fetchMinigameState(session.session_id);
+    earn("group");
     dispatch(setCurrentRoundId(undefined));
     setSetupOpen(false);
     navigate(`/minigames/play/${session.session_id}`, { replace: true });

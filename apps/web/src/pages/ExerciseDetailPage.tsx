@@ -1,3 +1,4 @@
+import { useVisit } from "../progress/activity";
 import { artFor } from "../practice/catalogue";
 import "./ExerciseDetail.css";
 import { learningReturn } from "../practice/learningReturn";
@@ -25,6 +26,7 @@ export const ExerciseDetailPage = () => {
     includeInteractions: true,
   });
 
+  useVisit("exercise", !isError && data ? id : undefined);
   const navigation = location.state as {
     libraryReturnTo?: unknown;
     fromCatalogue?: unknown;

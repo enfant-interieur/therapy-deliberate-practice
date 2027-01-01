@@ -1,3 +1,4 @@
+import { useActivity } from "../../progress/activity";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { loadPatientModel } from "./assets";
 import { rememberCharacter, savedCharacter, type Character } from "./cast";
@@ -13,6 +14,7 @@ export function usePatientCast(
   view: View,
   dialogue: boolean,
 ) {
+  const earn = useActivity();
   const [current, setCurrent] = useState(savedCharacter);
   const initial = useRef(current);
   const [pending, setPending] = useState<Character>();
@@ -35,6 +37,7 @@ export function usePatientCast(
     function commit(id: Character) {
       initial.current = id;
       rememberCharacter(id);
+      earn("speaker");
       setCurrent(id);
       setPending(undefined);
       setFailed(undefined);
@@ -71,7 +74,7 @@ export function usePatientCast(
       task.abort();
       change.current = null;
     };
-  }, [pending, view, scene, still, stillImage, missing]);
+  }, [pending, view, scene, still, stillImage, missing, earn]);
 
   const cast = {
     current: stillImage ?? current,

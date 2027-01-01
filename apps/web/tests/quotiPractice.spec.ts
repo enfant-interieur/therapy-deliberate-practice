@@ -1145,3 +1145,98 @@ test("Help gives guests a free rehearsal and shows credit activity only for an e
   await noOverflow(page);
   await expectNoSeriousAccessibilityViolations(page);
 });
+
+test("guest XP survives a reload, previews the next look and stays out of the account API", async ({
+  page,
+}) => {
+  await installAnonymousBrowser(page);
+  await page.route("**/api/v1/admin/whoami", (route) =>
+    fulfillJson(route, { isAuthenticated: false, isAdmin: false, email: null }),
+  );
+  await catalogue(page);
+  const requests: string[] = [];
+  page.on("request", (req) => {
+    if (req.url().includes("/me/progress")) requests.push(req.url());
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/tasks/task-0");
+  const bar = page.locator(".xp-trigger");
+  await expect(bar).toHaveAccessibleName(/Level 1, 5 XP total/);
+  await bar.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "My progress" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("progressbar")).toHaveAttribute(
+    "aria-valuenow",
+    "5",
+  );
+  await expect(dialog.locator(".xp-pins button")).toHaveCount(12);
+  await expect(dialog.locator('[data-unlocked="true"]')).toHaveCount(1);
+  await expectNoSeriousAccessibilityViolations(page);
+  await dialog.getByRole("button", { name: /next look unlocks/ }).click();
+  await expect(
+    dialog.getByRole("heading", { name: "The coral scarf" }),
+  ).toBeVisible();
+  await expect(dialog.locator(".xp-looks button")).toHaveCount(6);
+  await dialog.locator(".xp-looks button").last().click();
+  await expect(
+    dialog.getByRole("heading", { name: "Golden leaves" }),
+  ).toBeVisible();
+  await dialog.getByRole("button", { name: /next look unlocks/ }).click();
+  await expect(
+    dialog.getByRole("heading", { name: "The coral scarf" }),
+  ).toBeVisible();
+  await button(page, "Earn XP").click();
+  await expect(dialog.getByText("Complete a response")).toBeVisible();
+  await noOverflow(page);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(bar).toBeFocused();
+  await link(page, "Back to library").click();
+  await page.reload();
+  await expect(bar).toHaveAccessibleName(/5 XP total/);
+  expect(requests).toEqual([]);
+});
+
+test("member XP retries the exact lost marker, keeps private progress separate and survives re-entry", async ({
+  page,
+}) => {
+  const { auth } = await account(page);
+  const markers: unknown[] = [];
+  await page.route("**/api/v1/me/progress", async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    const marker = route.request().postDataJSON();
+    markers.push(marker);
+    if (markers.length === 1) return fulfillJson(route, {}, 503);
+    return route.fallback();
+  });
+  await page.goto("/tasks/task-0");
+  const bar = page.locator(".xp-trigger");
+  await expect(bar).toHaveAccessibleName(/couldn’t sync/);
+  await bar.click();
+  const dialog = page.getByRole("dialog", { name: "My progress" });
+  await dialog.getByRole("button", { name: "Try again" }).click();
+  await expect(dialog.locator(".xp-level")).toContainText("5 XP earned");
+  await expect(dialog.getByRole("alert")).toHaveCount(0);
+  expect(markers).toEqual([
+    { activity: "exercise", day: expect.any(Number), slot: 1 },
+    markers[0],
+  ]);
+  await button(page, "Close progress").click();
+  await link(page, "Back to library").click();
+  const first = auth.getSession()!;
+  auth.setSession({
+    ...first,
+    user: { ...first.user, id: "user-2" },
+    session: { ...first.session, id: "session-2", userId: "user-2" },
+  });
+  await page.reload();
+  await expect(bar).toHaveAccessibleName(/Level 1, 0 XP total/);
+  auth.setSession(first);
+  await page.reload();
+  await expect(bar).toHaveAccessibleName(/Level 1, 5 XP total/);
+  expect(
+    await page.evaluate(() =>
+      localStorage.getItem("quoti.therapy.guest-xp.v1"),
+    ),
+  ).toBeNull();
+});

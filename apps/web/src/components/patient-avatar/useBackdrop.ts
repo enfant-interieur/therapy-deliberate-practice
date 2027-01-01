@@ -1,3 +1,4 @@
+import { useActivity } from "../../progress/activity";
 import { useEffect, useRef, useState } from "react";
 import {
   asSceneUrl,
@@ -19,6 +20,7 @@ export function useBackdrop(
   dialogue = false,
   person: Character = "violet",
 ) {
+  const earn = useActivity();
   const preference = useEnvironment();
   const [backdrop, setBackdrop] = useState<Backdrop | Still>();
   const [request, setRequest] = useState(() => ({
@@ -91,12 +93,13 @@ export function useBackdrop(
             ]).then(([image, seat, guide]) => ({ id, image, seat, guide }));
         if (!active) return;
         cancel();
+        if (backdrop && backdrop.id !== id) earn("scene");
         setBackdrop(next);
         rememberEnvironment(id, matchRef.current);
       })
       .catch(fail);
     return cancel;
-  }, [request, current, still, listener, reuse, person]);
+  }, [request, current, still, listener, reuse, person, earn, backdrop]);
   return {
     backdrop,
     requested: request.id,

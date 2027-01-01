@@ -1,3 +1,4 @@
+import { useActivity } from "../progress/activity";
 import { FamilyFooter } from "../components/quoti/Identity";
 import { PlanNotice } from "../components/quoti/PlanActions";
 import {
@@ -39,6 +40,7 @@ export const LibraryPage = ({
 }) => {
   const { t, i18n } = useTranslation();
   const controls = usePlan();
+  const earn = useActivity();
   const layout = useCatalogueView();
   const resultsRef = useRef<HTMLHeadingElement>(null);
   const location = useLocation();
@@ -137,6 +139,7 @@ export const LibraryPage = ({
   const libraryReturnTo = `${location.pathname}${location.search}`;
 
   const handleApplyAdvanced = () => {
+    earn("filter");
     setSearchState(draftState);
   };
 
@@ -173,6 +176,7 @@ export const LibraryPage = ({
   const focusResults = () => {
     if (isAdvancedOpen) handleApplyAdvanced();
     if (!searchState.q && !isAdvancedOpen) return inputRef.current?.focus();
+    if (!isAdvancedOpen) earn("filter");
     resultsRef.current?.focus({ preventScroll: true });
     resultsRef.current?.scrollIntoView({ block: "start" });
   };
