@@ -12,6 +12,7 @@ import type {
 import type { LogFn } from "../utils/logger";
 import {
   deliberatePracticeEvaluationPrompt,
+  spokenFrenchRule,
   deliberatePracticeTaskV2Schema,
   evaluationResultSchema,
   llmParseSchema,
@@ -329,7 +330,7 @@ The following is an example of valid output structure. Do not copy its content u
     const result = await createStructuredResponse<LlmParseResult>({
       apiKey: this.apiKey,
       ...CLOUD_LLM_POLICIES.generation,
-      instructions: systemPrompt,
+      instructions: `${systemPrompt}\n${spokenFrenchRule}`,
       input: input.sourceText,
       schemaName: "DeliberatePracticeTask",
       schema: llmParseSchema,
@@ -376,7 +377,8 @@ Translation rules:
           apiKey: this.apiKey,
           ...selected,
           instructions: `${systemPrompt}
-Return an envelope with translation and requires_clinical_review. Set requires_clinical_review true when wording is ambiguous or has clinical meaning, including therapeutic boundaries, risk, grading guidance or clinical instructions. Never guess a clinically significant meaning.`,
+Return an envelope with translation and requires_clinical_review. Set requires_clinical_review true when wording is ambiguous or has clinical meaning, including therapeutic boundaries, risk, grading guidance or clinical instructions. Never guess a clinically significant meaning.
+${spokenFrenchRule}`,
           input: JSON.stringify(payload),
           schemaName: "TaskTranslationReview",
           schema: responseSchema,

@@ -386,7 +386,7 @@ INSERT INTO task_examples (id, task_id, difficulty, severity_label, patient_text
 ),
 (
   'ex_lr_2_fr','task_limited_reparenting_fr',2,'modéré',
-  'Quand je n’ai pas de réponse rapidement, je pars en vrille. Je sais que vous êtes occupé·e, mais j’ai l’impression de ne pas compter.',
+  'Quand je n’ai pas de réponse rapidement, je pars en vrille. Je sais que vous avez beaucoup à faire, mais j’ai l’impression de ne pas compter.',
   'fr',
   NULL,
   CAST(strftime('%s','now') AS INTEGER) * 1000,
@@ -402,7 +402,7 @@ INSERT INTO task_examples (id, task_id, difficulty, severity_label, patient_text
 ),
 (
   'ex_lr_4_fr','task_limited_reparenting_fr',4,'élevé',
-  'Je déteste avoir besoin de quelqu’un. Mais cette semaine je suis tellement seul·e que je me surprends à penser que vous êtes la seule personne vraiment sûre. Est-ce qu’on peut se parler plus souvent ?',
+  'Je déteste avoir besoin de quelqu’un. Mais cette semaine, la solitude me pèse tellement que je me dis que vous êtes la seule personne avec qui je me sens en sécurité. Est-ce qu’on peut se parler plus souvent ?',
   'fr',
   NULL,
   CAST(strftime('%s','now') AS INTEGER) * 1000,
@@ -421,7 +421,7 @@ INSERT INTO task_examples (id, task_id, difficulty, severity_label, patient_text
 INSERT INTO task_examples (id, task_id, difficulty, severity_label, patient_text, language, meta, created_at, updated_at) VALUES
 (
   'ex_dc_1_fr','task_disarming_critic_fr',1,'léger',
-  'J’ai fait une petite erreur dans un e-mail et je n’arrête pas de penser : « Sérieusement ? C’est si difficile d’être compétent·e ? »',
+  'J’ai fait une petite erreur dans un e-mail et je n’arrête pas de penser : « Sérieusement ? C’est si difficile d’être compétent ? »',
   'fr',
   NULL,
   CAST(strftime('%s','now') AS INTEGER) * 1000,
@@ -437,7 +437,7 @@ INSERT INTO task_examples (id, task_id, difficulty, severity_label, patient_text
 ),
 (
   'ex_dc_3_fr','task_disarming_critic_fr',3,'modéré-élevé',
-  'C’est comme s’il y avait une voix qui énumère tout ce qui ne va pas chez moi. Elle dit que je suis paresseux·se, égoïste et une déception.',
+  'C’est comme s’il y avait une voix qui énumère tout ce qui ne va pas chez moi. Elle dit que je suis paresseux, égoïste et une déception.',
   'fr',
   NULL,
   CAST(strftime('%s','now') AS INTEGER) * 1000,
@@ -445,7 +445,7 @@ INSERT INTO task_examples (id, task_id, difficulty, severity_label, patient_text
 ),
 (
   'ex_dc_4_fr','task_disarming_critic_fr',4,'élevé',
-  'Même quand je réussis, la voix dit que c’était de la chance et que je vais être démasqué·e. Je finis par travailler jusqu’à l’épuisement pour lui prouver le contraire.',
+  'Même quand je réussis, la voix dit que c’était de la chance et que je vais être démasqué. Je finis par travailler jusqu’à l’épuisement pour lui prouver le contraire.',
   'fr',
   NULL,
   CAST(strftime('%s','now') AS INTEGER) * 1000,
@@ -453,7 +453,7 @@ INSERT INTO task_examples (id, task_id, difficulty, severity_label, patient_text
 ),
 (
   'ex_dc_5_fr','task_disarming_critic_fr',5,'très élevé',
-  'Quand je suis stressé·e, le critique devient vicieux : « Tu gâches tout. Personne ne te choisirait s’ils te connaissaient vraiment. » Je me sens petit·e et figé·e quand ça arrive.',
+  'Quand je suis stressé, le critique devient vicieux : « Tu gâches tout. Personne ne te choisirait s’ils te connaissaient vraiment. » Je me sens petit et figé quand ça arrive.',
   'fr',
   NULL,
   CAST(strftime('%s','now') AS INTEGER) * 1000,

@@ -117,7 +117,8 @@ Overall summary feedback should synthesize the attempt, and overall.what_to_impr
 Write rationales, quotes, summaries, and patient_reaction in the same language used in the therapist transcript.
 Infer patient_reaction from the transcript; if there is no signal, default to a neutral emotion with intensity 0.
 Return STRICT JSON ONLY that matches EvaluationResult with criterion_scores - no markdown, no commentary.
-Populate every schema field; when information is unavailable, use null or an empty array rather than omitting keys."""
+Populate every schema field; when information is unavailable, use null or an empty array rather than omitting keys.
+When writing in French, use natural spoken French and spell words in full, without abbreviated inclusive endings marked by middle dots, periods, slashes, hyphens or parentheses."""
 
 
 @dataclass

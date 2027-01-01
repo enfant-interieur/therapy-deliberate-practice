@@ -1,5 +1,6 @@
 import {
   evaluationResultSchema,
+  spokenFrenchRule,
   type EvaluationResult,
   type Task,
   type TaskExample,
@@ -442,7 +443,9 @@ export const evaluateWithLocalRuntime = async ({
     signal,
     body: JSON.stringify({
       instructions:
-        "You are an evaluator for psychotherapy deliberate practice tasks. Return strict JSON only matching EvaluationResult. Score every supplied criterion exactly once. Use only the supplied transcript as evidence.",
+        "You are an evaluator for psychotherapy deliberate practice tasks. Return strict JSON only matching EvaluationResult. Score every supplied criterion exactly once. Use only the supplied transcript as evidence." +
+        "\n" +
+        spokenFrenchRule,
       input: JSON.stringify({
         task,
         example,

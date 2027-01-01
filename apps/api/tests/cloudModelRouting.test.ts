@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { test, mock } from "node:test";
 import { z } from "zod";
-import type { DeliberatePracticeTaskV2 } from "@deliberate/shared";
+import {
+  spokenFrenchRule,
+  type DeliberatePracticeTaskV2,
+} from "@deliberate/shared";
 import { OpenAILlmProvider } from "../src/providers/llm";
 import { getOpenAIClient } from "../src/providers/openaiClient";
 import { createStructuredResponse } from "../src/providers/openaiResponses";
@@ -10,6 +13,12 @@ import {
   assertTranslationStructure,
   requiresClinicalTranslation,
 } from "../src/providers/translationPolicy";
+
+function checkFrenchRule(request: Record<string, unknown>) {
+  const instructions = String(request.instructions);
+  assert.equal(instructions.split(spokenFrenchRule).length, 2);
+  assert.ok(instructions.endsWith("\n" + spokenFrenchRule));
+}
 
 const plainTask = (): DeliberatePracticeTaskV2 => ({
   version: "2.1",
@@ -110,6 +119,7 @@ test("ordinary translation uses Luna and keeps source metadata outside the stric
       (_level, _event, fields) => logs.push(fields),
     ).translateTask({ source, targetLanguage: "fr" });
     assert.equal(requests.length, 1);
+    checkFrenchRule(requests[0]);
     assert.equal(requests[0].model, "gpt-6-luna");
     assert.deepEqual(requests[0].reasoning, { effort: "none" });
     assert.deepEqual(result.examples[0].meta, { retained: true });
@@ -339,17 +349,20 @@ test("actual rating and task-generation call sites select Sol xhigh with their d
       attempt_id: "a1",
       transcript: { text: "Synthetic response" },
     });
-    await provider.parseExercise({
-      sourceText: "Create a synthetic practice exercise.",
-      parseMode: "original",
-    });
+    for (const parseMode of ["original", "exact", "partial_prompt"] as const) {
+      await provider.parseExercise({
+        sourceText: "Create a synthetic practice exercise.",
+        parseMode,
+      });
+    }
+    requests.forEach(checkFrenchRule);
     assert.deepEqual(
       requests.map((request) => request.model),
-      ["gpt-6.2-sol", "gpt-6.2-sol"],
+      ["gpt-6.2-sol", "gpt-6.2-sol", "gpt-6.2-sol", "gpt-6.2-sol"],
     );
     assert.deepEqual(
       requests.map((request) => request.max_output_tokens),
-      [16384, 24576],
+      [16384, 24576, 24576, 24576],
     );
     assert.equal(
       requests.every(
