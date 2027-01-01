@@ -1,13 +1,14 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   creditReturn,
   rememberCreditReturn,
   restoreCreditReturn,
 } from "../credits/creditReturn";
-import { Link, Navigate, useLocation, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
   STUDIO_CREDITS_MODE,
+  STUDIO_CREDIT_PACKS,
   MICROS_PER_CREDIT,
   type CreditCheckoutRequest,
   type CreditPackId,
@@ -17,6 +18,8 @@ import {
   useCreateStudioCreditCheckoutMutation,
   useGetMeSettingsQuery,
 } from "../store/api";
+import { CreditPacks, CreditStorefront } from "../credits/CreditStorefront";
+import { UserRouteGuard } from "../components/UserRouteGuard";
 import { useAppDispatch, useAppSelector } from "../store/hooks";
 import { useCreditWallet } from "../credits/useCreditWallet";
 import { CreditTokenStack } from "../credits/CreditTokenStack";
@@ -30,16 +33,35 @@ import "../credits/PracticeCredits.css";
 export const PracticeCreditsPage = () => {
   const sessionId = useAppSelector((state) => state.auth.sessionId);
   const location = useLocation();
-  const owner = useAppSelector((state) => state.auth.userId);
+  const { t } = useTranslation();
+  const { authChecked, userId: owner } = useAppSelector((state) => state.auth);
+  const [params] = useSearchParams();
+  if (!authChecked)
+    return <p role="status">{t("routeGuard.checkingSession")}</p>;
+  if (!owner && (params.has("checkout") || params.has("order"))) {
+    return <UserRouteGuard>{null}</UserRouteGuard>;
+  }
+  const initial =
+    STUDIO_CREDIT_PACKS.find(({ id }) => id === params.get("pack"))?.id ??
+    "essential";
   return owner ? (
     <AccountCredits
       key={JSON.stringify([owner, sessionId, location.key])}
       owner={owner}
+      initial={initial}
     />
-  ) : null;
+  ) : (
+    <CreditStorefront key={location.key} initial={initial} />
+  );
 };
 
-const AccountCredits = ({ owner }: { owner: string }) => {
+const AccountCredits = ({
+  owner,
+  initial,
+}: {
+  owner: string;
+  initial: CreditPackId;
+}) => {
   const { t, i18n } = useTranslation();
   const language = i18n.language;
   const dispatch = useAppDispatch();
@@ -47,8 +69,12 @@ const AccountCredits = ({ owner }: { owner: string }) => {
   const { state } = useLocation();
   const checkout = params.get("checkout");
   const order = params.get("order") ?? undefined;
-  const { currentData: settings, isLoading: loadingSettings } =
-    useGetMeSettingsQuery();
+  const {
+    currentData: settings,
+    isLoading: loadingSettings,
+    isError: settingsFailed,
+    refetch: refreshSettings,
+  } = useGetMeSettingsQuery();
   const selectedMode =
     settings?.aiMode === STUDIO_CREDITS_MODE &&
     Boolean(settings.studioCreditsAvailable);
@@ -62,7 +88,7 @@ const AccountCredits = ({ owner }: { owner: string }) => {
   const [checkoutMutation] = useCreateStudioCreditCheckoutMutation();
   const [checkoutLoading, setCheckoutLoading] = useState(false);
   const [checkoutLink, setCheckoutLink] = useState<string | null>(null);
-  const [selectedId, setSelectedId] = useState<CreditPackId>("essential");
+  const [selectedId, setSelectedId] = useState<CreditPackId>(initial);
   const [checkoutIssue, setCheckoutIssue] = useState<string | null>(null);
   const accountChanged =
     checkoutIssue === "credits.accountChanged" ||
@@ -70,7 +96,6 @@ const AccountCredits = ({ owner }: { owner: string }) => {
   const pending = useRef<CreditCheckoutRequest | null>(null);
   const busy = useRef(false);
   const activeRequest = useRef<AbortController | null>(null);
-  const radioName = useId();
   const fromCheckout = checkout === "returned" || checkout === "cancelled";
   const orderStatus =
     fromCheckout && !isError && order && wallet?.order?.id === order
@@ -120,7 +145,21 @@ const AccountCredits = ({ owner }: { owner: string }) => {
 
   if (!settings && loadingSettings)
     return <p role="status">{t("credits.loading")}</p>;
-  if (!selectedMode) return <Navigate replace to="/settings" />;
+  if (!selectedMode || settingsFailed)
+    return (
+      <CreditStorefront
+        owner={owner}
+        initial={selectedId}
+        onSelect={setSelectedId}
+        available={Boolean(
+          settings?.studioCreditsAvailable &&
+          settings.studioCreditPurchasesAvailable !== false,
+        )}
+        settingsFailed={settingsFailed}
+        retrySettings={refreshSettings}
+        destination={destination}
+      />
+    );
   if (accountChanged) {
     return (
       <div className="credit-page">
@@ -369,45 +408,13 @@ const AccountCredits = ({ owner }: { owner: string }) => {
         {wallet.packs.length === 0 ? (
           <p className="credit-note">{t("credits.pausedBalance")}</p>
         ) : (
-          <fieldset disabled={checkoutDisabled} className="credit-pack-grid">
-            <legend className="sr-only">{t("credits.choosePack")}</legend>
-            {wallet.packs.map((pack, index) => {
-              const rounds = Math.floor(
-                (pack.credits * MICROS_PER_CREDIT) / wallet.ceilingMicros.audio,
-              );
-              return (
-                <label className="credit-pack" key={pack.id}>
-                  <input
-                    type="radio"
-                    name={radioName}
-                    value={pack.id}
-                    checked={selectedId === pack.id}
-                    onChange={() => setSelectedId(pack.id)}
-                  />
-                  <span className="credit-pack-visual">
-                    <CreditTokenStack count={index + 1} />
-                  </span>
-                  <span className="credit-pack-name">
-                    {t(`credits.packs.${pack.id}`)}
-                  </span>
-                  <strong>
-                    {t("credits.count", {
-                      amount: formatCredits(
-                        pack.credits * MICROS_PER_CREDIT,
-                        language,
-                      ),
-                    })}
-                  </strong>
-                  <span className="credit-pack-price">
-                    {formatCreditDollars(pack.priceCents, language)}
-                  </span>
-                  <span className="credit-pack-rounds">
-                    {t("credits.rounds", { count: rounds })}
-                  </span>
-                </label>
-              );
-            })}
-          </fieldset>
+          <CreditPacks
+            packs={wallet.packs}
+            audioCeiling={wallet.ceilingMicros.audio}
+            selectedId={selectedId}
+            setSelectedId={setSelectedId}
+            disabled={checkoutDisabled}
+          />
         )}
         {checkoutIssue &&
           (wallet.packs.length > 0 ||

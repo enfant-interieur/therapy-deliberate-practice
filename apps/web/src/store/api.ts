@@ -1,6 +1,6 @@
 import { withLocalStorage } from "../utils/optionalStorage";
 import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react";
-import { studioCreditWalletSchema } from "@deliberate/shared";
+import { publicCreditPacksSchema, studioCreditWalletSchema } from "@deliberate/shared";
 import type {
   PracticePlan,
   PracticeRunInput,
@@ -442,6 +442,20 @@ export const api = createApi({
       }),
       providesTags: ["Profile", "Attempt"],
       keepUnusedDataFor: 0,
+    }),
+    getCreditPacks: builder.query<StudioCreditWallet["packs"], void>({
+      query: () => "/credits/packs",
+      transformResponse: (data: unknown) => publicCreditPacksSchema.parse(data),
+      keepUnusedDataFor: 0,
+    }),
+    activateStudioCredits: builder.mutation<UserSettings, string>({
+      query: (owner) => ({
+        url: "/me/settings",
+        method: "PUT",
+        headers: { "X-Practice-Owner": owner },
+        body: { aiMode: "studio_credits" },
+      }),
+      invalidatesTags: ["UserSettings"],
     }),
     getStudioCredits: builder.query<
       StudioCreditWallet,
@@ -1092,6 +1106,8 @@ export const {
   useGetMeQuery,
   useGetPracticePlanQuery,
   useSavePracticePlanMutation,
+  useGetCreditPacksQuery,
+  useActivateStudioCreditsMutation,
   useGetMeSettingsQuery,
   useUpdateMeProfileMutation,
   useUpdateMeSettingsMutation,

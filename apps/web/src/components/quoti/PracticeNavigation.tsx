@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { NavLink, useLocation } from "react-router-dom";
 import type { useTheme } from "../../hooks/useTheme";
+import { useCreditReturn } from "../../credits/useCreditReturn";
 import { Drawer } from "../Drawer";
 import { Portrait } from "./Portrait";
 import { Icon } from "./Icon";
@@ -29,6 +30,7 @@ export function PracticeNavigation({
 }: NavigationProps) {
   const { t, i18n } = useTranslation();
   const { pathname, search } = useLocation();
+  const creditReturn = useCreditReturn();
   const destinations: [string, TherapyIconName, string][] = [
     ["/", "library", t("appShell.nav.library")],
     ["/today", "daily", t("quoti.today")],
@@ -60,6 +62,15 @@ export function PracticeNavigation({
           className="practice-destinations"
           aria-label={t("studio.navigation")}
         >
+          <NavLink
+            className="drawer-store"
+            to="/credits"
+            state={creditReturn}
+            onClick={onClose}
+          >
+            <img src="/credits/wallet.svg" alt="" width="35" height="31" />
+            <span>{t("credits.buy")}</span>
+          </NavLink>
           {destinations.map(([to, icon, title]) => (
             <NavLink
               key={to}

@@ -300,11 +300,7 @@ export const router = createBrowserRouter([
       },
       {
         path: "credits",
-        element: loadRoute(
-          <UserRouteGuard>
-            <PracticeCreditsPage />
-          </UserRouteGuard>,
-        ),
+        element: loadRoute(<PracticeCreditsPage />),
       },
       {
         path: "admin",

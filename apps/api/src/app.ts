@@ -3758,6 +3758,9 @@ export const createApiApp = ({
       requestId: c.get("requestId"),
       endpoint: "me_settings_update",
     });
+    const expectedOwner = c.req.header("X-Practice-Owner");
+    if (expectedOwner !== undefined && expectedOwner !== user.id)
+      return c.json({ code: "CREDIT_ACCOUNT_CHANGED" }, 403);
     let body: unknown;
     try {
       body = await c.req.json();

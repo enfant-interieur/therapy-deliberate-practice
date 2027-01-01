@@ -340,7 +340,7 @@
   align-items: center;
   justify-content: center;
   min-width: 44px;
-  min-height: 42px;
+  min-height: 44px;
   gap: 0.25rem;
   padding: 0.2rem 0.52rem;
   border: 1px solid var(--studio-line);
@@ -355,7 +355,7 @@
   background: var(--studio-raised);
 }
 .credit-balance-link img {
-  flex: 0 0 20px;
+  flex: 0 0 29px;
   height: auto;
 }
 .credit-practice-note {
@@ -475,4 +475,63 @@
 }
 .credit-hero-copy :focus-visible {
   outline-color: var(--studio-accent-hover);
+}
+
+.credit-store .credit-hero {
+  padding-block: clamp(1.3rem, 2.75vw, 2rem);
+  min-height: 0;
+}
+.credit-store .credit-hero-art .credit-counter-stack {
+  --counter-size: clamp(90px, 21vw, 165px);
+}
+.credit-store .credit-checkout {
+  flex-wrap: wrap;
+}
+.credit-store .credit-pay {
+  text-align: center;
+}
+.credit-store .credit-checkout p {
+  max-width: 65ch;
+}
+.credit-store .credit-pricing summary {
+  min-height: 44px;
+}
+@media (max-width: 375px) {
+  .credit-pack {
+    column-gap: 0.38rem;
+    padding-inline: 0.42rem 1.65rem;
+    grid-template-columns: 42px minmax(0, 1fr) auto;
+  }
+  .credit-pack-visual .credit-counter-stack {
+    --counter-size: 43px;
+  }
+  .credit-pack input {
+    inset-inline-end: 0.45rem;
+  }
+  .credit-pack strong {
+    font-size: 1rem;
+  }
+  .credit-pack-price {
+    font-size: 0.8rem;
+  }
+  .credit-store .credit-hero-art .credit-counter-stack {
+    --counter-size: 24vw;
+  }
+}
+
+.credit-add-label {
+  font-weight: 700;
+  margin-right: 0.28rem;
+}
+@container (max-width: 72rem) {
+  .credit-add-label {
+    display: none;
+  }
+}
+@container (max-width: 32rem) {
+  .credit-balance-link > span:last-child {
+    max-width: 5.5rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 }

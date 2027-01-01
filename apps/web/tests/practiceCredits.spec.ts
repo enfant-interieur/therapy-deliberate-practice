@@ -104,6 +104,9 @@ const installCredits = async (
   let reserved = 0;
   let unavailable = false;
   let currentPacks = packOffers;
+  await page.route("**/api/v1/credits/packs", (route) =>
+    fulfillJson(route, currentPacks),
+  );
   await page.route("**/api/v1/me/settings", async (route) => {
     if (route.request().method() === "PUT") {
       const update = route.request().postDataJSON();
@@ -1495,4 +1498,83 @@ test("signed-in phone header keeps XP, credits, account and drawer usable at 320
   await page.keyboard.press("Escape");
   await menu.click();
   await expect(page.locator("#practice-drawer")).toBeVisible();
+});
+
+test("the public shop keeps the selected pack through sign-in and waits for explicit activation and payment", async ({
+  page,
+}) => {
+  const fixture = await installCredits(page, "local_prefer");
+  fixture.auth.setAuthenticated(false);
+  const session = createManagedSession();
+  await page.route("**/api/auth/sign-in/email", (route) => {
+    fixture.auth.setSession(session);
+    return fulfillJson(route, { token: "fixture", user: session.user });
+  });
+  await page.goto("/");
+  await page.locator(".credit-shop-link").click();
+  await expect(
+    page.getByRole("heading", { name: "Buy credits" }),
+  ).toBeVisible();
+  await expect(page.getByRole("radio")).toHaveCount(3);
+  await page.getByRole("radio", { name: /1,300 credits/ }).check();
+  await expectNoSeriousAccessibilityViolations(page);
+  expect(fixture.calls.summary).toBe(0);
+  await page.getByRole("link", { name: "Sign in to buy credits" }).click();
+  await page.getByLabel("Email", { exact: true }).fill(session.user.email);
+  await page
+    .getByLabel("Password", { exact: true })
+    .fill("synthetic passphrase");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(
+    page.getByRole("radio", { name: /1,300 credits/ }),
+  ).toBeChecked();
+  expect(fixture.calls.settings).toEqual([]);
+  const activation = page.waitForRequest(
+    (req) => req.method() === "PUT" && req.url().endsWith("/me/settings"),
+  );
+  await page.getByRole("button", { name: /Use Studio credits/ }).click();
+  expect((await activation).headers()["x-practice-owner"]).toBe(
+    session.user.id,
+  );
+  await expect(
+    page.getByRole("button", { name: /Continue to payment.*15.00/ }),
+  ).toBeEnabled();
+  expect(fixture.calls.checkout).toEqual([]);
+  expect(fixture.calls.settings).toEqual([{ aiMode: "studio_credits" }]);
+});
+
+test("the French credit shop stays reachable on phones and never offers to pay when offers are paused", async ({
+  page,
+}) => {
+  const fixture = await installCredits(page, "local_prefer");
+  fixture.auth.setAuthenticated(false);
+  await page.addInitScript(() => localStorage.setItem("i18nextLng", "fr"));
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.goto("/");
+  await page.locator(".menu-trigger").click();
+  await page
+    .getByRole("dialog")
+    .getByRole("link", { name: "Acheter des crédits" })
+    .click();
+  await expect(page.getByRole("radio")).toHaveCount(3);
+  for (const width of [320, 360, 390, 430, 680, 715, 760, 815, 1024, 1280]) {
+    await page.setViewportSize({ width, height: 780 });
+    await page.locator(".credit-shop-link").click({ trial: true });
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => document.documentElement.scrollWidth - window.innerWidth,
+        ),
+      )
+      .toBeLessThanOrEqual(1);
+  }
+  fixture.setPackOffers([]);
+  await page.reload();
+  await expect(page.getByRole("main").getByRole("status")).toContainText(
+    /suspendu|pause|interrompu|indisponible/i,
+  );
+  await expect(page.getByRole("radio")).toHaveCount(0);
+  await expect(page.locator(".credit-pay")).toHaveCount(0);
+  expect(fixture.calls.summary).toBe(0);
+  expect(fixture.calls.checkout).toHaveLength(0);
 });

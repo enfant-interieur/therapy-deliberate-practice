@@ -15,6 +15,19 @@ const packSchema = z.object({
   id: packId,
   ...packTerms,
 }) satisfies z.ZodType<CreditPackOffer>;
+export const publicCreditPacksSchema = z.array(packSchema).refine(
+  (packs) =>
+    packs.length === 0 ||
+    (packs.length === STUDIO_CREDIT_PACKS.length &&
+      packs.every((pack, i) => {
+        const offer = STUDIO_CREDIT_PACKS[i];
+        return (
+          pack.id === offer.id &&
+          pack.priceCents === offer.priceCents &&
+          pack.credits <= pack.priceCents
+        );
+      })),
+);
 export const checkoutRequestSchema = z
   .object({
     packId,

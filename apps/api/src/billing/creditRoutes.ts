@@ -36,6 +36,13 @@ export const registerStudioCreditRoutes = (
   getMode: (userId: string) => Promise<string | undefined>,
   fetchStripe: typeof fetch = fetch,
 ) => {
+  // These are the same offers used by checkout. Never publish account,
+  // order, key or merchant details to visitors.
+  app.get("/api/v1/credits/packs", (c) => {
+    c.header("Cache-Control", "no-store");
+    return c.json(config?.packs ?? []);
+  });
+
   app.get("/api/v1/me/credits", async (c) => {
     c.header("Cache-Control", "private, no-store");
     const user = c.get("user");

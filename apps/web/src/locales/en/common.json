@@ -2283,7 +2283,17 @@
     "coverageTypedOnly": "At the maximum charge, your available credits cover {{typed}}. A recording requires {{minimum}} available credits.",
     "belowMinimum": "You need at least {{typed}} available credits for a written response or {{audio}} for a recording.",
     "accountChanged": "The signed-in account changed. Reload this page and check the account before continuing.",
-    "reload": "Reload page"
+    "reload": "Reload page",
+    "buy": "Buy credits",
+    "storeIntro": "Get feedback on written or spoken responses. Buy once and use your credits at your own pace.",
+    "signInBuy": "Sign in to buy credits",
+    "activate": "Use Studio credits and review my pack",
+    "activateDetail": "This switches feedback to Studio credits. You’ll review your pack before paying. You can switch back in Settings.",
+    "activating": "Opening your wallet…",
+    "activationFailed": "Your wallet didn’t open. Check your connection and try again.",
+    "loadingPacks": "Loading packs…",
+    "offerFailed": "We couldn’t load the current prices.",
+    "differentFromXP": "XP tracks your progress. Only credits pay for feedback."
   },
   "quoti": {
     "first": "Quoti",

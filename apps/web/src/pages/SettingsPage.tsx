@@ -664,14 +664,14 @@ export const SettingsPage = () => {
             {t("aiSetup.sharedActive")}
           </p>
         )}
-        {(usesPracticeCredits || (data && setup?.openAiSetup)) && (
+        {(usesPracticeCredits || data?.studioCreditPurchasesAvailable || (data && setup?.openAiSetup)) && (
           <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
-            {usesPracticeCredits && (
+            {(usesPracticeCredits || data?.studioCreditPurchasesAvailable) && (
               <Link
                 to="/credits"
                 className="inline-flex min-h-11 items-center rounded-full bg-[var(--studio-action)] px-5 py-2 text-sm font-semibold text-slate-950 hover:bg-[var(--studio-action-hover)]"
               >
-                {t("credits.manage")}
+                {t(usesPracticeCredits ? "credits.manage" : "credits.buy")}
               </Link>
             )}
             {data && setup?.openAiSetup && (

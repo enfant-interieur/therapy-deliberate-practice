@@ -2,11 +2,7 @@ import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useCreditReturn } from "./useCreditReturn";
 import { useCreditWallet } from "./useCreditWallet";
-import {
-  creditSprite,
-  creditSpriteFallback,
-  formatCredits,
-} from "./creditPresentation";
+import { formatCredits } from "./creditPresentation";
 import "./PracticeCredits.css";
 
 export const CreditBalanceLink = () => {
@@ -23,6 +19,11 @@ export const CreditBalanceLink = () => {
       className="credit-balance-link"
       to="/credits"
       state={returnTo}
+      title={
+        wallet?.packs.length && !wallet.blocked
+          ? t("credits.buy")
+          : t("credits.title")
+      }
       aria-label={
         wallet
           ? t(
@@ -36,10 +37,12 @@ export const CreditBalanceLink = () => {
           : t("credits.title")
       }
     >
-      <picture>
-        <source srcSet={creditSprite} type="image/webp" />
-        <img src={creditSpriteFallback} alt="" width="23" height="15" />
-      </picture>
+      <img src="/credits/wallet.svg" width="29" height="26" alt="" />
+      {wallet && wallet.packs.length > 0 && !wallet.blocked && (
+        <span className="credit-add-label" aria-hidden="true">
+          {t("credits.buy")}
+        </span>
+      )}
       <span>{wallet?.blocked ? "—" : balance}</span>
     </Link>
   );

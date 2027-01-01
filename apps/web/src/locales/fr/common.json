@@ -2283,7 +2283,17 @@
     "coverageTypedOnly": "Au tarif maximal, vos crédits disponibles couvrent {{typed}}. Pour un enregistrement, il faut {{minimum}} crédits disponibles.",
     "belowMinimum": "Il faut au moins {{typed}} crédits disponibles pour une réponse écrite ou {{audio}} pour un enregistrement.",
     "accountChanged": "Le compte connecté a changé. Rechargez la page et vérifiez le compte avant de continuer.",
-    "reload": "Recharger la page"
+    "reload": "Recharger la page",
+    "buy": "Acheter des crédits",
+    "storeIntro": "Obtenez un retour sur vos réponses écrites ou orales. Achetez un pack et utilisez vos crédits à votre rythme.",
+    "signInBuy": "Se connecter pour acheter",
+    "activate": "Activer les crédits et vérifier mon pack",
+    "activateDetail": "Les retours utiliseront les crédits du Studio. Vous pourrez vérifier le pack avant de payer et changer de mode dans les réglages.",
+    "activating": "Ouverture du portefeuille…",
+    "activationFailed": "Impossible d’ouvrir le portefeuille. Vérifiez votre connexion et réessayez.",
+    "loadingPacks": "Chargement des packs…",
+    "offerFailed": "Impossible de charger les tarifs actuels.",
+    "differentFromXP": "Les points d’expérience indiquent votre progression. Seuls les crédits servent à payer les retours."
   },
   "quoti": {
     "first": "Quoti",

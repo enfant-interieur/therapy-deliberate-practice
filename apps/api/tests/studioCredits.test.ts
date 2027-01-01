@@ -15,6 +15,7 @@ import {
   STUDIO_CREDITS_MODE,
   type CreditCheckoutRequest,
   studioCreditWalletSchema,
+  publicCreditPacksSchema,
   practiceCeilingMicros,
   practiceComputeNanos,
   practicePriceMicros,
@@ -354,7 +355,9 @@ const createHarness = async (
       method: options.method ?? (body ? "POST" : "GET"),
       headers: {
         ...(options.other ? otherHeaders : headers),
-        ...(route.startsWith("/api/v1/me/credits") && options.owner !== null
+        ...((route.startsWith("/api/v1/me/credits") ||
+          options.owner !== undefined) &&
+        options.owner !== null
           ? {
               "X-Practice-Owner":
                 options.owner ?? (options.other ? "learner-2" : "learner-1"),
@@ -441,6 +444,7 @@ const createHarness = async (
   });
   return {
     db,
+    offers: () => app.request("/api/v1/credits/packs"),
     call,
     calls,
     pick,
@@ -1148,4 +1152,41 @@ test("D1 migrates old grants and rates, rounds partial reversals and rolls back 
   } finally {
     await worker.dispose();
   }
+});
+
+test("public offers match the account and site-funded checkout is explicitly selected", async (context) => {
+  const h = await createHarness(context, true, "live");
+  h.reconfigure({ STUDIO_CREDITS_OPENAI_API_KEY: undefined });
+  assert.deepEqual(await (await h.offers()).json(), []);
+  h.reconfigure({ STUDIO_CREDITS_KEY_SOURCE: "unknown" });
+  assert.deepEqual(await (await h.offers()).json(), []);
+  h.reconfigure({ STUDIO_CREDITS_KEY_SOURCE: "site", OPENAI_API_KEY: "" });
+  assert.deepEqual(await (await h.offers()).json(), []);
+  h.reconfigure({
+    STUDIO_CREDITS_OPENAI_API_KEY: undefined,
+    STUDIO_CREDITS_KEY_SOURCE: "site",
+  });
+  const publicResponse = await h.offers();
+  assert.equal(publicResponse.headers.get("cache-control"), "no-store");
+  const packs = await publicResponse.json();
+  assert.deepEqual(packs, [
+    { id: "essential", priceCents: 500, credits: 400 },
+    { id: "practice", priceCents: 1500, credits: 1300 },
+    { id: "workshop", priceCents: 3000, credits: 2650 },
+  ]);
+  assert.deepEqual(publicCreditPacksSchema.parse(packs), packs);
+  const mismatch = await h.call(
+    "/api/v1/me/settings",
+    { aiMode: selectedMode },
+    { method: "PUT", owner: "learner-2" },
+  );
+  assert.equal(mismatch.status, 403);
+  assert.equal((await h.call("/api/v1/me/credits")).status, 404);
+  assert.equal((await h.pick()).status, 200);
+  assert.deepEqual((await h.wallet()).packs, packs);
+  assert.equal((await h.checkout()).status, 200);
+  assert.equal(h.calls.stripeCheckout, 1);
+  assert.equal((await h.wallet()).balanceMicros, 0);
+  h.reconfigure({ STUDIO_CREDITS_MODE: "webhook_only" });
+  assert.deepEqual(await (await h.offers()).json(), []);
 });

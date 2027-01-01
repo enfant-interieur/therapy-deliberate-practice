@@ -71,11 +71,7 @@ export const AppShell = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const isRehearsal = useMatch("/rehearsal");
-  if (
-    isAuthenticated &&
-    location.pathname === "/credits" &&
-    (!settingsData || settingsData.aiMode === STUDIO_CREDITS_MODE)
-  ) {
+  if (location.pathname === "/credits") {
     preload(creditSprite, { as: "image", type: "image/webp" });
   }
   const isOpenAiSettingsLink =
@@ -111,6 +107,7 @@ export const AppShell = () => {
       (!isAuthPage &&
         !isOpenAiSettingsLink &&
         location.pathname !== "/help/local-suite" &&
+        location.pathname !== "/credits" &&
         !isRehearsal &&
         !location.pathname.startsWith("/admin") &&
         !isAppShellHidden &&
@@ -297,10 +294,29 @@ export const AppShell = () => {
                   <span>{t("quoti.plan")}</span>
                 </NavLink>
                 {isAuthenticated &&
-                  settingsData?.studioCreditsAvailable &&
-                  settingsData.aiMode === STUDIO_CREDITS_MODE && (
-                    <CreditBalanceLink />
-                  )}
+                settingsData?.studioCreditsAvailable &&
+                settingsData.aiMode === STUDIO_CREDITS_MODE ? (
+                  <CreditBalanceLink />
+                ) : (
+                  !isAuthPage &&
+                  !location.pathname.startsWith("/admin") && (
+                    <NavLink
+                      className="credit-shop-link"
+                      to="/credits"
+                      aria-label={t("credits.buy")}
+                      title={t("credits.buy")}
+                      state={returnFromCredits}
+                    >
+                      <img
+                        src="/credits/wallet.svg"
+                        width="31"
+                        height="27"
+                        alt=""
+                      />
+                      <span>{t("credits.buy")}</span>
+                    </NavLink>
+                  )
+                )}
                 {showLogin && (
                   <NavLink to="/login" className="qt-login">
                     {t("appShell.nav.login")}

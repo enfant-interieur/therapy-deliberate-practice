@@ -10,6 +10,7 @@ export type EnvBindings = {
   AI_MODE?: string;
   OPENAI_API_KEY?: string;
   STUDIO_CREDITS_MODE?: string;
+  STUDIO_CREDITS_KEY_SOURCE?: string;
   STUDIO_CREDITS_VARIABLE_COST_BPS?: string;
   STUDIO_CREDITS_FIXED_COST_USD_CENTS?: string;
   STUDIO_CREDITS_OPENAI_API_KEY?: string;
@@ -114,6 +115,16 @@ const parseCsv = (value?: string) =>
     .map((item) => item.trim())
     .filter(Boolean);
 
+// A paid session may use the site key only by explicit deployment choice.
+// A missing dedicated key must never silently change which project pays.
+const studioProviderKey = (bindings: EnvBindings) => {
+  const source = bindings.STUDIO_CREDITS_KEY_SOURCE ?? "dedicated";
+  if (source === "site") return bindings.OPENAI_API_KEY?.trim() || undefined;
+  if (source !== "dedicated") return undefined;
+  const key = bindings.STUDIO_CREDITS_OPENAI_API_KEY?.trim();
+  return key && key !== bindings.OPENAI_API_KEY?.trim() ? key : undefined;
+};
+
 export const resolveEnv = (bindings: EnvBindings): RuntimeEnv => ({
   aiMode: normalizeMode(bindings.AI_MODE),
   openaiApiKey: bindings.OPENAI_API_KEY ?? "",
@@ -121,10 +132,7 @@ export const resolveEnv = (bindings: EnvBindings): RuntimeEnv => ({
     mode: bindings.STUDIO_CREDITS_MODE,
     variableCostBps: bindings.STUDIO_CREDITS_VARIABLE_COST_BPS,
     fixedCostCents: bindings.STUDIO_CREDITS_FIXED_COST_USD_CENTS,
-    openAiKey:
-      bindings.STUDIO_CREDITS_OPENAI_API_KEY === bindings.OPENAI_API_KEY
-        ? undefined
-        : bindings.STUDIO_CREDITS_OPENAI_API_KEY,
+    openAiKey: studioProviderKey(bindings),
     stripeKey: bindings.STRIPE_CREDITS_SECRET_KEY,
     stripeWebhookSecret: bindings.STRIPE_CREDITS_WEBHOOK_SECRET,
     authBaseUrl:
