@@ -8,7 +8,7 @@
   ],
   "scripts": {
     "prebuild": "node scripts/release/wait-for-ci.mjs",
-    "test:release": "node --test scripts/release/wait-for-ci.test.mjs",
+    "test:release": "node --test scripts/release/*.test.mjs",
     "test:practice": "node --import tsx scripts/release/check-practice.mjs",
     "dev": "npm run dev:worker & npm run dev:web",
     "dev:web": "npm run dev -w apps/web",
@@ -41,6 +41,8 @@
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^6.0.4",
+    "esbuild": "0.28.1",
+    "miniflare": "5.20260930.0-alpha",
     "prettier": "^3.3.3",
     "vite": "^8.1.6",
     "wrangler": "^4.145.0",

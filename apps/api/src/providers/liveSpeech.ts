@@ -43,7 +43,8 @@ const connect: SpeechSocketFactory = async (apiKey, _model, signal) => {
     const response = await fetch(endpoint, {
       headers: { ...headers, Upgrade: "websocket" },
       signal,
-      redirect: "error",
+      // Workers support manual redirects. Reject anything except the 101 below.
+      redirect: "manual",
     });
     const socket = (response as Response & { webSocket?: Socket }).webSocket;
     if (response.status !== 101 || !socket) {

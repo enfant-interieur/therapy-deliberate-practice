@@ -422,7 +422,7 @@ test("guided OpenAI setup verifies access before replacing the key and activatin
         new Headers(init?.headers).get("authorization"),
         `Bearer ${otherKey}`,
       );
-      assert.equal(init?.redirect, "error");
+      assert.equal(init?.redirect, "manual");
       assert.ok(init?.signal);
       return reply;
     };
@@ -439,6 +439,12 @@ test("guided OpenAI setup verifies access before replacing the key and activatin
     const rejected = await connect();
     assert.equal(rejected.status, 400);
     assert.deepEqual(await rejected.json(), { code: "rejected" });
+    assert.deepEqual(await readStored(), before);
+
+    reply = Response.redirect("https://example.invalid/", 307);
+    const redirected = await connect();
+    assert.equal(redirected.status, 400);
+    assert.deepEqual(await redirected.json(), { code: "unavailable" });
     assert.deepEqual(await readStored(), before);
 
     reply = Response.json({ data: [{ id: required[0] }, { id: required[1] }] });

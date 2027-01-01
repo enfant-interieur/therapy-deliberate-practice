@@ -379,7 +379,8 @@ const validateOpenAiApiKey = async (
     const response = await fetch("https://api.openai.com/v1/models", {
       method: "GET",
       headers: { Authorization: `Bearer ${apiKey}` },
-      redirect: "error",
+      // Never forward the key. Workers return redirects for us to reject below.
+      redirect: "manual",
       signal: AbortSignal.timeout(12_000),
     });
 
