@@ -53,7 +53,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.0.2
         with:
@@ -67,7 +67,9 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Run maintained browser flows
         working-directory: apps/web
-        run: npx playwright test --shard=${{ matrix.shard }}/4 --grep-invert "existing deployed HTTPS origin"
+        # Keep CPU-rendered WebGL and offline audio analysis from competing
+        # with a second Chromium process for the same runner.
+        run: npx playwright test --workers=1 --shard=${{ matrix.shard }}/6 --grep-invert "existing deployed HTTPS origin"
 
   python:
     runs-on: ubuntu-24.04

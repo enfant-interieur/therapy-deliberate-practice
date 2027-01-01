@@ -483,6 +483,9 @@ test("the whole line plays through both pauses at a changed speed when storage i
 test("the scene picker keeps one speaker and one player while applying the chosen palette", async ({
   page,
 }) => {
+  // Six full scene loads plus a second WebGL context after reload. Retain
+  // per-interaction and scene readiness limits on software-rendered CI hosts.
+  test.slow();
   const requests = await installPractice(page);
   const scenes: string[] = [];
   let models = 0;
@@ -649,6 +652,7 @@ test("a failed model can be retried without losing the active environment", asyn
 test("the 3D view recovers its camera and paused player after a lost graphics context", async ({
   page,
 }) => {
+  test.slow();
   const requests = await installPractice(page);
   await page.addInitScript(() => {
     const decode = OfflineAudioContext.prototype.decodeAudioData;
