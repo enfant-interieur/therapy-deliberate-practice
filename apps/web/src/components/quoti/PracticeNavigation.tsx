@@ -11,6 +11,7 @@ import "./PracticeNavigation.css";
 
 type NavigationProps = {
   admin: boolean;
+  credits?: "wallet" | "shop";
   account?: { name: string; email?: string | null; portrait?: number | null };
   showLogin: boolean;
   theme: ReturnType<typeof useTheme>;
@@ -21,6 +22,7 @@ type NavigationProps = {
 
 export function PracticeNavigation({
   admin,
+  credits,
   account,
   showLogin,
   theme,
@@ -62,15 +64,19 @@ export function PracticeNavigation({
           className="practice-destinations"
           aria-label={t("studio.navigation")}
         >
-          <NavLink
-            className="drawer-store"
-            to="/credits"
-            state={creditReturn}
-            onClick={onClose}
-          >
-            <img src="/credits/wallet.svg" alt="" width="35" height="31" />
-            <span>{t("credits.buy")}</span>
-          </NavLink>
+          {credits && (
+            <NavLink
+              className="drawer-store"
+              to="/credits"
+              state={creditReturn}
+              onClick={onClose}
+            >
+              <img src="/credits/wallet.svg" alt="" width="35" height="31" />
+              <span>
+                {t(credits === "wallet" ? "credits.manage" : "credits.buy")}
+              </span>
+            </NavLink>
+          )}
           {destinations.map(([to, icon, title]) => (
             <NavLink
               key={to}

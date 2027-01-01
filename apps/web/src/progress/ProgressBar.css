@@ -146,10 +146,10 @@
   width: 1.7rem;
   object-fit: contain;
 }
+/* Keep the text and its backdrop opaque for the full award animation. */
 @keyframes xp-arrive {
   from {
-    opacity: 0;
-    transform: translateY(4px);
+    transform: translateY(4px) scale(0.97);
   }
 }
 @keyframes xp-nod {

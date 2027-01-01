@@ -111,6 +111,7 @@ export function CreditStorefront({
   const packs = failed || !currentData ? [] : currentData;
   const paused = packs.length === 0 || (owner && !available);
   const target = "/credits?pack=" + selectedId;
+  const showOffers = !paused && !changed;
   return (
     <div className="credit-page credit-store">
       {destination ? (
@@ -128,18 +129,22 @@ export function CreditStorefront({
       )}
       <header className="credit-hero">
         <div className="credit-hero-copy">
-          <h1>{t("credits.buy")}</h1>
-          <p>{t("credits.storeIntro")}</p>
+          <h1>{t(showOffers ? "credits.buy" : "credits.title")}</h1>
+          {showOffers && <p>{t("credits.storeIntro")}</p>}
         </div>
-        <div className="credit-hero-art">
-          <CreditTokenStack count={4} />
-        </div>
+        {showOffers && (
+          <div className="credit-hero-art">
+            <CreditTokenStack count={4} />
+          </div>
+        )}
       </header>
       <section
         className="credit-purchase"
-        aria-labelledby="credit-purchase-title"
+        aria-labelledby={showOffers ? "credit-purchase-title" : undefined}
       >
-        <h2 id="credit-purchase-title">{t("credits.choosePack")}</h2>
+        {showOffers && (
+          <h2 id="credit-purchase-title">{t("credits.choosePack")}</h2>
+        )}
         {failed || changed ? (
           <div className="credit-note" role="alert">
             <p>
@@ -215,12 +220,14 @@ export function CreditStorefront({
           </>
         )}
       </section>
-      <details className="credit-pricing">
-        <summary>{t("credits.pricingTitle")}</summary>
-        <p>{t("credits.description")}</p>
-        <p>{t("credits.scope")}</p>
-        <p>{t("credits.differentFromXP")}</p>
-      </details>
+      {showOffers && (
+        <details className="credit-pricing">
+          <summary>{t("credits.pricingTitle")}</summary>
+          <p>{t("credits.description")}</p>
+          <p>{t("credits.scope")}</p>
+          <p>{t("credits.differentFromXP")}</p>
+        </details>
+      )}
     </div>
   );
 }

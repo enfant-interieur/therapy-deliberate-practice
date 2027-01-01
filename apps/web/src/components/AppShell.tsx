@@ -26,6 +26,7 @@ import {
   type UserSettings,
   useGetAdminWhoamiQuery,
   useGetMeQuery,
+  useGetCreditPacksQuery,
   useGetMeSettingsQuery,
 } from "../store/api";
 import { setAdminStatus } from "../store/authSlice";
@@ -68,10 +69,25 @@ export const AppShell = () => {
   const { data: settingsData } = useGetMeSettingsQuery(undefined, {
     skip: !isAuthenticated,
   });
+  const { currentData: guestOffers, isError: offersFailed } =
+    useGetCreditPacksQuery(undefined, {
+      skip: !authChecked || isAuthenticated,
+      refetchOnFocus: true,
+      refetchOnReconnect: true,
+    });
+  const showWallet =
+    isAuthenticated &&
+    settingsData?.studioCreditsAvailable &&
+    settingsData.aiMode === STUDIO_CREDITS_MODE;
+  const showShop =
+    authChecked &&
+    (isAuthenticated
+      ? canBuyStudioCredits(settingsData)
+      : !offersFailed && Boolean(guestOffers?.length));
   const navigate = useNavigate();
   const location = useLocation();
   const isRehearsal = useMatch("/rehearsal");
-  if (location.pathname === "/credits") {
+  if (location.pathname === "/credits" && (showWallet || showShop)) {
     preload(creditSprite, { as: "image", type: "image/webp" });
   }
   const isOpenAiSettingsLink =
@@ -293,11 +309,10 @@ export const AppShell = () => {
                   <TherapyIcon name="plan" size={24} />
                   <span>{t("quoti.plan")}</span>
                 </NavLink>
-                {isAuthenticated &&
-                settingsData?.studioCreditsAvailable &&
-                settingsData.aiMode === STUDIO_CREDITS_MODE ? (
+                {showWallet ? (
                   <CreditBalanceLink />
                 ) : (
+                  showShop &&
                   !isAuthPage &&
                   !location.pathname.startsWith("/admin") && (
                     <NavLink
@@ -367,6 +382,7 @@ export const AppShell = () => {
         {!capturing && isDrawerOpen && (
           <PracticeNavigation
             admin={Boolean(isAdmin)}
+            credits={showWallet ? "wallet" : showShop ? "shop" : undefined}
             theme={theme}
             account={
               authChecked && isAuthenticated

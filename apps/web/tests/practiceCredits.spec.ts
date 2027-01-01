@@ -1575,6 +1575,14 @@ test("the French credit shop stays reachable on phones and never offers to pay w
   );
   await expect(page.getByRole("radio")).toHaveCount(0);
   await expect(page.locator(".credit-pay")).toHaveCount(0);
+  await expect(page.locator(".credit-shop-link")).toHaveCount(0);
+  await expect(
+    page.getByRole("heading", { name: "Acheter des crédits" }),
+  ).toHaveCount(0);
+  await page.locator(".menu-trigger").click();
+  const drawer = page.getByRole("dialog");
+  await expect(drawer).toBeVisible();
+  await expect(drawer.locator("a[href='/credits']")).toHaveCount(0);
   expect(fixture.calls.summary).toBe(0);
   expect(fixture.calls.checkout).toHaveLength(0);
 });
