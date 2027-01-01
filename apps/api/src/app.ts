@@ -68,7 +68,11 @@ import type { RuntimeEnv } from "./env";
 import type { ApiDatabase } from "./db/types";
 import { createAdminAuth, resolveAdminStatus } from "./middleware/adminAuth";
 import { createUserAuth } from "./middleware/userAuth";
-import { createApplicationAuth, getProviderAvailability } from "./auth/service";
+import {
+  applicationOrigins,
+  createApplicationAuth,
+  getProviderAvailability,
+} from "./auth/service";
 import type { AuthEmailSender } from "./auth/email";
 import { decryptOpenAiKey, encryptOpenAiKey } from "./utils/crypto";
 import { generateUuid } from "./utils/uuid";
@@ -191,6 +195,16 @@ const stripHtml = (html: string) =>
 
 class RequestBodyTooLargeError extends Error {}
 class RequestBodyInvalidJsonError extends Error {}
+
+// Apply the site's origin policy to browser email flows even before a session
+// cookie exists. Provider callbacks have their own state and origin checks.
+const EMAIL_AUTH_PATHS = new Set([
+  "/api/auth/sign-in/email",
+  "/api/auth/sign-up/email",
+  "/api/auth/send-verification-email",
+  "/api/auth/request-password-reset",
+  "/api/auth/reset-password",
+]);
 
 const REQUEST_BODY_LIMITS = {
   audioPractice: 24 * 1024 * 1024,
@@ -959,6 +973,15 @@ export const createApiApp = ({
         },
         503,
       );
+    if (c.req.method === "POST" && EMAIL_AUTH_PATHS.has(c.req.path)) {
+      const origin = c.req.header("Origin");
+      if (!origin || !applicationOrigins(env).includes(origin)) {
+        return c.json(
+          { code: "INVALID_ORIGIN", message: "Request origin is not allowed." },
+          403,
+        );
+      }
+    }
     if (
       !sendAuthEmail &&
       [

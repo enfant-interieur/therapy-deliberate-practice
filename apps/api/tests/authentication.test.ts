@@ -22,7 +22,13 @@ import {
 import { hashPassword, verifyPassword } from "../src/auth/password";
 import type { ApiDatabase } from "../src/db/types";
 import type { AuthEmail } from "../src/auth/email";
-import { createAuthTestEnv, createManagedSession } from "./authFixture";
+import { siteBindings } from "../../worker/src/hostedOrigin";
+import { resolveEnv } from "../src/env";
+import {
+  authTestBindings,
+  createAuthTestEnv,
+  createManagedSession,
+} from "./authFixture";
 import { prepareMigration } from "../../../scripts/auth/prepare-migration.mjs";
 
 function harness(
@@ -76,7 +82,7 @@ function harness(
     assert.ok(match);
     return new URL(match[0]);
   };
-  return { sqlite, db, env, messages, app, call, emailURL };
+  return { sqlite, db, env, messages, app, call, emailURL, storage };
 }
 const password = "a unique synthetic passphrase";
 const signupBody = {
@@ -90,6 +96,91 @@ const cookieFrom = (response: Response) =>
     .getSetCookie()
     .map((cookie) => cookie.split(";")[0])
     .join("; ");
+
+test("a verified legacy learner can sign in on both sites with private cookies and local reset links", async () => {
+  const old = "https://therapy-deliberate-practice.com";
+  const site = "https://quotitherapy.com";
+  const h = harness();
+  try {
+    const onSite = (origin: string) => {
+      const env = resolveEnv(
+        siteBindings(new URL(origin), {
+          ...authTestBindings,
+          ENV: "production",
+          AUTH_BASE_URL: old,
+          AUTH_TRUSTED_ORIGINS: "https://www.therapy-deliberate-practice.com",
+        }),
+      );
+      const app = createApiApp({
+        db: h.db,
+        env,
+        tts: { storage: h.storage },
+        sendAuthEmail: async (message) => {
+          h.messages.push(message);
+        },
+      });
+      const post = (path: string, body: unknown, requestOrigin = origin) =>
+        app.request(origin + "/api/auth/" + path, {
+          method: "POST",
+          headers: {
+            Origin: requestOrigin,
+            "CF-Connecting-IP": "192.0.2.51",
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(body),
+        });
+      return { app, post };
+    };
+    const legacy = onSite(old);
+    const signup = await legacy.post("sign-up/email", {
+      ...signupBody,
+      callbackURL: old + "/login?verified=1",
+    });
+    assert.equal(signup.status, 200);
+    assert.equal(h.emailURL().origin, old);
+    assert.equal((await legacy.app.request(h.emailURL().href)).status, 302);
+    const ids = new Set<string>();
+    for (const origin of [site, old]) {
+      const { app, post } = onSite(origin);
+      const login = await post("sign-in/email", {
+        email: signupBody.email,
+        password,
+      });
+      assert.equal(login.status, 200);
+      const cookie = login.headers.getSetCookie()[0];
+      assert.match(cookie, /; Secure/i);
+      assert.match(cookie, /; HttpOnly/i);
+      assert.doesNotMatch(cookie, /; Domain=/i);
+      const me = await app.request(origin + "/api/auth/get-session", {
+        headers: { Cookie: cookieFrom(login) },
+      });
+      assert.equal(me.status, 200);
+      const { user } = await me.json();
+      assert.ok(user.id);
+      ids.add(user.id);
+      const reset = {
+        email: signupBody.email,
+        redirectTo: origin + "/reset-password",
+      };
+      assert.equal((await post("request-password-reset", reset)).status, 200);
+      assert.equal(h.emailURL().origin, origin);
+      const redirect = await app.request(h.emailURL().href);
+      assert.equal(redirect.status, 302);
+      assert.equal(new URL(redirect.headers.get("location")!).origin, origin);
+      const sent = h.messages.length;
+      const crossSite = await post(
+        "request-password-reset",
+        reset,
+        origin === old ? site : old,
+      );
+      assert.equal(crossSite.status, 403);
+      assert.equal(h.messages.length, sent);
+    }
+    assert.equal(ids.size, 1);
+  } finally {
+    h.sqlite.close();
+  }
+});
 
 test("complete verified-email signup, uniform duplicates/resend/reset, password reset and session revocation", async () => {
   const h = harness();

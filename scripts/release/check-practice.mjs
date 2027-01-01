@@ -111,7 +111,11 @@ try {
   const second = await createManagedSession(app, env, "local-second");
   const headers = user.headers;
   const api = async (path, init = {}, expected = 200) => {
-    const r = await fetch(origin + path, { headers, ...init });
+    // An intentional 403 can close a connection before the Worker reads a
+    // rejected request body. Do not reuse that socket for the next learner.
+    const requestHeaders = new Headers(init.headers ?? headers);
+    requestHeaders.set("Connection", "close");
+    const r = await fetch(origin + path, { ...init, headers: requestHeaders });
     if (r.status !== expected)
       throw new Error(path + " got " + r.status + " expected " + expected);
     return r.json();
