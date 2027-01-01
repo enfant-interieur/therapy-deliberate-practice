@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Icon } from "../quoti/Icon";
 import type {
   ScoreTrendPoint,
   DifficultyMixEntry,
@@ -50,6 +51,13 @@ export function WeeklyScores({
   const checked =
     scores.find((p) => p.start === selection) ?? scores[scores.length - 1];
   const current = scores.find((p) => p.start === hover) ?? checked;
+  const index = scores.indexOf(checked);
+  const step = (offset: number) => {
+    const week = scores[index + offset];
+    if (!week) return;
+    setHover(undefined);
+    setSelection(week.start);
+  };
   return (
     <div className="progress-trend">
       <div className="trend-caption" aria-hidden="true">
@@ -141,6 +149,32 @@ export function WeeklyScores({
         <span>{scores[0].date}</span>
         {points.length > 1 && <span>{scores[scores.length - 1].date}</span>}
       </div>
+      {scores.length > 1 && (
+        <div className="trend-stepper">
+          <button
+            type="button"
+            aria-label={t("insights.previousWeek")}
+            aria-disabled={!index}
+            onClick={() => step(-1)}
+          >
+            <Icon name="arrow" size={18} />
+          </button>
+          <span role="status" aria-atomic="true">
+            {t("insights.weekOf", { index: index + 1, total: scores.length })}
+            <span className="sr-only">
+              {[checked.date, checked.score, checked.attempts].join(", ")}
+            </span>
+          </span>
+          <button
+            type="button"
+            aria-label={t("insights.nextWeek")}
+            aria-disabled={index === scores.length - 1}
+            onClick={() => step(1)}
+          >
+            <Icon name="arrow" size={18} />
+          </button>
+        </div>
+      )}
       <small>{t("insights.weekHint")}</small>
     </div>
   );

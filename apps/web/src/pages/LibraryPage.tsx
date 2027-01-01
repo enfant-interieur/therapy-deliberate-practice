@@ -177,24 +177,16 @@ export const LibraryPage = ({
   };
   return (
     <>
-      <section className="qt-hero">
-        <div className="qt-frame">
-          <div className="qt-hero-copy">
-            <p className="studio-eyebrow">
-              <Icon name="spark" size={17} />
-              {t("studio.library.kicker")}
-            </p>
-            <h1>
-              {t("studio.library.title")}{" "}
-              <em>{t("studio.library.emphasis")}</em>
+      <section className="qt-frame conversation" aria-labelledby="room-title">
+        <div className="conversation-top">
+          <div className="conversation-title">
+            <h1 id="room-title">
+              <span>{t("studio.library.title")}</span>{" "}
+              {t("studio.library.emphasis")}
             </h1>
-            <p className="qt-intro">{t("studio.library.body")}</p>
-            <StudioArtwork
-              scene="room"
-              priority
-              className="studio-library-art"
-              sizes="(max-width: 730px) 122vw, 80vw"
-            />
+            <p>{t("studio.library.body")}</p>
+          </div>
+          <div className="conversation-tools">
             <LibrarySearchBar
               ref={inputRef}
               query={searchState.q}
@@ -210,6 +202,31 @@ export const LibraryPage = ({
               onFocusInput={() => inputRef.current?.focus()}
               onSubmit={focusResults}
             />
+            <Link
+              to="/today"
+              className="daily-shortcut"
+              aria-label={t("quoti.today")}
+              title={t("quoti.today")}
+            >
+              <Icon name="calendar" size={21} />
+            </Link>
+          </div>
+        </div>
+        <div className="conversation-scene">
+          <StudioArtwork
+            scene="room"
+            priority
+            className="studio-library-art"
+            sizes="(max-width: 680px) 92vw, (max-width: 1040px) 45vw, (max-width: 1440px) 39vw, 600px"
+          />
+          <div className="conversation-prompt">
+            <p className="conversation-timing">
+              <Icon name="clock" size={17} />
+              {t("room.response")}
+            </p>
+            <blockquote>
+              {t("room.quote", { line: t("sample.cue") })}
+            </blockquote>
             <div className="qt-shortcuts">
               <GuidedSample
                 tasks={isError ? [] : data}
@@ -224,31 +241,31 @@ export const LibraryPage = ({
                 <span className="qt-wide-label">{t("rehearsal3d.entry")}</span>
                 <span className="qt-short-label">{t("quoti.threeShort")}</span>
               </Link>
-              <Link to="/today">
-                <Icon name="calendar" size={17} />
-                {t("quoti.today")}
-              </Link>
             </div>
           </div>
         </div>
       </section>
       <div className="qt-frame qt-library">
-        {paths.length > 0 && (
-          <section className="qt-path-preview">
-            <div className="qt-section-heading">
-              <h2>{t("quoti.paths")}</h2>
-              <Link to="/paths">
-                {t("quoti.allPaths")} <Icon name="arrow" size={17} />
-              </Link>
-            </div>
-            <PathLinks preview paths={paths.slice(0, 3)} />
-          </section>
+        {browsing && (
+          <div className="room-choices">
+            <PracticeStart
+              tasks={isSearchPending || isError ? [] : data}
+              browsing={browsing}
+              libraryReturnTo={libraryReturnTo}
+            />
+            {paths.length > 0 && (
+              <section className="qt-path-preview">
+                <div className="qt-section-heading">
+                  <h2>{t("quoti.paths")}</h2>
+                  <Link to="/paths">
+                    {t("quoti.allPaths")} <Icon name="arrow" size={17} />
+                  </Link>
+                </div>
+                <PathLinks preview paths={paths.slice(0, 3)} />
+              </section>
+            )}
+          </div>
         )}
-        <PracticeStart
-          tasks={isSearchPending || isError ? [] : data}
-          browsing={browsing}
-          libraryReturnTo={libraryReturnTo}
-        />
         <section className="qt-catalogue" aria-labelledby="catalogue-heading">
           <div className="qt-section-heading">
             <h2 id="catalogue-heading" tabIndex={-1} ref={resultsRef}>

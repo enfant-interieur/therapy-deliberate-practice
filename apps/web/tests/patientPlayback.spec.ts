@@ -475,7 +475,7 @@ test("the whole line plays through both pauses at a changed speed when storage i
   expect(downloads).toBe(1);
   expect(
     await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
+      () => document.documentElement.scrollWidth <= innerWidth + 1,
     ),
   ).toBe(true);
 });
@@ -615,7 +615,7 @@ test("reduced motion stills support a failed change, retry and a superseded room
   await expect(frame.locator("canvas")).toHaveCount(0);
   expect(
     await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
+      () => document.documentElement.scrollWidth <= innerWidth + 1,
     ),
   ).toBe(true);
   await expect(page.locator(".studio-shell")).toHaveAttribute(

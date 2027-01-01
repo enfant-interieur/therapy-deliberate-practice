@@ -29,17 +29,23 @@
   position: relative;
   isolation: isolate;
   padding: clamp(1.35rem, 4.5vw, 3rem);
-  border: 1px solid #f3d4d5;
+  border: 1px solid var(--studio-line);
   border-radius: 1.8rem;
-  color: #2d2132;
-  background: linear-gradient(120deg, #fff5e9 0%, #f8e9ea 51%, #decde6 100%);
+  color: var(--studio-paper);
+  background: linear-gradient(
+    115deg,
+    var(--studio-surface),
+    var(--qt-tint-bg) 53%,
+    var(--studio-raised)
+  );
   box-shadow: var(--qt-shadow);
 }
 
 .credit-hero h1 {
   font-family: var(--qt-display);
-  font-size: clamp(2.45rem, 7vw, 4.2rem);
-  line-height: 0.96;
+  font-size: clamp(2.1rem, 5.4vw, 3.7rem);
+  line-height: 1.1;
+  font-weight: 740;
   letter-spacing: -0.022em;
   margin: 0 0 0.85rem;
 }
@@ -49,7 +55,7 @@
   z-index: 1;
 }
 .credit-hero-copy > p:first-of-type {
-  color: #59475e;
+  color: var(--studio-secondary-text);
   max-width: 34ch;
 }
 .credit-hero-art {
@@ -66,7 +72,7 @@
   background: repeating-radial-gradient(
     ellipse at center,
     transparent 0 42px,
-    #fff4ec70 44px 45px,
+    color-mix(in srgb, var(--studio-accent) 9%, transparent) 44px 45px,
     transparent 47px 54px
   );
   -webkit-mask-image: radial-gradient(
@@ -90,7 +96,7 @@
   font-variant-numeric: tabular-nums;
 }
 .credit-balance span {
-  color: #5c4862;
+  color: var(--studio-muted);
   font-size: 0.9rem;
 }
 
@@ -104,7 +110,7 @@
       var(--counter-gap)
   );
   display: inline-block;
-  filter: drop-shadow(0 12px 13px #593f4938);
+  filter: drop-shadow(0 12px 13px #123e3b2b);
 }
 
 .credit-counter-stack img {
@@ -457,7 +463,7 @@
 .credit-coverage summary,
 .credit-refresh {
   font-weight: 650;
-  color: #553078;
+  color: var(--studio-accent-hover);
   cursor: pointer;
   padding-block: 0.65rem;
   min-height: 44px;
@@ -468,5 +474,5 @@
   text-decoration: underline;
 }
 .credit-hero-copy :focus-visible {
-  outline-color: #553078;
+  outline-color: var(--studio-accent-hover);
 }

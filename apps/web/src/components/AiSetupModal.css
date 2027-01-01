@@ -13,7 +13,7 @@
   box-shadow: 0 22px 72px #10091c47;
 }
 .ai-setup-dialog::backdrop {
-  background: #150e23c9;
+  background: #091f21c9;
   backdrop-filter: blur(5px);
 }
 .ai-setup-dialog .ai-setup-art {
@@ -25,8 +25,8 @@
   background: radial-gradient(
     ellipse at 62% 85%,
     #e6a58b,
-    #5e4e7d 66%,
-    #2e2945
+    #38655c 66%,
+    #153e38
   );
 }
 .ai-setup-art picture,
@@ -163,13 +163,13 @@ button.ai-setup-path:hover:not(:disabled) {
 .ai-setup-path--primary {
   border-color: #ffd4c2;
   background: linear-gradient(135deg, #ffe1cf 0%, #f8bda9 100%);
-  color: #2b1e32;
+  color: #25342f;
 }
 button.ai-setup-path--primary:hover:not(:disabled) {
   background: #ffcfb9;
 }
 .ai-setup-path--primary span {
-  color: #503343;
+  color: #52352c;
 }
 .ai-setup-path--unavailable {
   background: var(--qt-tint-bg);

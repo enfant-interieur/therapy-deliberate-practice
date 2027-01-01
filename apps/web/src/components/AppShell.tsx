@@ -2,6 +2,7 @@ import { Portrait } from "./quoti/Portrait";
 import { AccountMenu } from "./quoti/AccountMenu";
 import { useTheme } from "../hooks/useTheme";
 import { Wordmark, FamilyMenu, ThemeControl } from "./quoti/Identity";
+import { PracticeRail } from "./quoti/PracticeRail";
 import { Icon } from "./quoti/Icon";
 import { useEnvironment } from "./patient-avatar/environments";
 import {
@@ -116,6 +117,13 @@ export const AppShell = () => {
   const theme = useTheme();
   const compact = useMediaQuery("(max-width: 610px)");
   const isMobile = useMediaQuery("(max-width: 1040px)");
+  // Keep the wide stage in the player, practice, games and admin tools.
+  const rail =
+    !isMobile &&
+    !isAppShellHidden &&
+    !/^\/(?:admin|practice|minigames|rehearsal)(?:\/|$)/.test(
+      location.pathname,
+    );
 
   const handleLanguageChange = (event: ChangeEvent<HTMLSelectElement>) => {
     void i18n.changeLanguage(event.target.value);
@@ -215,6 +223,8 @@ export const AppShell = () => {
 
   const navItems = [
     { key: "library", label: t("appShell.nav.library"), to: "/", exact: true },
+    { key: "today", label: t("quoti.today"), to: "/today" },
+    { key: "rehearsal", label: t("room.rehearsal"), to: "/rehearsal" },
     { key: "paths", label: t("quoti.paths"), to: "/paths" },
     { key: "plan", label: t("quoti.plan"), to: "/plan" },
     ...(isAdmin
@@ -232,6 +242,7 @@ export const AppShell = () => {
   return (
     <div
       className="studio-shell min-h-screen"
+      data-workspace={rail ? "rail" : undefined}
       data-scene={scene?.match ? scene.id : undefined}
     >
       <a className="studio-skip" href="#studio-main">
@@ -249,49 +260,57 @@ export const AppShell = () => {
           onComplete={completeAiSetup}
         />
       )}
+      {rail && <PracticeRail admin={isAdmin} signedIn={isAuthenticated} />}
       {!isAppShellHidden && (
         <header className="studio-header sticky top-0 z-20">
           <div className="qt-frame qt-top">
-            <Wordmark />
-            <nav className="qt-navigation" aria-label={t("studio.navigation")}>
+            {rail ? <FamilyMenu /> : <Wordmark />}
+            <nav
+              className="qt-navigation"
+              aria-label={t(rail ? "room.tools" : "studio.navigation")}
+            >
               {!isMobile && (
                 <>
-                  <NavLink to="/" className={linkClass} end>
-                    {t("appShell.nav.library")}
-                  </NavLink>
-                  <NavLink to="/paths" className={linkClass}>
-                    {t("quoti.paths")}
-                  </NavLink>
-                  {isAdmin && (
-                    <NavLink to="/admin" className={linkClass}>
-                      {t("appShell.nav.admin")}
-                    </NavLink>
+                  {!rail && (
+                    <>
+                      <NavLink to="/" className={linkClass} end>
+                        {t("appShell.nav.library")}
+                      </NavLink>
+                      <NavLink to="/paths" className={linkClass}>
+                        {t("quoti.paths")}
+                      </NavLink>
+                      {isAdmin && (
+                        <NavLink to="/admin" className={linkClass}>
+                          {t("appShell.nav.admin")}
+                        </NavLink>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => navigate("/minigames")}
+                        className={linkClass}
+                      >
+                        {t("appShell.nav.minigames")}
+                      </button>
+                      <FamilyMenu />
+                      <span className="qt-nav-spacer" />
+                      <Tooltip label={t("leaderboard.tooltip")}>
+                        <NavLink
+                          to="/leaderboard"
+                          className="qt-icon-button"
+                          aria-label={t("leaderboard.tooltip")}
+                        >
+                          <Icon name="award" />
+                        </NavLink>
+                      </Tooltip>
+                      <NavLink
+                        to="/help"
+                        className="qt-icon-button"
+                        aria-label={t("appShell.nav.help")}
+                      >
+                        <Icon name="help" />
+                      </NavLink>
+                    </>
                   )}
-                  <button
-                    type="button"
-                    onClick={() => navigate("/minigames")}
-                    className={linkClass}
-                  >
-                    {t("appShell.nav.minigames")}
-                  </button>
-                  <FamilyMenu />
-                  <span className="qt-nav-spacer" />
-                  <Tooltip label={t("leaderboard.tooltip")}>
-                    <NavLink
-                      to="/leaderboard"
-                      className="qt-icon-button"
-                      aria-label={t("leaderboard.tooltip")}
-                    >
-                      <Icon name="award" />
-                    </NavLink>
-                  </Tooltip>
-                  <NavLink
-                    to="/help"
-                    className="qt-icon-button"
-                    aria-label={t("appShell.nav.help")}
-                  >
-                    <Icon name="help" />
-                  </NavLink>
                   <label className="qt-locale">
                     <span className="sr-only">
                       {t("appShell.language.label")}
@@ -319,14 +338,16 @@ export const AppShell = () => {
                 </>
               )}
               {!compact && <ThemeControl {...theme} />}
-              <NavLink
-                to="/plan"
-                className="qt-plan-link"
-                aria-label={t("quoti.plan")}
-              >
-                <Icon name="bookmark" size={18} />
-                <span>{t("quoti.plan")}</span>
-              </NavLink>
+              {!rail && (
+                <NavLink
+                  to="/plan"
+                  className="qt-plan-link"
+                  aria-label={t("quoti.plan")}
+                >
+                  <Icon name="bookmark" size={18} />
+                  <span>{t("quoti.plan")}</span>
+                </NavLink>
+              )}
               {isAuthenticated &&
                 settingsData?.studioCreditsAvailable &&
                 settingsData.aiMode === STUDIO_CREDITS_MODE && (
@@ -361,6 +382,7 @@ export const AppShell = () => {
             </nav>
           </div>
           {isAuthenticated &&
+            !rail &&
             ["/history", "/settings", "/profile", "/credits"].includes(
               location.pathname,
             ) && (

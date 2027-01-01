@@ -790,7 +790,10 @@ export const SettingsPage = () => {
               ) : null}
             </div>
             <button
-              className="text-left text-xs font-semibold text-teal-200 underline decoration-dashed"
+              className="min-h-[44px] text-left text-sm font-semibold text-teal-200 underline decoration-dashed underline-offset-4"
+              type="button"
+              aria-expanded={showAdvanced}
+              aria-controls={showAdvanced ? "local-url-overrides" : undefined}
               onClick={() => setShowAdvanced((value) => !value)}
             >
               {showAdvanced
@@ -803,12 +806,19 @@ export const SettingsPage = () => {
               </p>
             ) : null}
             {showAdvanced ? (
-              <div className="grid gap-4 md:grid-cols-2">
+              <div
+                id="local-url-overrides"
+                className="grid gap-4 md:grid-cols-2"
+              >
                 <div className="space-y-3">
-                  <label className="text-sm font-semibold">
+                  <label
+                    className="text-sm font-semibold"
+                    htmlFor="local-llm-override"
+                  >
                     {t("settings.localAiBase.overrideLlmLabel")}
                   </label>
                   <input
+                    id="local-llm-override"
                     className="w-full rounded-2xl border border-white/10 bg-slate-950/40 px-4 py-2 text-sm text-slate-100"
                     value={localLlmUrl}
                     onChange={(event) =>
@@ -823,10 +833,14 @@ export const SettingsPage = () => {
                   </p>
                 </div>
                 <div className="space-y-3">
-                  <label className="text-sm font-semibold">
+                  <label
+                    className="text-sm font-semibold"
+                    htmlFor="local-stt-override"
+                  >
                     {t("settings.localAiBase.overrideSttLabel")}
                   </label>
                   <input
+                    id="local-stt-override"
                     className="w-full rounded-2xl border border-white/10 bg-slate-950/40 px-4 py-2 text-sm text-slate-100"
                     value={localSttUrl}
                     onChange={(event) =>

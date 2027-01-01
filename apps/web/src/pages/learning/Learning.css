@@ -359,6 +359,16 @@
   flex: 1;
   min-width: 0;
 }
+.row-copy :is(h2, h3) > a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+.row-copy :is(h2, h3) > a:is(:hover, :focus-visible) {
+  color: var(--studio-accent);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
 .row-copy :is(h2, h3) {
   font-size: clamp(1.34rem, 1.98vw, 1.58rem);
   letter-spacing: -0.025em;

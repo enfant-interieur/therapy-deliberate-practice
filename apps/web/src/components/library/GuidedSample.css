@@ -15,7 +15,7 @@
   line-height: 1.5;
 }
 .guided-sample::backdrop {
-  background: #100b1dd1;
+  background: #081e20cf;
   backdrop-filter: blur(5px);
 }
 .guided-sample :is(header, footer) {

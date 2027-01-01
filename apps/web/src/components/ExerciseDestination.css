@@ -29,7 +29,7 @@
 .exercise-destination a {
   text-decoration: underline;
   text-underline-offset: 0.2em;
-  text-decoration-color: #ab94bd;
+  text-decoration-color: var(--studio-control-edge);
 }
 .exercise-destination a::after {
   content: "";
@@ -84,8 +84,8 @@
   font-weight: 690;
 }
 .account-progress [aria-current] span {
-  background: #4b345f;
-  color: white;
+  background: var(--studio-action);
+  color: var(--studio-canvas);
 }
 .account-progress .done span {
   background: #dcece3;

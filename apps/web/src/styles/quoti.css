@@ -1,20 +1,13 @@
 @font-face {
-  font-family: Inter;
-  src: url("/quoti/fonts/inter-normal.woff2") format("woff2");
+  font-family: Manrope;
+  src: url("/quoti/fonts/manrope.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: Fraunces;
+  src: url("/quoti/fonts/fraunces.woff2") format("woff2");
   font-weight: 100 900;
-  font-display: swap;
-}
-@font-face {
-  font-family: Newsreader;
-  src: url("/quoti/fonts/newsreader-normal.woff2") format("woff2");
-  font-weight: 200 800;
-  font-display: swap;
-}
-@font-face {
-  font-family: Newsreader;
-  src: url("/quoti/fonts/newsreader-italic.woff2") format("woff2");
-  font-style: italic;
-  font-weight: 200 800;
   font-display: swap;
 }
 @font-face {
@@ -27,46 +20,51 @@
 /* The same palette feeds Tailwind utilities and the studio's semantic tokens. */
 :root {
   color-scheme: light;
-  --qt-display: Newsreader, Georgia, serif;
-  --qt-paper: 253 251 248;
-  --qt-card: 255 254 253;
-  --qt-ink: 42 32 60;
-  --qt-text: 67 60 80;
-  --qt-muted: 89 80 101;
-  --qt-primary: 103 65 153;
-  --qt-plum: 84 49 126;
-  --qt-tint: 242 238 249;
-  --qt-soft: 238 228 250;
-  --qt-edge: 230 224 230;
-  --qt-control: 133 121 147;
-  --qt-warm: 143 70 26;
+  --qt-display: Manrope, system-ui, sans-serif;
+  --therapy-quote: Fraunces, Georgia, serif;
+  --qt-paper: 250 249 244;
+  --qt-card: 255 255 252;
+  --qt-ink: 23 51 49;
+  --qt-text: 52 75 71;
+  --qt-muted: 77 99 96;
+  --qt-primary: 13 98 90;
+  --qt-deep: 7 72 67;
+  --qt-tint: 230 241 234;
+  --qt-soft: 218 234 225;
+  --qt-edge: 216 225 218;
+  --qt-control: 107 130 126;
+  --qt-warm: 151 65 31;
   --qt-warning: 127 67 4;
   --qt-danger: 150 24 57;
   --qt-success: 18 98 73;
   --qt-info: 35 78 133;
-  --qt-shadow: 0 12px 40px #42255914, 0 2px 8px #42255908;
+  --qt-shadow: 0 14px 40px #17373312, 0 2px 8px #17373308;
   --qt-page-width: min(90%, 80rem);
+  --therapy-peach: #f8ebd8;
+  --therapy-warm: #923f22;
 }
 :root[data-theme="night"],
 .qt-night-surface {
   color-scheme: dark;
-  --qt-paper: 27 22 38;
-  --qt-card: 40 32 52;
-  --qt-ink: 248 237 255;
-  --qt-text: 224 216 238;
-  --qt-muted: 194 182 208;
-  --qt-primary: 214 170 248;
-  --qt-plum: 239 200 255;
-  --qt-tint: 48 38 63;
-  --qt-soft: 66 48 87;
-  --qt-edge: 73 61 86;
-  --qt-control: 153 138 177;
+  --qt-paper: 13 33 34;
+  --qt-card: 22 48 48;
+  --qt-ink: 249 246 234;
+  --qt-text: 223 234 226;
+  --qt-muted: 180 204 197;
+  --qt-primary: 144 224 201;
+  --qt-deep: 195 248 231;
+  --qt-tint: 28 61 59;
+  --qt-soft: 42 78 74;
+  --qt-edge: 54 84 81;
+  --qt-control: 121 160 154;
   --qt-warm: 255 198 152;
   --qt-warning: 253 223 161;
   --qt-danger: 255 183 200;
   --qt-success: 160 236 193;
   --qt-info: 180 222 255;
-  --qt-shadow: 0 12px 40px #07051066;
+  --qt-shadow: 0 12px 40px #071b1f60;
+  --therapy-peach: #3d3027;
+  --therapy-warm: #ffc49d;
 }
 :root,
 .qt-night-surface {
@@ -77,7 +75,7 @@
   --studio-line: rgb(var(--qt-edge));
   --studio-control-edge: rgb(var(--qt-control));
   --studio-accent: rgb(var(--qt-primary));
-  --studio-accent-hover: rgb(var(--qt-plum));
+  --studio-accent-hover: rgb(var(--qt-deep));
   --studio-action: var(--studio-accent);
   --studio-action-hover: var(--studio-accent-hover);
   --studio-secondary-text: rgb(var(--qt-text));
@@ -165,6 +163,7 @@ body {
 }
 .studio-primary,
 .studio-secondary {
+  border-radius: 0.84rem;
   text-align: center;
   line-height: 1.42;
 }
@@ -229,7 +228,7 @@ body {
 .studio-brand {
   font:
     700 clamp(1.5rem, 2.06vw, 1.89rem)/1.2 Space,
-    Inter,
+    Manrope,
     sans-serif;
   letter-spacing: -0.053em;
   white-space: nowrap;
@@ -576,10 +575,10 @@ body {
     gap: 0.14rem;
   }
 }
-@container (max-width: 25rem) {
+@container (max-width: 29rem) {
   .qt-top .studio-brand {
     font-size: clamp(1rem, 4.8vw, 1.15rem);
-    line-height: 1;
+    line-height: 1.1;
     letter-spacing: -0.04em;
   }
   .qt-top .studio-brand > span {

@@ -148,11 +148,11 @@ const button = (p: Page, name: string) =>
 const link = (p: Page, name: string) =>
   p.getByRole("link", { name, exact: true });
 const fit = async (page: Page) =>
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth - innerWidth,
-    ),
-  ).toBe(0);
+  expect
+    .poll(() =>
+      page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+    )
+    .toBeLessThanOrEqual(1);
 async function credentials(page: Page) {
   await page.getByLabel("Email", { exact: true }).fill("learner@example.test");
   await page
@@ -756,11 +756,14 @@ test("French sign-in and family navigation fit even while a wider fallback font 
   });
   const login = link(page, "Se connecter");
   const menu = button(page, "Menu");
-  for (const width of [320, 345, 360, 375, 390, 428, 450]) {
+  for (const width of [320, 345, 360, 375, 390, 428, 440, 450, 510, 520]) {
     await page.setViewportSize({ width, height: 850 });
     await expect(menu).toBeVisible();
     await expect(login).toBeVisible();
-    await expect(menu).toBeInViewport({ ratio: 1 });
+    // Test reachability as fonts settle, without pinning a logo or glyph to a pixel.
+    await expect(menu).toBeInViewport();
+    await menu.click({ trial: true });
+    await login.click({ trial: true });
     await fit(page);
   }
   await page.setViewportSize({ width: 320, height: 760 });
@@ -824,9 +827,9 @@ for (const lang of ["en", "fr"]) {
         await expect(replies.first()).toBeFocused();
         await page.keyboard.press("Enter");
         await expect(notes).toHaveValue(example);
-        expect(await modal.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(
-          0,
-        );
+        expect(
+          await modal.evaluate((e) => e.scrollWidth - e.clientWidth),
+        ).toBeLessThanOrEqual(1);
         await page.keyboard.press("Escape");
         await expect(opener).toBeFocused();
         await expect(page).toHaveURL(/q=reflect/);

@@ -184,6 +184,36 @@
   outline: 2px solid var(--studio-paper);
   outline-offset: 4px;
 }
+.trend-stepper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.86rem;
+  margin-top: 1rem;
+  font-size: 0.86rem;
+  font-weight: 650;
+  text-align: center;
+}
+.trend-stepper button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 0.78rem;
+  background: var(--qt-tint-bg);
+  color: var(--studio-accent);
+}
+.trend-stepper button:first-child svg {
+  transform: rotate(180deg);
+}
+.trend-stepper button[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: default;
+}
+.trend-stepper button[aria-disabled="false"]:hover {
+  background: var(--studio-raised);
+}
 .trend-dates {
   font-size: 0.78rem;
   margin-left: 1.65rem;

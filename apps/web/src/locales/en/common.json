@@ -294,7 +294,8 @@
       "help": "Help",
       "login": "Log in",
       "logout": "Log out",
-      "logoutWithEmail": "Log out ({{email}})"
+      "logoutWithEmail": "Log out ({{email}})",
+      "leaderboard": "Leaderboard"
     },
     "language": {
       "label": "Language",
@@ -410,7 +411,7 @@
     "viewDetails": "View details",
     "startPractice": "Start practice",
     "noResults": "No tasks found. Try a different search.",
-    "mobilePlaceholder": "Skills or situations…",
+    "mobilePlaceholder": "Find an exercise…",
     "layout": "Exercise layout",
     "list": "List",
     "cards": "Cards",
@@ -2499,6 +2500,21 @@
   },
   "insights": {
     "selectWeek": "Choose a practice week",
-    "weekHint": "Select a point to see that week. A dashed line marks a gap between weeks of practice."
+    "weekHint": "Select a point to see that week. A dashed line marks a gap between weeks of practice.",
+    "previousWeek": "Previous practice week",
+    "nextWeek": "Next practice week",
+    "weekOf": "Week {{index}} of {{total}}"
+  },
+  "room": {
+    "practice": "Practice",
+    "personal": "Progress",
+    "daily": "Daily exercise",
+    "rehearsal": "3D room",
+    "tools": "Workspace tools",
+    "context": "A fictional client says",
+    "response": "One minute · No sign-in needed",
+    "sample": "Guided practice",
+    "next": "Your next step",
+    "quote": "“{{line}}”"
   }
 }

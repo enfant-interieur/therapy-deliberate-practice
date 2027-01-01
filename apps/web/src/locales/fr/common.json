@@ -294,7 +294,8 @@
       "help": "Aide",
       "login": "Se connecter",
       "logout": "Se déconnecter",
-      "logoutWithEmail": "Se déconnecter ({{email}})"
+      "logoutWithEmail": "Se déconnecter ({{email}})",
+      "leaderboard": "Classement"
     },
     "language": {
       "label": "Langue",
@@ -356,7 +357,7 @@
     "title": "Bibliothèque d’exercices",
     "subtitle": "Choisissez une tâche de pratique délibérée et affinez les micro-compétences grâce à des retours guidés.",
     "searchLabel": "Rechercher des tâches",
-    "searchPlaceholder": "Compétences, situations, approches…",
+    "searchPlaceholder": "Compétences ou situations…",
     "clearSearch": "Effacer la recherche",
     "languageLabel": "Langue",
     "languageAll": "Toutes les langues",
@@ -410,7 +411,7 @@
     "viewDetails": "Voir les détails",
     "startPractice": "Commencer la pratique",
     "noResults": "Aucune tâche trouvée. Essayez une autre recherche.",
-    "mobilePlaceholder": "Compétences, situations…",
+    "mobilePlaceholder": "Rechercher…",
     "layout": "Présentation des exercices",
     "list": "Liste",
     "cards": "Cartes",
@@ -2499,6 +2500,21 @@
   },
   "insights": {
     "selectWeek": "Choisir une semaine de pratique",
-    "weekHint": "Sélectionnez un point pour voir la semaine. Les pointillés indiquent une interruption entre deux semaines de pratique."
+    "weekHint": "Sélectionnez un point pour voir la semaine. Les pointillés indiquent une interruption entre deux semaines de pratique.",
+    "previousWeek": "Semaine de pratique précédente",
+    "nextWeek": "Semaine de pratique suivante",
+    "weekOf": "Semaine {{index}} sur {{total}}"
+  },
+  "room": {
+    "practice": "Pratiquer",
+    "personal": "Progression",
+    "daily": "Exercice du jour",
+    "rehearsal": "Salle 3D",
+    "tools": "Outils de l’espace",
+    "context": "Une patiente fictive vous dit",
+    "response": "Une minute · Sans inscription",
+    "sample": "Exemple guidé",
+    "next": "Prochaine étape",
+    "quote": "« {{line}} »"
   }
 }

@@ -52,8 +52,8 @@ body {
   margin: 0;
   background: var(--studio-canvas);
   color: var(--studio-paper);
-  font-family: Inter, system-ui, sans-serif;
-  font-weight: 400;
+  font-family: Manrope, system-ui, sans-serif;
+  font-weight: 480;
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
 }
@@ -332,7 +332,7 @@ textarea::placeholder {
   aspect-ratio: 16 / 9;
   border: 1px solid #fcf5ef24;
   border-radius: 1.15rem;
-  background: linear-gradient(145deg, #ece3fb, #c7b9e4 60%, #efbd9e);
+  background: linear-gradient(145deg, #ece1c8, #b1ccbb 60%, #e6b381);
   isolation: isolate;
   pointer-events: none;
 }

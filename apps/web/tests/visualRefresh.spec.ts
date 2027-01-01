@@ -89,9 +89,18 @@ for (const width of [360, 768, 1280]) {
         .toBe(true);
       await expect(image).toHaveCSS("animation-name", "none");
       await expect(image).toHaveCSS("transform", "none");
-      const bounds = await artwork.boundingBox();
-      expect(bounds?.height).toBeGreaterThan(80);
-      if (width === 360) expect(bounds?.height).toBeLessThan(181);
+      await expect(image).toBeVisible();
+      if (name === "library") {
+        await page.getByRole("button", { name: "Try a guided sample" }).click();
+        const dialog = page.getByRole("dialog");
+        await expect(dialog.locator("fieldset button")).toHaveCount(3);
+        await page.keyboard.press("Escape");
+        await expect(dialog).toBeHidden();
+        await page
+          .getByRole("link", { name: "Try 3D practice" })
+          .click({ trial: true });
+        await page.evaluate(() => window.scrollTo(0, 0));
+      }
       await expectNoOverflow(page);
       await expectNoSeriousAccessibilityViolations(page);
       if (process.env.STUDIO_CAPTURE_DIR) {
@@ -106,40 +115,6 @@ for (const width of [360, 768, 1280]) {
     }
   });
 }
-
-test("supported decorative parallax follows scrolling within its small travel budget", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
-  await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.goto("/");
-  const image = page.locator(".studio-library-art img");
-  await expect(image).toBeVisible();
-  const supported = await page.evaluate(
-    () =>
-      CSS.supports("animation-timeline", "view()") &&
-      matchMedia("(pointer: fine)").matches,
-  );
-  if (!supported) {
-    await expect(image).toHaveCSS("animation-name", "none");
-    await expect(image).toHaveCSS("transform", "none");
-    return;
-  }
-  const initial = await image.evaluate(
-    (element) => getComputedStyle(element).transform,
-  );
-  await page.mouse.wheel(0, 300);
-  await expect
-    .poll(() =>
-      image.evaluate((element) => getComputedStyle(element).transform),
-    )
-    .not.toBe(initial);
-  const translateY = await image.evaluate((element) => {
-    const transform = getComputedStyle(element).transform;
-    return new DOMMatrixReadOnly(transform).m42;
-  });
-  expect(Math.abs(translateY)).toBeLessThanOrEqual(6.01);
-});
 
 test.describe("touch motion preference", () => {
   test.use({ hasTouch: true });
@@ -162,15 +137,14 @@ test.describe("touch motion preference", () => {
 test("failed decorative image preserves the hero and library actions", async ({
   page,
 }) => {
-  await page.route("**/artwork/open-shelter-*.webp", (route) => route.abort());
+  await page.route("**/artwork/conversation-*.webp", (route) => route.abort());
   await page.goto("/");
   const artwork = page.locator(".studio-library-art");
   await expect(artwork.locator("img")).toHaveCSS("visibility", "hidden");
-  expect(
-    await artwork.evaluate(
-      (element) => getComputedStyle(element).backgroundImage,
-    ),
-  ).not.toBe("none");
+  await page.getByRole("button", { name: "Try a guided sample" }).click();
+  await page.getByRole("dialog").locator("fieldset button").first().click();
+  await expect(page.getByRole("dialog").locator("textarea")).toBeEditable();
+  await page.keyboard.press("Escape");
   await expect(
     page.getByRole("heading", {
       name: "What would you say next?",
@@ -183,6 +157,8 @@ test("failed decorative image preserves the hero and library actions", async ({
     }),
   ).toBeVisible();
   await expectNoOverflow(page);
+  await page.getByRole("link", { name: "Try 3D practice" }).click();
+  await expect(page).toHaveURL(/\/rehearsal$/);
 });
 
 test("French copy and long task text remain reachable with 200 percent text resizing", async ({

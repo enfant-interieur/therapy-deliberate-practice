@@ -32,6 +32,30 @@
   color-scheme: dark;
   font-variant-numeric: tabular-nums;
 }
+/* iOS may shrink a native menu to a single line despite its minimum height. */
+@media (forced-colors: none) {
+  .listening-speed select {
+    appearance: none;
+    min-width: 4.5rem;
+    height: 44px;
+    padding-inline-end: 1.2rem;
+  }
+  .listening-speed {
+    position: relative;
+  }
+  .listening-speed::after {
+    content: "";
+    width: 0.47rem;
+    height: 0.47rem;
+    position: absolute;
+    right: 0.87rem;
+    top: calc(50% - 0.35rem);
+    transform: rotate(45deg);
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    pointer-events: none;
+  }
+}
 .listening-speed option {
   color: var(--studio-paper);
   background: var(--studio-raised);

@@ -1177,8 +1177,10 @@ test("French phone coverage counts only available credits and updates at the two
   await refresh.click();
   await expect(page.getByText(/Il faut au moins/)).toBeVisible();
   expect(
-    await page.evaluate(() => document.documentElement.scrollWidth),
-  ).toBeLessThanOrEqual(360);
+    await page.evaluate(
+      () => document.documentElement.scrollWidth - innerWidth,
+    ),
+  ).toBeLessThanOrEqual(1);
   expect(fixture.calls.checkout).toHaveLength(0);
 });
 

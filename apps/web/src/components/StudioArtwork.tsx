@@ -5,13 +5,13 @@ const images = {
   horizon: { src: "/quoti/art/phone.webp", width: 625, height: 625 },
   rhythm: { src: "/quoti/art/origami.webp", width: 625, height: 625 },
   room: {
-    src: "/artwork/open-shelter-quoti-1600.webp",
-    width: 1600,
-    height: 711,
+    src: "/artwork/conversation-1200.webp",
+    width: 1200,
+    height: 800,
   },
 } as const;
-const roomSizes = [600, 1000, 1600, 1880]
-  .map((width) => `/artwork/open-shelter-quoti-${width}.webp ${width}w`)
+const roomSizes = [540, 840, 1200, 1536]
+  .map((width) => `/artwork/conversation-${width}.webp ${width}w`)
   .join(", ");
 
 type StudioArtworkProps = {

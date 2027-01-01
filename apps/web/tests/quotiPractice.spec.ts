@@ -739,6 +739,35 @@ test("a removed prompt cannot open a paid session or leak prior feedback", async
   await expect(button(page, "Retry this prompt")).toHaveCount(0);
 });
 
+test.describe("touch navigation", () => {
+  test.use({ hasTouch: true, viewport: { width: 320, height: 700 } });
+  test("tapping a wrapped saved exercise opens the intended task without removing it", async ({
+    page,
+  }) => {
+    const plan = await account(page, { saved: ["task-0"] });
+    const title =
+      "Reflect a feeling when a client doubts their ability to make a change";
+    const longTask = { ...tasks[0], title };
+    await page.route("**/api/v1/tasks?*", (route) =>
+      fulfillJson(route, [longTask]),
+    );
+    await page.route("**/api/v1/tasks/task-0*", (route) =>
+      fulfillJson(route, longTask),
+    );
+    await page.goto("/plan");
+    await page
+      .locator("#saved")
+      .getByRole("link", { name: title, exact: true })
+      .tap();
+    await expect(page).toHaveURL(/\/tasks\/task-0(?:\?|$)/);
+    await expect(
+      page.getByRole("heading", { level: 1, name: title }),
+    ).toBeVisible();
+    expect(plan.writes()).toBe(0);
+    expect(plan.current().saved).toEqual(["task-0"]);
+  });
+});
+
 test("bookmarks and paths include published exercises past the first catalogue page", async ({
   page,
 }) => {
@@ -993,11 +1022,19 @@ test("personal progress recovers in place and weekly details work with keyboard 
   await expect(weeks).toHaveCount(12);
   await expect(weeks.last()).toBeChecked();
   await expect(panel.locator("line[stroke-dasharray]")).toHaveCount(1);
+  const earlier = button(page, "Previous practice week");
+  const later = button(page, "Next practice week");
+  await expect(later).toBeDisabled();
+  await earlier.click();
+  await expect(weeks.nth(10)).toBeChecked();
+  await later.click();
+  await expect(weeks.last()).toBeChecked();
   await weeks.last().press("ArrowLeft");
   await expect(weeks.nth(10)).toBeChecked();
   await expect(panel.locator(".trend-caption")).toContainText("3.65 / 4");
   await weeks.first().click();
   await expect(weeks.first()).toBeChecked();
+  await expect(earlier).toBeDisabled();
   await expect(weeks.first()).toHaveAccessibleName(
     /Sep 28, 2026, 2.0 \/ 4, 1 attempt$/,
   );

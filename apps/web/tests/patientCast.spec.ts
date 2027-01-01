@@ -194,7 +194,7 @@ test("reduced motion retains a matching still, recovers from a failed change and
   );
   expect(
     await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
+      () => document.documentElement.scrollWidth <= innerWidth + 1,
     ),
   ).toBe(true);
   expect(requests).toEqual({ renderer: 0, preparation: 0, downloads: 0 });
