@@ -256,8 +256,8 @@ export const App = () => {
   const llmExample = connectionInfo?.endpoints.llm_example ?? `${baseUrl}/v1/responses`;
   const sttExample =
     connectionInfo?.endpoints.stt_example ?? `${baseUrl}/v1/audio/transcriptions`;
-  const settingsUrl = "https://therapy-deliberate-practice.com/settings";
-  const helpUrl = "https://therapy-deliberate-practice.com/help";
+  const settingsUrl = "https://quotitherapy.com/settings";
+  const helpUrl = "https://quotitherapy.com/help";
   const isMac = /(Mac|iPhone|iPad|iPod)/i.test(navigator.userAgent);
 
   const logEvent = useCallback((message: string) => {

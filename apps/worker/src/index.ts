@@ -1,4 +1,5 @@
 import type { MessageBatch } from "@cloudflare/workers-types";
+import { canonicalRedirect, siteBindings } from "./hostedOrigin";
 import { createApiApp } from "../../api/src/app";
 import { createD1Db } from "../../api/src/db/d1";
 import { resolveEnv, type EnvBindings } from "../../api/src/env";
@@ -17,14 +18,8 @@ export type WorkerEnv = CloudflareBindings & EnvBindings;
 export default {
   async fetch(request: Request, env: WorkerEnv, ctx: ExecutionContext) {
     const url = new URL(request.url);
-    // OAuth callbacks and host-only session cookies share one production origin.
-    if (
-      env.ENV === "production" &&
-      url.hostname === "www.therapy-deliberate-practice.com"
-    ) {
-      url.hostname = "therapy-deliberate-practice.com";
-      return Response.redirect(url.href, 308);
-    }
+    const redirect = canonicalRedirect(url, env.ENV);
+    if (redirect) return redirect;
     if (url.pathname.startsWith("/api/")) {
       const queueProducer = env.ADMIN_BATCH_PARSE_QUEUE
         ? {
@@ -40,7 +35,7 @@ export default {
             },
           }
         : undefined;
-      const runtimeEnv = resolveEnv(env);
+      const runtimeEnv = resolveEnv(siteBindings(url, env));
       const app = createApiApp({
         env: runtimeEnv,
         db: createD1Db(env.DB),

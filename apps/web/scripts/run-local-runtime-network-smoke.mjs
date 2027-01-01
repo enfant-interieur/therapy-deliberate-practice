@@ -34,7 +34,7 @@ const receiptPath =
   process.env.LOCAL_RUNTIME_SMOKE_RECEIPT ||
   join(tmpdir(), "therapy-local-runtime-network-smoke.json");
 const deployedAppUrl =
-  process.env.DEPLOYED_APP_URL || "https://therapy-deliberate-practice.com";
+  process.env.DEPLOYED_APP_URL || "https://quotitherapy.com";
 const pairingKey = "network-smoke-" + "7".repeat(64);
 const workingDirectory = mkdtempSync(
   join(tmpdir(), "therapy-local-network-smoke-"),

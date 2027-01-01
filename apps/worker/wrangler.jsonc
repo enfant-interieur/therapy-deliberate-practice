@@ -32,6 +32,10 @@
     "mode": "smart",
   },
   "routes": [
+    { "pattern": "quotitherapy.com", "custom_domain": true, "zone_name": "quotitherapy.com" },
+    { "pattern": "www.quotitherapy.com", "custom_domain": true, "zone_name": "quotitherapy.com" },
+    // Preserve the existing www origin alongside the two legacy Worker routes.
+    { "pattern": "www.therapy-deliberate-practice.com", "custom_domain": true, "zone_name": "therapy-deliberate-practice.com" },
     {
       "pattern": "therapy-deliberate-practice.com/*",
       "zone_name": "therapy-deliberate-practice.com",

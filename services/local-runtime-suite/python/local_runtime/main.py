@@ -176,6 +176,7 @@ def _parse_csv(value: str | None) -> list[str]:
 
 
 DEFAULT_ALLOWED_ORIGINS = [
+    "https://quotitherapy.com",
     "https://therapy-deliberate-practice.com",
     # Tauri 2 serves packaged frontends from these exact production origins.
     # The bearer capability and loopback Host check remain the authorization

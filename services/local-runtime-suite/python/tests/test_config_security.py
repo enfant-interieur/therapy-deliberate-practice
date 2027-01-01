@@ -4,6 +4,7 @@ import json
 import os
 import stat
 
+import pytest
 from conftest import TEST_ACCESS_TOKEN
 
 from local_runtime.core.config import RuntimeConfig
@@ -69,8 +70,8 @@ def test_gateway_rejects_non_loopback_host_and_untrusted_origin(client) -> None:
     assert bad_origin.status_code == 403
 
 
-def test_trusted_browser_origin_and_private_network_preflight(client) -> None:
-    origin = "https://therapy-deliberate-practice.com"
+@pytest.mark.parametrize("origin", ["https://quotitherapy.com", "https://therapy-deliberate-practice.com"])
+def test_trusted_browser_origin_and_private_network_preflight(client, origin: str) -> None:
     response = client.get(
         "/v1/models",
         headers={"Origin": origin, "Authorization": f"Bearer {TEST_ACCESS_TOKEN}"},
