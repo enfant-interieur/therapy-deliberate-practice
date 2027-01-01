@@ -1,4 +1,5 @@
 import { useMediaQuery } from "../../hooks/useMediaQuery";
+import { TherapyIcon } from "../quoti/TherapyIcon";
 import { Icon } from "../quoti/Icon";
 import { forwardRef } from "react";
 import { useTranslation } from "react-i18next";
@@ -25,7 +26,7 @@ export const LibrarySearchBar = forwardRef<HTMLInputElement, SearchProps>(
       >
         <button type="button" onClick={onFocusInput}>
           <span className="sr-only">{t("library.searchLabel")}</span>
-          <Icon name="search" size={22} />
+          <TherapyIcon name="search" size={25} />
         </button>
         <label htmlFor="library-search-input" className="sr-only">
           {t("library.searchLabel")}

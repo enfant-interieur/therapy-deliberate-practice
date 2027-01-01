@@ -142,8 +142,7 @@ test("guests can explore the family, day and night themes and bilingual exercise
   });
   await page.setViewportSize({ width: 1350, height: 900 });
   await page.goto("/");
-  const menu = button(page, "QuotiFamily");
-  await menu.click();
+  const menu = button(page, "Menu");
   const siblings = [
     ["QuotiLearn", "https://quotilearn.com/"],
     ["QuotiPsy", "https://www.quotipsy.com/"],
@@ -162,9 +161,19 @@ test("guests can explore the family, day and night themes and bilingual exercise
     }
   }
   await expectFamily(".qt-family-footer");
-  await expectFamily(".family-popover");
+  await menu.click();
+  const drawer = page.getByRole("dialog", { name: "Menu" });
+  await expect(drawer).toBeVisible();
+  await expect(
+    drawer.getByRole("link", { name: "Library", exact: true }),
+  ).toBeFocused();
+  await expect(drawer.getByRole("link", { name: "3D room" })).toHaveAttribute(
+    "href",
+    "/rehearsal",
+  );
+  await expectFamily(".family-inline");
   const learn = page
-    .locator(".family-popover")
+    .locator(".family-inline")
     .getByRole("link", { name: /QuotiLearn/ });
   await expect(learn).toHaveAttribute("href", "https://quotilearn.com/");
   await learn.focus();

@@ -1,8 +1,8 @@
-import { Portrait } from "./quoti/Portrait";
+import { TherapyIcon } from "./quoti/TherapyIcon";
 import { AccountMenu } from "./quoti/AccountMenu";
 import { useTheme } from "../hooks/useTheme";
-import { Wordmark, FamilyMenu, ThemeControl } from "./quoti/Identity";
-import { PracticeRail } from "./quoti/PracticeRail";
+import { Wordmark, ThemeControl } from "./quoti/Identity";
+import { PracticeNavigation } from "./quoti/PracticeNavigation";
 import { Icon } from "./quoti/Icon";
 import { useEnvironment } from "./patient-avatar/environments";
 import {
@@ -37,13 +37,9 @@ import {
   rememberSetupDismissal,
   wasSetupDismissed,
 } from "../inference/setup";
-import { Tooltip } from "./Tooltip";
-import { Drawer } from "./Drawer";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import { useCreditReturn } from "../credits/useCreditReturn";
 import { safeInternalReturnTo } from "../utils/safeReturnTo";
-
-const linkClass = "qt-nav-link";
 
 export const AppShell = () => {
   const scene = useEnvironment();
@@ -117,13 +113,6 @@ export const AppShell = () => {
   const theme = useTheme();
   const compact = useMediaQuery("(max-width: 610px)");
   const isMobile = useMediaQuery("(max-width: 1040px)");
-  // Keep the wide stage in the player, practice, games and admin tools.
-  const rail =
-    !isMobile &&
-    !isAppShellHidden &&
-    !/^\/(?:admin|practice|minigames|rehearsal)(?:\/|$)/.test(
-      location.pathname,
-    );
 
   const handleLanguageChange = (event: ChangeEvent<HTMLSelectElement>) => {
     void i18n.changeLanguage(event.target.value);
@@ -172,12 +161,6 @@ export const AppShell = () => {
     setIsDrawerOpen(false);
   }, [location.pathname]);
 
-  useEffect(() => {
-    if (!isMobile) {
-      setIsDrawerOpen(false);
-    }
-  }, [isMobile]);
-
   const handleLogout = async () => {
     setLogoutFailed(false);
     try {
@@ -216,33 +199,11 @@ export const AppShell = () => {
     }
   };
 
-  const handleDrawerMinigames = () => {
-    setIsDrawerOpen(false);
-    navigate("/minigames");
-  };
-
-  const navItems = [
-    { key: "library", label: t("appShell.nav.library"), to: "/", exact: true },
-    { key: "today", label: t("quoti.today"), to: "/today" },
-    { key: "rehearsal", label: t("room.rehearsal"), to: "/rehearsal" },
-    { key: "paths", label: t("quoti.paths"), to: "/paths" },
-    { key: "plan", label: t("quoti.plan"), to: "/plan" },
-    ...(isAdmin
-      ? [{ key: "admin", label: t("appShell.nav.admin"), to: "/admin" }]
-      : []),
-    {
-      key: "minigames",
-      label: t("appShell.nav.minigames"),
-      onClick: handleDrawerMinigames,
-    },
-    { key: "leaderboard", label: t("leaderboard.tooltip"), to: "/leaderboard" },
-    { key: "help", label: t("appShell.nav.help"), to: "/help" },
-  ];
+  const showLogin = authChecked && !isAuthenticated && !isAuthPage;
 
   return (
     <div
       className="studio-shell min-h-screen"
-      data-workspace={rail ? "rail" : undefined}
       data-scene={scene?.match ? scene.id : undefined}
     >
       <a className="studio-skip" href="#studio-main">
@@ -260,129 +221,82 @@ export const AppShell = () => {
           onComplete={completeAiSetup}
         />
       )}
-      {rail && <PracticeRail admin={isAdmin} signedIn={isAuthenticated} />}
       {!isAppShellHidden && (
         <header className="studio-header sticky top-0 z-20">
           <div className="qt-frame qt-top">
-            {rail ? <FamilyMenu /> : <Wordmark />}
-            <nav
-              className="qt-navigation"
-              aria-label={t(rail ? "room.tools" : "studio.navigation")}
+            <button
+              type="button"
+              onClick={(event) => {
+                event.currentTarget.focus();
+                setIsDrawerOpen(true);
+              }}
+              className="qt-icon-button menu-trigger"
+              aria-label={t("appShell.nav.menu")}
+              aria-haspopup="dialog"
+              aria-expanded={isDrawerOpen}
+              aria-controls={isDrawerOpen ? "practice-drawer" : undefined}
             >
+              <TherapyIcon name="menu" size={32} />
+            </button>
+            <Wordmark />
+            <nav className="qt-navigation" aria-label={t("room.tools")}>
               {!isMobile && (
-                <>
-                  {!rail && (
-                    <>
-                      <NavLink to="/" className={linkClass} end>
-                        {t("appShell.nav.library")}
-                      </NavLink>
-                      <NavLink to="/paths" className={linkClass}>
-                        {t("quoti.paths")}
-                      </NavLink>
-                      {isAdmin && (
-                        <NavLink to="/admin" className={linkClass}>
-                          {t("appShell.nav.admin")}
-                        </NavLink>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => navigate("/minigames")}
-                        className={linkClass}
-                      >
-                        {t("appShell.nav.minigames")}
-                      </button>
-                      <FamilyMenu />
-                      <span className="qt-nav-spacer" />
-                      <Tooltip label={t("leaderboard.tooltip")}>
-                        <NavLink
-                          to="/leaderboard"
-                          className="qt-icon-button"
-                          aria-label={t("leaderboard.tooltip")}
-                        >
-                          <Icon name="award" />
-                        </NavLink>
-                      </Tooltip>
-                      <NavLink
-                        to="/help"
-                        className="qt-icon-button"
-                        aria-label={t("appShell.nav.help")}
-                      >
-                        <Icon name="help" />
-                      </NavLink>
-                    </>
-                  )}
-                  <label className="qt-locale">
-                    <span className="sr-only">
-                      {t("appShell.language.label")}
-                    </span>
-                    <select
-                      id="language-select"
-                      value={selectedLanguage}
-                      onChange={handleLanguageChange}
+                <label className="qt-locale">
+                  <span className="sr-only">
+                    {t("appShell.language.label")}
+                  </span>
+                  <select
+                    id="language-select"
+                    value={selectedLanguage}
+                    onChange={handleLanguageChange}
+                  >
+                    <option
+                      value="en"
+                      aria-label={t("appShell.language.english")}
                     >
-                      <option
-                        value="en"
-                        aria-label={t("appShell.language.english")}
-                      >
-                        {t("quoti.en")}
-                      </option>
-                      <option
-                        value="fr"
-                        aria-label={t("appShell.language.french")}
-                      >
-                        {t("quoti.fr")}
-                      </option>
-                    </select>
-                    <Icon name="chevron" size={13} />
-                  </label>
-                </>
+                      {t("quoti.en")}
+                    </option>
+                    <option
+                      value="fr"
+                      aria-label={t("appShell.language.french")}
+                    >
+                      {t("quoti.fr")}
+                    </option>
+                  </select>
+                  <Icon name="chevron" size={13} />
+                </label>
               )}
               {!compact && <ThemeControl {...theme} />}
-              {!rail && (
-                <NavLink
-                  to="/plan"
-                  className="qt-plan-link"
-                  aria-label={t("quoti.plan")}
-                >
-                  <Icon name="bookmark" size={18} />
-                  <span>{t("quoti.plan")}</span>
-                </NavLink>
-              )}
+              <NavLink
+                to="/plan"
+                className="qt-plan-link"
+                aria-label={t("quoti.plan")}
+              >
+                <TherapyIcon name="plan" size={24} />
+                <span>{t("quoti.plan")}</span>
+              </NavLink>
               {isAuthenticated &&
                 settingsData?.studioCreditsAvailable &&
                 settingsData.aiMode === STUDIO_CREDITS_MODE && (
                   <CreditBalanceLink />
                 )}
-              {authChecked && !isAuthenticated && !isAuthPage && (
+              {showLogin && (
                 <NavLink to="/login" className="qt-login">
                   {t("appShell.nav.login")}
                 </NavLink>
               )}
-              {isMobile ? (
-                <button
-                  type="button"
-                  onClick={() => setIsDrawerOpen(true)}
-                  className="qt-icon-button qt-mobile-menu"
-                  aria-label={t("appShell.nav.menu")}
-                >
-                  <Icon name="menu" size={22} />
-                </button>
-              ) : (
-                authChecked &&
-                isAuthenticated && (
-                  <AccountMenu
-                    key={sessionId}
-                    portrait={profileData?.portrait}
-                    email={email}
-                    displayName={displayName}
-                    logout={() => void handleLogout()}
-                  />
-                )
+              {!isMobile && authChecked && isAuthenticated && (
+                <AccountMenu
+                  key={sessionId}
+                  portrait={profileData?.portrait}
+                  email={email}
+                  displayName={displayName}
+                  logout={() => void handleLogout()}
+                />
               )}
             </nav>
           </div>
           {isAuthenticated &&
-            !rail &&
             ["/history", "/settings", "/profile", "/credits"].includes(
               location.pathname,
             ) && (
@@ -406,126 +320,20 @@ export const AppShell = () => {
             )}
         </header>
       )}
-      <Drawer
-        open={isDrawerOpen}
-        onClose={() => setIsDrawerOpen(false)}
-        ariaLabel={t("appShell.nav.menu")}
-      >
-        <div className="qt-drawer flex flex-col gap-4">
-          <div className="flex items-center justify-between">
-            {isAuthenticated && (
-              <Portrait id={profileData?.portrait} size={36} />
-            )}
-            <h2 className="studio-heading text-2xl">{t("appShell.title")}</h2>
-            {compact && <ThemeControl {...theme} />}
-            <button
-              type="button"
-              className="qt-icon-button"
-              aria-label={t("drawer.close")}
-              onClick={() => setIsDrawerOpen(false)}
-            >
-              <Icon name="close" />
-            </button>
-          </div>
-          <div className="space-y-1">
-            {navItems.map((item) =>
-              item.to ? (
-                <NavLink
-                  key={item.key}
-                  data-dialog-autofocus={item.key === "library" || undefined}
-                  to={item.to}
-                  end={item.exact}
-                  className="flex items-center justify-between rounded-2xl border border-white/5 bg-white/5 px-4 py-3 text-sm font-semibold text-white/80 transition hover:border-white/20 hover:bg-white/10 hover:text-white"
-                  onClick={() => setIsDrawerOpen(false)}
-                >
-                  {item.label}
-                </NavLink>
-              ) : (
-                <button
-                  key={item.key}
-                  type="button"
-                  onClick={item.onClick}
-                  className="flex w-full items-center justify-between rounded-2xl border border-white/5 bg-white/5 px-4 py-3 text-left text-sm font-semibold text-white/80 transition hover:border-white/20 hover:bg-white/10 hover:text-white"
-                >
-                  {item.label}
-                </button>
-              ),
-            )}
-          </div>
-          <div className="mt-auto space-y-4 rounded-3xl border border-white/10 bg-white/5 p-4">
-            <div>
-              <p className="text-xs uppercase tracking-[0.3em] text-slate-400">
-                {t("appShell.language.label")}
-              </p>
-              <select
-                aria-label={t("appShell.language.label")}
-                className="mt-2 w-full rounded-2xl border border-white/10 bg-slate-950/60 px-3 py-2 text-sm text-white"
-                value={selectedLanguage}
-                onChange={handleLanguageChange}
-              >
-                <option value="en">{t("appShell.language.english")}</option>
-                <option value="fr">{t("appShell.language.french")}</option>
-              </select>
-            </div>
-            {authChecked && !isAuthenticated && !isAuthPage && (
-              <NavLink
-                to="/login"
-                className="flex w-full items-center justify-center rounded-full bg-teal-400 px-4 py-2 text-sm font-semibold text-slate-950"
-                onClick={() => setIsDrawerOpen(false)}
-              >
-                {t("appShell.nav.login")}
-              </NavLink>
-            )}
-            {authChecked && isAuthenticated && (
-              <div className="space-y-2">
-                <div>
-                  <p className="text-xs uppercase tracking-[0.2em] text-teal-300">
-                    {t("appShell.nav.profile")}
-                  </p>
-                  <p className="text-sm font-semibold text-white">
-                    {displayName || " "}
-                  </p>
-                  <p className="text-xs text-slate-400">{email ?? " "}</p>
-                </div>
-                <div className="grid gap-2">
-                  <NavLink
-                    to="/profile"
-                    className="rounded-2xl border border-white/10 bg-white/5 px-3 py-2 text-sm font-semibold text-white/80"
-                    onClick={() => setIsDrawerOpen(false)}
-                  >
-                    {t("appShell.nav.profile")}
-                  </NavLink>
-                  <NavLink
-                    to="/settings"
-                    className="rounded-2xl border border-white/10 bg-white/5 px-3 py-2 text-sm font-semibold text-white/80"
-                    onClick={() => setIsDrawerOpen(false)}
-                  >
-                    {t("appShell.nav.settings")}
-                  </NavLink>
-                  <NavLink
-                    to="/history"
-                    className="rounded-2xl border border-white/10 bg-white/5 px-3 py-2 text-sm font-semibold text-white/80"
-                    onClick={() => setIsDrawerOpen(false)}
-                  >
-                    {t("appShell.nav.history")}
-                  </NavLink>
-                  <button
-                    type="button"
-                    className="rounded-2xl border border-white/10 bg-white/5 px-3 py-2 text-left text-sm font-semibold text-white/80"
-                    onClick={() => {
-                      setIsDrawerOpen(false);
-                      void handleLogout();
-                    }}
-                  >
-                    {t("appShell.nav.logout")}
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-          <FamilyMenu inline />
-        </div>
-      </Drawer>
+      {isDrawerOpen && (
+        <PracticeNavigation
+          admin={Boolean(isAdmin)}
+          theme={theme}
+          account={
+            authChecked && isAuthenticated
+              ? { name: displayName, email, portrait: profileData?.portrait }
+              : undefined
+          }
+          showLogin={showLogin}
+          onClose={() => setIsDrawerOpen(false)}
+          onLogout={() => void handleLogout()}
+        />
+      )}
       <main
         id="studio-main"
         tabIndex={-1}

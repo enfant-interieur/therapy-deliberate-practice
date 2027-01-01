@@ -3,7 +3,7 @@ import type { Task } from "@deliberate/shared";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { useAccessibleDialog } from "../../hooks/useAccessibleDialog";
-import { Icon } from "../quoti/Icon";
+import { TherapyIcon } from "../quoti/TherapyIcon";
 import { firstExercise } from "../../utils/firstExercise";
 import "./GuidedSample.css";
 
@@ -26,7 +26,7 @@ export function GuidedSample({
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
       >
-        <Icon name="chat" size={17} />
+        <TherapyIcon name="sample" size={23} />
         <span className="qt-wide-label">{t("sample.open")}</span>
         <span className="qt-short-label">{t("quoti.sampleShort")}</span>
       </button>

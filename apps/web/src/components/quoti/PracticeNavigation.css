@@ -1,0 +1,232 @@
+.therapy-icon {
+  flex: none;
+  overflow: visible;
+  vertical-align: middle;
+}
+:root[data-theme="night"] .therapy-icon {
+  filter: drop-shadow(0 0 0.8px #fff5dcbb);
+}
+@media (forced-colors: active) {
+  .therapy-icon {
+    forced-color-adjust: none;
+    background: #fff8ec;
+    border-radius: 0.5rem;
+  }
+}
+.practice-drawer {
+  color: var(--studio-paper);
+  background: var(--studio-surface);
+  width: min(92vw, 22.5rem);
+  height: 100%;
+  height: 100dvh;
+  max-height: none;
+  max-width: none;
+  position: fixed;
+  inset: 0 auto 0 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-right: 1px solid var(--studio-line);
+  border-radius: 0 1.55rem 1.55rem 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  box-shadow: 0 6px 65px #12142c33;
+}
+.practice-drawer::backdrop {
+  background: #17192f66;
+  backdrop-filter: blur(4px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .practice-drawer[open] {
+    animation: drawer-enter 0.22s cubic-bezier(0.2, 0.8, 0.27, 1);
+  }
+  .practice-drawer[open]::backdrop {
+    animation: drawer-shade 0.18s ease-out;
+  }
+  @keyframes drawer-enter {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(0);
+    }
+  }
+  @keyframes drawer-shade {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+}
+.qt-drawer {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.qt-drawer > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  padding: max(1rem, env(safe-area-inset-top)) 1.1rem 1rem 1.4rem;
+  border-bottom: 1px solid var(--studio-line);
+  background: var(--studio-surface);
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+.qt-drawer .studio-brand-lockup {
+  flex: 0 1 auto;
+  min-width: 0;
+  gap: 0.58rem;
+}
+.qt-drawer .studio-brand-lockup > img {
+  width: 45px;
+  height: 45px;
+}
+.qt-drawer .studio-brand {
+  font-size: 1.31rem;
+  white-space: normal;
+  line-height: 1.06;
+}
+.qt-drawer .studio-brand > span {
+  display: block;
+  margin: 0;
+}
+.qt-drawer .qt-icon-button {
+  background: var(--qt-tint-bg);
+  color: var(--studio-accent-hover);
+}
+.practice-destinations,
+.drawer-account {
+  display: flex;
+  flex-direction: column;
+  padding: 0.85rem 0.92rem;
+  gap: 0.18rem;
+}
+.qt-drawer :is(.practice-destinations, .drawer-account) > :is(a, button) {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.48rem 0.88rem;
+  border-radius: 0.89rem;
+  min-height: 49px;
+  color: var(--studio-paper);
+  font-size: 0.986rem;
+  font-weight: 630;
+  line-height: 1.36;
+  text-align: left;
+  scroll-margin-block-start: 5.4rem;
+}
+.qt-drawer :is(.practice-destinations, .drawer-account) > :is(a, button):hover,
+.qt-drawer .qt-icon-button:hover {
+  background: var(--qt-tint-bg);
+}
+.qt-drawer :is(.practice-destinations, .drawer-account) > a[aria-current] {
+  background: var(--therapy-peach);
+  font-weight: 800;
+}
+.qt-drawer .practice-destinations a[aria-current]::after {
+  content: "";
+  width: 0.47rem;
+  height: 0.47rem;
+  border-radius: 50%;
+  background: var(--therapy-warm);
+  margin-left: auto;
+  flex: none;
+}
+.qt-drawer .drawer-account small {
+  display: block;
+  color: var(--studio-muted);
+  margin-top: 0.1rem;
+  font-weight: 520;
+}
+.drawer-account:empty {
+  display: none;
+}
+.qt-drawer .family-inline {
+  margin-inline: 1.2rem;
+  padding: 0.86rem 0 0.83rem;
+  border-block: 1px solid var(--studio-line);
+}
+.qt-drawer .family-inline h2 {
+  font:
+    700 1.17rem/1.2 Space,
+    system-ui,
+    sans-serif;
+  letter-spacing: -0.04em;
+  margin: 0 0.68rem 0.5rem;
+}
+.qt-drawer .family-inline h2 span {
+  color: var(--studio-clay);
+}
+.qt-drawer .qt-family {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.46rem;
+}
+.qt-drawer .qt-family a {
+  padding: 0.56rem 0.12rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.38rem;
+  color: var(--studio-secondary-text);
+  text-align: center;
+}
+.qt-drawer .qt-family a > svg,
+.qt-drawer .qt-family a small {
+  display: none;
+}
+.qt-drawer .qt-family img {
+  width: 2.38rem;
+  height: 2.38rem;
+}
+.qt-drawer .qt-family strong {
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.27;
+  letter-spacing: -0.018em;
+}
+.drawer-preferences {
+  display: flex;
+  align-items: center;
+  gap: 0.72rem;
+  border-top: 1px solid var(--studio-line);
+  margin-top: auto;
+  padding: 1rem 1.55rem;
+}
+.drawer-preferences select {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0.35rem 0.8rem;
+  border: 1px solid var(--studio-control-edge);
+  color: var(--studio-paper);
+  background: var(--studio-surface);
+  border-radius: 0.75rem;
+}
+@media (max-width: 360px) {
+  .qt-drawer .family-inline {
+    margin-inline: 0.88rem;
+  }
+  .qt-drawer .qt-family strong {
+    font-size: 0.718rem;
+  }
+  .qt-drawer > header {
+    padding-inline: 1.06rem;
+  }
+}
+@media (max-height: 816px) {
+  .practice-destinations,
+  .drawer-account {
+    gap: 0;
+    padding-block: 0.56rem;
+  }
+  .qt-drawer :is(.practice-destinations, .drawer-account) > :is(a, button) {
+    min-height: 46px;
+    padding-block: 0.39rem;
+  }
+}

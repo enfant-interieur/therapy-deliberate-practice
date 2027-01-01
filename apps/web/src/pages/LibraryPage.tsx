@@ -6,6 +6,7 @@ import {
 } from "../components/library/CatalogueView";
 import { useCatalogueView } from "../components/library/useCatalogueView";
 import { usePlan } from "../practice/usePlan";
+import { TherapyIcon } from "../components/quoti/TherapyIcon";
 import { Icon } from "../components/quoti/Icon";
 import { StudioArtwork } from "../components/StudioArtwork";
 import { PathLinks } from "../components/quoti/PathLinks";
@@ -208,7 +209,7 @@ export const LibraryPage = ({
               aria-label={t("quoti.today")}
               title={t("quoti.today")}
             >
-              <Icon name="calendar" size={21} />
+              <TherapyIcon name="daily" size={27} />
             </Link>
           </div>
         </div>
@@ -237,7 +238,7 @@ export const LibraryPage = ({
                 state={{ libraryReturnTo }}
                 aria-label={t("rehearsal3d.entry")}
               >
-                <Icon name="cube" size={17} />
+                <TherapyIcon name="room" size={24} />
                 <span className="qt-wide-label">{t("rehearsal3d.entry")}</span>
                 <span className="qt-short-label">{t("quoti.threeShort")}</span>
               </Link>

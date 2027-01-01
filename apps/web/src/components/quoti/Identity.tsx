@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { TherapyIcon } from "./TherapyIcon";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import type { useTheme } from "../../hooks/useTheme";
@@ -6,12 +6,13 @@ import { Icon } from "./Icon";
 
 const logo = "/quoti/mark.svg";
 
-export function Wordmark() {
+export function Wordmark({ onClick }: { onClick?: () => void }) {
   const { t } = useTranslation();
   return (
     <Link
       to="/"
       className="studio-brand-lockup"
+      onClick={onClick}
       aria-label={t("appShell.title")}
     >
       <img width="52" height="52" src={logo} alt="" fetchPriority="high" />
@@ -88,48 +89,16 @@ export function FamilyFooter() {
   );
 }
 
-export function FamilyMenu({ inline = false }: { inline?: boolean }) {
+export function FamilyMenu() {
   const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
-  const panel = useRef<HTMLDivElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const outside = (e: Event) => {
-      if (!panel.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const escape = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setOpen(false);
-        trigger.current?.focus();
-      }
-    };
-    document.addEventListener("pointerdown", outside);
-    document.addEventListener("focusin", outside);
-    document.addEventListener("keydown", escape);
-    return () => {
-      document.removeEventListener("pointerdown", outside);
-      document.removeEventListener("focusin", outside);
-      document.removeEventListener("keydown", escape);
-    };
-  }, [open]);
   return (
-    <div className={inline ? "family-inline" : "family-popover"} ref={panel}>
-      {inline ? (
-        <p className="studio-eyebrow">{t("quoti.family")}</p>
-      ) : (
-        <button
-          type="button"
-          ref={trigger}
-          aria-expanded={open}
-          className="qt-nav-link"
-          onClick={() => setOpen(!open)}
-        >
-          {t("quoti.family")} <Icon name="chevron" size={14} />
-        </button>
-      )}
-      {(open || inline) && <FamilyLinks />}
-    </div>
+    <nav className="family-inline" aria-label={t("quoti.family")}>
+      <h2>
+        {t("quoti.first")}
+        <span>{t("quoti.familySuffix")}</span>
+      </h2>
+      <FamilyLinks siblingsOnly />
+    </nav>
   );
 }
 
@@ -146,7 +115,7 @@ export function ThemeControl({
       title={label}
       onClick={toggle}
     >
-      <Icon name={dark ? "sun" : "moon"} />
+      <TherapyIcon name={dark ? "sun" : "moon"} size={25} />
     </button>
   );
 }

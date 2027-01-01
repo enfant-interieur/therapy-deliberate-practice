@@ -1,6 +1,6 @@
 .conversation-top {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(19.5rem, 38%);
+  grid-template-columns: minmax(0, 1fr) minmax(20rem, 40%);
   align-items: center;
   gap: 1.4rem;
   margin: clamp(1.55rem, 2.75vw, 2.8rem) 0 1.65rem;
@@ -594,9 +594,6 @@
 }
 .daily-shortcut:hover {
   background: var(--studio-raised);
-}
-[data-workspace] .daily-shortcut {
-  display: none;
 }
 @media (max-width: 420px) {
   .conversation-tools {
