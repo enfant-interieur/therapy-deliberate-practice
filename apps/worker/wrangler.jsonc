@@ -87,7 +87,8 @@
     "STUDIO_CREDITS_MODE": "live",
     "STUDIO_CREDITS_KEY_SOURCE": "site",
     "STUDIO_CREDITS_VARIABLE_COST_BPS": "500",
-    "STUDIO_CREDITS_FIXED_COST_USD_CENTS": "50",
+    // Sales paused. Keep live balances and Stripe reconciliation enabled.
+    "STUDIO_CREDITS_FIXED_COST_USD_CENTS": "",
     "R2_BUCKET": "therapy-studio-clean-20261106-audio",
     "BYPASS_ADMIN_AUTH": "false",
     "DEV_ADMIN_TOKEN": "",
