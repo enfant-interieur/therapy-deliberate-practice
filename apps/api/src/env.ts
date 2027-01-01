@@ -1,3 +1,4 @@
+import { defaultSpeechVoice, OPENAI_TTS_MODEL } from "./providers/models";
 import {
   resolveCreditEnvironment,
   type StripeCreditWebhookConfig,
@@ -158,11 +159,16 @@ export const resolveEnv = (bindings: EnvBindings): RuntimeEnv => ({
   localTtsModel: bindings.LOCAL_TTS_MODEL ?? "mlx-community/Kokoro-82M-bf16",
   localTtsVoice: bindings.LOCAL_TTS_VOICE ?? "af_bella",
   localTtsFormat: normalizeTtsFormat(bindings.LOCAL_TTS_FORMAT, "mp3"),
-  openaiTtsModel: bindings.OPENAI_TTS_MODEL ?? "gpt-realtime-2.1-mini",
-  openaiTtsVoice: bindings.OPENAI_TTS_VOICE ?? "marin",
+  openaiTtsModel: bindings.OPENAI_TTS_MODEL ?? OPENAI_TTS_MODEL,
+  openaiTtsVoice:
+    bindings.OPENAI_TTS_VOICE ??
+    defaultSpeechVoice(bindings.OPENAI_TTS_MODEL ?? OPENAI_TTS_MODEL),
   openaiTtsFormat: normalizeTtsFormat(bindings.OPENAI_TTS_FORMAT, "wav"),
   openaiTtsInstructions:
-    bindings.OPENAI_TTS_INSTRUCTIONS ?? "Speaking to a friend.",
+    bindings.OPENAI_TTS_INSTRUCTIONS ??
+    ((bindings.OPENAI_TTS_MODEL ?? OPENAI_TTS_MODEL).startsWith("gpt-live-")
+      ? ""
+      : "Speaking to a friend."),
   authSecret: bindings.AUTH_SECRET ?? "",
   authBaseUrl:
     bindings.AUTH_BASE_URL ??

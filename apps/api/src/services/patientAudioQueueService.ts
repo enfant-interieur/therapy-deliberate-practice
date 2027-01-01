@@ -1,7 +1,7 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import type { RuntimeEnv } from "../env";
 import type { ApiDatabase } from "../db/types";
-import { userSettings } from "../db/schema";
+import { spokenTaskExamples, userSettings } from "../db/schema";
 import { resolveEffectiveAiConfig } from "../providers/config";
 import {
   getErrorRequestId,
@@ -16,6 +16,7 @@ export type PatientAudioQueueMessage = {
   userId: string;
   exerciseId: string;
   statementId: string;
+  language?: string;
   text: string;
   requestId?: string | null;
 };
@@ -72,11 +73,33 @@ export const handlePatientAudioQueueMessage = async (
     throw error;
   }
 
+  // Messages queued before the language field was added can still be delivered.
+  const language =
+    message.language ??
+    (
+      await db
+        .select({ language: spokenTaskExamples.language })
+        .from(spokenTaskExamples)
+        .where(
+          and(
+            eq(spokenTaskExamples.id, message.statementId),
+            eq(spokenTaskExamples.task_id, message.exerciseId),
+            eq(spokenTaskExamples.patient_text, message.text),
+          ),
+        )
+        .limit(1)
+    )[0]?.language;
+  if (!language) {
+    logEvent("warn", "tts.queue.statement_missing");
+    return;
+  }
+
   let ttsProvider;
   try {
     ttsProvider = await selectPatientTtsProvider({
       env,
       config,
+      language,
       logEvent,
     });
   } catch (error) {

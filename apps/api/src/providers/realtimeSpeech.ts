@@ -1,28 +1,17 @@
 import { getOpenAIClient } from "./openaiClient";
 import { createProviderError } from "./providerErrors";
 
-export const REALTIME_SPEECH_MODEL = "gpt-realtime-2.1-mini";
-const LIMIT_BYTES = 6 * 1024 * 1024;
-const TIMEOUT_MS = 45_000;
+import {
+  LIMIT_BYTES,
+  TIMEOUT_MS,
+  pcmToWave,
+  speechWords,
+  type Socket,
+  type SpeechSocketFactory,
+} from "./speechAudio";
+export { pcmToWave, type SpeechSocketFactory } from "./speechAudio";
 
-type Socket = {
-  addEventListener(
-    type: string,
-    handler: (event: { data?: unknown }) => void,
-  ): void;
-  removeEventListener(
-    type: string,
-    handler: (event: { data?: unknown }) => void,
-  ): void;
-  send(data: string): void;
-  close(code?: number, reason?: string): void;
-  accept?: () => void;
-};
-export type SpeechSocketFactory = (
-  apiKey: string,
-  model: string,
-  signal: AbortSignal,
-) => Promise<Socket>;
+export const REALTIME_SPEECH_MODEL = "gpt-realtime-2.1-mini";
 
 const connect: SpeechSocketFactory = async (apiKey, model, signal) => {
   const client = getOpenAIClient({ apiKey });
@@ -44,44 +33,6 @@ const connect: SpeechSocketFactory = async (apiKey, model, signal) => {
     `openai-insecure-api-key.${apiKey}`,
   ]) as unknown as Socket;
 };
-
-export function pcmToWave(chunks: Uint8Array[]): Uint8Array {
-  const length = chunks.reduce((total, chunk) => total + chunk.length, 0);
-  if (!length || length > LIMIT_BYTES || length % 2)
-    throw createProviderError("invalid_speech_audio");
-  const bytes = new Uint8Array(44 + length),
-    view = new DataView(bytes.buffer);
-  const label = (offset: number, text: string) =>
-    [...text].forEach((c, i) => view.setUint8(offset + i, c.charCodeAt(0)));
-  label(0, "RIFF");
-  view.setUint32(4, length + 36, true);
-  label(8, "WAVE");
-  label(12, "fmt ");
-  view.setUint32(16, 16, true);
-  view.setUint16(20, 1, true);
-  view.setUint16(22, 1, true);
-  view.setUint32(24, 24000, true);
-  view.setUint32(28, 48000, true);
-  view.setUint16(32, 2, true);
-  view.setUint16(34, 16, true);
-  label(36, "data");
-  view.setUint32(40, length, true);
-  let at = 44;
-  for (const chunk of chunks) {
-    bytes.set(chunk, at);
-    at += chunk.length;
-  }
-  return bytes;
-}
-
-const normalize = (s: string) =>
-  (
-    s
-      .normalize("NFKC")
-      .toLocaleLowerCase()
-      .replace(/[’ʼ]/gu, "'")
-      .match(/[\p{L}\p{N}]+(?:'[\p{L}\p{N}]+)*/gu) ?? []
-  ).join(" ");
 
 /** Generate one bounded patient line; no microphone, conversational history or browser key. */
 export function synthesizeRealtimeSpeech(
@@ -222,7 +173,7 @@ export function synthesizeRealtimeSpeech(
               !total
             )
               return fail("realtime_response_incomplete");
-            if (normalize(transcript) !== normalize(input.text))
+            if (speechWords(transcript) !== speechWords(input.text))
               return fail("speech_text_mismatch");
             const bytes = pcmToWave(chunks);
             finished = true;

@@ -1,3 +1,4 @@
+import { recordedPhrases } from "../src/pages/rehearsal/recordedPhrases";
 import { expect, test, type Page } from "@playwright/test";
 import {
   installAnonymousBrowser,
@@ -319,12 +320,13 @@ test("a phrase stops inside its pause, normal playback takes over, and hiding th
     .getByRole("combobox", { name: "Patient playback speed" })
     .selectOption("1.5");
   await paused(page);
-  expect(await time()).toBeCloseTo(5.295, 1);
+  const [firstBreak, secondBreak] = recordedPhrases.violet.en;
+  expect(await time()).toBeCloseTo(secondBreak - 0.035, 1);
   await expect(caption).toContainText("constantly trying");
   await button("Play previous phrase").press("Enter");
   await expect(audio).toHaveJSProperty("paused", false);
-  await page.locator(".patient-seek").fill("1.9");
-  await expect.poll(time).toBeGreaterThan(2.35);
+  await page.locator(".patient-seek").fill((firstBreak - 0.3).toFixed(1));
+  await expect.poll(time).toBeGreaterThan(firstBreak + 0.15);
   await expect(caption).toContainText("constantly trying");
   await page.locator(".patient-play").click();
   await paused(page);
@@ -387,16 +389,18 @@ test("Cinema follows a paused phone seek, leaves manual framing available and ke
       await expect(voice).toHaveJSProperty("playbackRate", 1.25);
       await paused(page);
     };
-    await seek(3.6, "medium");
-    await seek(8.5, "close");
-    await seek(2.5, "medium");
+    const marks = recordedPhrases.violet.fr;
+    const middle = Math.ceil(marks[0] + 0.25);
+    await seek((marks[0] + marks[1]) / 2, "medium");
+    await seek((marks.at(-2)! + marks.at(-1)!) / 2, "close");
+    await seek(middle, "medium");
     await page.getByRole("radio", { name: "Gros plan", exact: true }).tap();
     await expect(canvas).toHaveAttribute("data-shot", "close");
-    await expect(voice).toHaveJSProperty("currentTime", 2.5);
+    await expect(voice).toHaveJSProperty("currentTime", middle);
     await page.getByRole("radio", { name: "Banc", exact: true }).tap();
     await expect(scene).toHaveAttribute("data-environment", "bench");
     await expect(scene).toBeInViewport({ ratio: 0.95 });
-    await expect(voice).toHaveJSProperty("currentTime", 2.5);
+    await expect(voice).toHaveJSProperty("currentTime", middle);
     await cinema.tap();
     await expect(canvas).toHaveAttribute("data-shot", "medium");
     await seek(0, "wide");

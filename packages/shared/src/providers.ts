@@ -10,7 +10,7 @@ export const CLOUD_MODEL_ROLES = {
   reasoning: "gpt-6.2-sol",
   routine: "gpt-6-luna",
   transcription: "gpt-transcribe",
-  speech: "gpt-realtime-2.1-mini",
+  speech: "gpt-live-1.2",
 } as const;
 
 export type TranscriptSegment = {

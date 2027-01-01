@@ -21,8 +21,10 @@ import { phraseTiming } from "../../apps/web/src/components/patient-avatar/phras
 
 const args = process.argv.slice(2);
 const second = args.includes("--follow-up");
+const measure = args.includes("--measure");
+const timings = {};
 const root =
-  args.find((arg) => arg !== "--follow-up") ?? "apps/web/public/rehearsal";
+  args.find((arg) => !arg.startsWith("--")) ?? "apps/web/public/rehearsal";
 // ID3v2.4 stores the length of each frame and the total body in four
 // seven-bit digits. Seven-bit quantization also avoids false MPEG syncs.
 const size = (n) =>
@@ -122,13 +124,21 @@ for (const language of ["en", "fr"]) {
     }
     const phrases = phraseTiming(text, language, duration, restored.levels);
     const marks = (second ? followUpPhrases : recordedPhrases)[name][language];
-    assert.equal(phrases.length, marks.length);
+    if (measure) {
+      timings[name] ??= {};
+      timings[name][language] = phrases.map(({ end }) =>
+        Number(end.toFixed(3)),
+      );
+      continue;
+    }
+    assert.equal(phrases.length, marks.length, file);
     phrases.forEach(({ end }, i) =>
       assert.ok(Math.abs(end - marks[i]) < 0.025),
     );
     output.push({ file, packed });
   }
 }
+if (measure) console.log(JSON.stringify(timings));
 for (const { file, packed } of output) {
   writeFileSync(file, packed);
   console.log(file, packed.byteLength);

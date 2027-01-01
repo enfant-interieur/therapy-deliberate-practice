@@ -104,6 +104,10 @@ export const installManagedBrowser = async (
   await page.route("**/api/v1/me/practice-resume", (route) =>
     fulfillJson(route, null),
   );
+  // A fresh guest session sees no purchase offers unless a store test supplies them.
+  await page.route("**/api/v1/credits/packs", (route) =>
+    fulfillJson(route, []),
+  );
   await page.route(/\/api\/auth\/get-session(?:\?.*)?$/, (route) =>
     fulfillJson(route, currentSession),
   );

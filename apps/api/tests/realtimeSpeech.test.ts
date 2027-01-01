@@ -83,7 +83,7 @@ test("cloud model roles identify the selected analysis, routine and speech model
   assert.equal(CLOUD_MODEL_ROLES.reasoning, "gpt-6.2-sol");
   assert.equal(CLOUD_MODEL_ROLES.routine, "gpt-6-luna");
   assert.equal(CLOUD_MODEL_ROLES.transcription, "gpt-transcribe");
-  assert.equal(CLOUD_MODEL_ROLES.speech, "gpt-realtime-2.1-mini");
+  assert.equal(CLOUD_MODEL_ROLES.speech, "gpt-live-1.2");
 });
 
 test("speech waits for configured session, uses one text-only response, wraps 24k mono PCM as WAV and closes", async () => {

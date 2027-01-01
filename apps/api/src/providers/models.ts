@@ -38,4 +38,6 @@ export const CLOUD_LLM_POLICIES = {
 export const OPENAI_STT_MODEL = CLOUD_MODEL_ROLES.transcription;
 export const OPENAI_TTS_MODEL = CLOUD_MODEL_ROLES.speech;
 export const OPENAI_TTS_FORMAT = "wav";
+export const defaultSpeechVoice = (model: string) =>
+  model.startsWith("gpt-live-") ? "gleam" : "marin";
 export const OPENAI_TTS_INSTRUCTIONS = "Talking to a friend"; //"Speak like a patient in a therapy session.";

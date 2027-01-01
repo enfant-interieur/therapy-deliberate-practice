@@ -1,3 +1,8 @@
+import { buildTtsCacheKey } from "../src/utils/ttsCache";
+import {
+  handlePatientAudioQueueMessage,
+  type PatientAudioQueueMessage,
+} from "../src/services/patientAudioQueueService";
 import { createAuthTestEnv, createManagedSessionHeaders } from "./authFixture";
 import assert from "node:assert/strict";
 import { applyMigrations } from "./applyMigrations";
@@ -50,9 +55,8 @@ const createAuthHeader = async (
 ) =>
   createManagedSessionHeaders(db, env, userId, { email: "user@example.com" });
 
-test("prefetch batch returns ready items for patient audio", async () => {
+const setupPublished = async (env: RuntimeEnv) => {
   const { db } = setupDb();
-  const env = createEnv();
   const storage = {
     headObject: async () => ({ exists: true, etag: "etag", size: 3 }),
     putObject: async () => ({ etag: "etag" }),
@@ -118,14 +122,20 @@ test("prefetch batch returns ready items for patient audio", async () => {
       task_id: "task-1",
       difficulty: 2,
       severity_label: null,
-      patient_text: "Patient line two.",
-      language: "en",
+      patient_text: "Je me sens seul.",
+      language: "fr-CH",
       meta: null,
       created_at: Date.now(),
       updated_at: Date.now(),
     },
   ]);
 
+  return { app, userId, db, storage };
+};
+
+test("prefetch batch returns ready items for patient audio", async () => {
+  const env = createEnv();
+  const { app, userId, db } = await setupPublished(env);
   const response = await app.request(
     "/api/v1/practice/patient-audio/prefetch-batch",
     {
@@ -232,4 +242,151 @@ test("prefetch batch reports unavailable when no OpenAI key is configured", asyn
   );
 
   assert.equal(response.status, 502);
+});
+
+test("single, batch, and ready-only lookups select the published voice, regardless of the client's locale", async () => {
+  const env = createEnv({
+    openaiTtsModel: "gpt-live-1.2",
+    openaiTtsVoice: "gleam",
+    openaiTtsFormat: "wav",
+  });
+  const { app, db, userId, storage } = await setupPublished(env);
+  const headers = {
+    ...(await createAuthHeader(db, env, userId)),
+    "Content-Type": "application/json",
+    "Accept-Language": "en-US",
+  };
+  const request = (server: typeof app, batch: boolean) =>
+    server.request(
+      "/api/v1/practice/patient-audio/prefetch" + (batch ? "-batch" : ""),
+      {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          practice_mode: "real_time",
+          exercise_id: "task-1",
+          language: "en",
+          ...(batch
+            ? { statement_ids: ["statement-1", "statement-2"] }
+            : { statement_id: "statement-2" }),
+        }),
+      },
+    );
+  const response = await request(app, true);
+  assert.equal(response.status, 200);
+  const batch = await response.json();
+  const key = async (text: string, voice: string) =>
+    (
+      await buildTtsCacheKey({
+        text,
+        model: "gpt-live-1.2",
+        format: "wav",
+        voice,
+      })
+    ).cacheKey;
+  const french = await key("Je me sens seul.", "sillage");
+  assert.deepEqual(
+    batch.items.map((row: { cache_key: string }) => row.cache_key),
+    [await key("Patient line one.", "gleam"), french],
+  );
+  assert.equal((await (await request(app, false)).json()).cache_key, french);
+
+  const cacheOnly = createApiApp({
+    db,
+    env: {
+      ...env,
+      studioCredits: {
+        mode: "test",
+        openAiKey: "",
+        stripeWebhookSecret: "",
+        stripeKey: "",
+        returnOrigin: "http://localhost",
+        packs: [],
+      },
+    },
+    tts: {
+      storage: {
+        ...storage,
+        headObject: async () =>
+          assert.fail("Ready-only lookup attempted generation"),
+      },
+    },
+  });
+  assert.equal(
+    (await (await request(cacheOnly, false)).json()).cache_key,
+    french,
+  );
+  assert.deepEqual(
+    (await (await request(cacheOnly, true)).json()).items,
+    batch.items,
+  );
+});
+
+test("queue messages carry the stored language and the exact matching server-side cache key", async () => {
+  const env = createEnv({
+    openaiTtsModel: "gpt-live-1.2",
+    openaiTtsVoice: "gleam",
+    openaiTtsFormat: "wav",
+  });
+  const { db, userId, storage } = await setupPublished(env);
+  const queued: PatientAudioQueueMessage[] = [];
+  const app = createApiApp({
+    db,
+    env,
+    tts: {
+      storage: { ...storage, headObject: async () => ({ exists: false }) },
+    },
+    queues: {
+      patientAudio: {
+        send: async (message) => {
+          queued.push(message);
+        },
+      },
+    },
+  });
+  const response = await app.request(
+    "/api/v1/practice/patient-audio/prefetch",
+    {
+      method: "POST",
+      headers: {
+        ...(await createAuthHeader(db, env, userId)),
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        practice_mode: "real_time",
+        exercise_id: "task-1",
+        statement_id: "statement-2",
+        language: "en",
+        text: "client text",
+      }),
+    },
+  );
+  const payload = await response.json();
+  assert.equal(queued.length, 1);
+  assert.equal(queued[0].language, "fr-CH");
+  assert.equal(queued[0].text, "Je me sens seul.");
+  const expected = await buildTtsCacheKey({
+    text: queued[0].text,
+    model: "gpt-live-1.2",
+    format: "wav",
+    voice: "sillage",
+  });
+  assert.equal(payload.cache_key, expected.cacheKey);
+  const hits: string[] = [];
+  const target = {
+    ...storage,
+    headObject: async (_bucket: string, key: string) => {
+      hits.push(key);
+      return { exists: true, etag: "etag", size: 3 };
+    },
+  };
+  await handlePatientAudioQueueMessage(db, env, target, queued[0]);
+  await handlePatientAudioQueueMessage(db, env, target, {
+    ...queued[0],
+    language: undefined,
+  });
+  assert.deepEqual(
+    hits,
+    Array(2).fill("tts/gpt-live-1.2/sillage/" + expected.cacheKey + ".wav"),
+  );
 });

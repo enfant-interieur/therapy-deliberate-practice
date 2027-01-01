@@ -1,7 +1,7 @@
 import type { LogFn } from "../utils/logger";
 import {
   OPENAI_TTS_FORMAT,
-  OPENAI_TTS_INSTRUCTIONS,
+  defaultSpeechVoice,
   OPENAI_TTS_MODEL,
 } from "./models";
 import { BaseTtsProvider } from "./base";
@@ -36,7 +36,8 @@ class OpenAITtsProviderImpl extends BaseTtsProvider {
     logger?: LogFn,
   ) {
     super("openai", config.model ?? OPENAI_TTS_MODEL, logger);
-    this.voice = config.voice ?? "marin";
+    this.voice =
+      config.voice ?? defaultSpeechVoice(config.model ?? OPENAI_TTS_MODEL);
     this.format = config.format ?? OPENAI_TTS_FORMAT;
     this.instructions = config.instructions;
   }
@@ -81,7 +82,7 @@ export const OpenAITtsProvider = (
   {
     apiKey,
     model = OPENAI_TTS_MODEL,
-    voice = "marin",
+    voice,
     format = OPENAI_TTS_FORMAT,
     instructions,
   }: {

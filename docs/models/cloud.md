@@ -3,24 +3,33 @@
 The backend selects models by workload. Learner credentials stay on the server;
 request and result metadata identify the actual model used.
 
-| Work                                                                     | Model                   | Policy                                                                        |
-| ------------------------------------------------------------------------ | ----------------------- | ----------------------------------------------------------------------------- |
-| Ratings, rubrics, original content and clinically meaningful translation | `gpt-6.2-sol`           | Extra-high reasoning; no silent evaluator downgrade                           |
-| Ordinary translation and bounded extraction                              | `gpt-6-luna`            | No reasoning; ambiguous clinical content escalates to Sol                     |
-| Recorded speech                                                          | `gpt-transcribe`        | File transcription with JSON output and optional language/context hints       |
-| Generated patient voice                                                  | `gpt-realtime-2.1-mini` | Backend-only Realtime connection, Marin voice, 24 kHz mono PCM wrapped in WAV |
+| Work                                                                     | Model            | Policy                                                                         |
+| ------------------------------------------------------------------------ | ---------------- | ------------------------------------------------------------------------------ |
+| Ratings, rubrics, original content and clinically meaningful translation | `gpt-6.2-sol`    | Extra-high reasoning; no silent evaluator downgrade                            |
+| Ordinary translation and bounded extraction                              | `gpt-6-luna`     | No reasoning; ambiguous clinical content escalates to Sol                      |
+| Recorded speech                                                          | `gpt-transcribe` | File transcription with JSON output and optional language/context hints        |
+| Generated patient voice                                                  | `gpt-live-1.2`   | Backend Live session, language-specific voices, 24 kHz mono PCM wrapped in WAV |
 
 GPT-6 Luna is the available routine model in the official catalogue. GPT-6.2
 Sol requires a supported reasoning level. Routine translation keeps Luna's
 existing no-reasoning policy. [OpenAI model catalogue](https://developers.openai.com/api/docs/models)
 
-Narration is bounded to 6,000 input characters, 45 seconds and 6 MiB of decoded
-audio. The connection closes after one response or any failure. Incomplete audio
-and a returned transcript that changes the patient wording are rejected before
-caching. Existing explicitly selected Speech API models retain their adapter;
-a Realtime model is never sent to `/audio/speech` and WAV data is never labelled
-MP3. The UI identifies the voice as generated. This is prepared narration rather
-than a live conversational agent or phoneme-aligned lip synchronization.
+The [OpenAI Live voice catalogue](https://developers.openai.com/api/docs/guides/live-conversations#voice-options)
+lists native French and English voices. The published example language selects
+Sillage for French and Gleam for English in practice. The six demo patients
+use distinct English voices plus Brise and Sillage in French. Each recording
+is prepared once and served from the same site. Playback sends no provider request.
+
+A backend [Live WebSocket](https://developers.openai.com/api/docs/guides/voice-websockets?api=live)
+receives only the script and silent input frames. It has a 6,000-character
+input bound, a 45-second deadline and a 6 MiB cap on decoded speech. Silence
+at the start can trigger one reminder in the same session. The renderer waits
+for a quiet tail and confirmation that the session closed. It rejects silent,
+incomplete or reworded lines. The source language determines the voice before
+single, batch and queue requests compute their cache keys. Explicit legacy
+model overrides retain their own adapters. Realtime and Live requests use
+WAV output and never go to the Speech endpoint. The UI identifies the voice
+as generated. Lip movement is estimated from the recording.
 
 ## Configure inference
 

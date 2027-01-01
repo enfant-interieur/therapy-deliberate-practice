@@ -132,7 +132,10 @@ import {
   runBatchParseJob,
   type BatchParseQueueProducer,
 } from "./services/adminBatchParseService";
-import { selectPatientTtsProvider } from "./services/patientAudioService";
+import {
+  patientSpeechProfile,
+  selectPatientTtsProvider,
+} from "./services/patientAudioService";
 import type { PatientAudioQueueProducer } from "./services/patientAudioQueueService";
 import {
   LocalEvaluationValidationError,
@@ -2136,12 +2139,13 @@ export const createApiApp = ({
   app.get("/api/v1/tts/:cacheKey", handleTtsRequest);
   app.on("HEAD", "/api/v1/tts/:cacheKey", handleTtsRequest);
 
-  const readCachedPatientAudio = async (text: string) => {
+  const readCachedPatientAudio = async (example: {
+    patient_text: string;
+    language: string;
+  }) => {
     const { cacheKey } = await buildTtsCacheKey({
-      text,
-      model: env.openaiTtsModel,
-      voice: env.openaiTtsVoice,
-      format: env.openaiTtsFormat,
+      text: example.patient_text,
+      ...patientSpeechProfile(env, example.language),
     });
     const [cached] = await db
       .select({ cacheKey: ttsAssets.cache_key })
@@ -2206,33 +2210,32 @@ export const createApiApp = ({
     if (!publishedTask) {
       return c.json({ error: "Exercise not found." }, 404);
     }
-    let patientText: string | null = null;
-    let resolvedStatementId: string | null = statementId ?? null;
-
-    if (statementId) {
-      const [example] = await db
-        .select()
-        .from(spokenTaskExamples)
-        .where(eq(spokenTaskExamples.id, statementId))
-        .limit(1);
-      if (!example || example.task_id !== exerciseId) {
-        return c.json({ error: "Statement not found for exercise." }, 404);
-      }
-      resolvedStatementId = example.id;
-      patientText = example.patient_text;
-    } else {
-      const [example] = await db
-        .select()
-        .from(spokenTaskExamples)
-        .where(eq(spokenTaskExamples.task_id, exerciseId))
-        .orderBy(spokenTaskExamples.difficulty)
-        .limit(1);
-      if (!example) {
-        return c.json({ error: "Exercise has no patient prompt." }, 404);
-      }
-      resolvedStatementId = example.id;
-      patientText = example.patient_text;
+    const [example] = await db
+      .select()
+      .from(spokenTaskExamples)
+      .where(
+        and(
+          eq(spokenTaskExamples.task_id, exerciseId),
+          statementId ? eq(spokenTaskExamples.id, statementId) : undefined,
+        ),
+      )
+      .orderBy(spokenTaskExamples.difficulty)
+      .limit(1);
+    if (!example) {
+      return c.json(
+        {
+          error: statementId
+            ? "Statement not found for exercise."
+            : "Exercise has no patient prompt.",
+        },
+        404,
+      );
     }
+    const {
+      id: resolvedStatementId,
+      patient_text: patientText,
+      language,
+    } = example;
 
     if (!ttsConfigReady) {
       logServerError(
@@ -2252,7 +2255,7 @@ export const createApiApp = ({
     }
 
     if (shouldUseCachedPatientAudio(settings)) {
-      const cached = await readCachedPatientAudio(patientText);
+      const cached = await readCachedPatientAudio(example);
       return cached
         ? c.json(cached)
         : c.json({ code: "PATIENT_AUDIO_UNAVAILABLE" }, 404);
@@ -2289,7 +2292,12 @@ export const createApiApp = ({
 
     let ttsProvider: Awaited<ReturnType<typeof selectPatientTtsProvider>>;
     try {
-      ttsProvider = await selectPatientTtsProvider({ env, config, logEvent });
+      ttsProvider = await selectPatientTtsProvider({
+        env,
+        config,
+        language,
+        logEvent,
+      });
     } catch (error) {
       logEvent("error", "tts.select.error", { error: safeError(error) });
       return c.json(
@@ -2322,6 +2330,7 @@ export const createApiApp = ({
               exerciseId,
               statementId: resolvedStatementId,
               text: patientText,
+              language,
               requestId,
             });
             logEvent("info", "tts.prefetch.queue_enqueued", {
@@ -2460,7 +2469,7 @@ export const createApiApp = ({
       const results = await Promise.all(
         statementIds.map(async (statementId) => {
           const cached = await readCachedPatientAudio(
-            exampleMap.get(statementId)!.patient_text,
+            exampleMap.get(statementId)!,
           );
           return cached ? { statement_id: statementId, ...cached } : null;
         }),
@@ -2497,9 +2506,17 @@ export const createApiApp = ({
       return c.json({ error: "TTS configuration failed." }, 500);
     }
 
-    let ttsProvider: Awaited<ReturnType<typeof selectPatientTtsProvider>>;
+    const providers = new Map<
+      string,
+      Awaited<ReturnType<typeof selectPatientTtsProvider>>
+    >();
     try {
-      ttsProvider = await selectPatientTtsProvider({ env, config, logEvent });
+      for (const language of new Set(examples.map((row) => row.language))) {
+        providers.set(
+          language,
+          await selectPatientTtsProvider({ env, config, language, logEvent }),
+        );
+      }
     } catch (error) {
       logEvent("error", "tts.select.error", { error: safeError(error) });
       return c.json(
@@ -2520,6 +2537,7 @@ export const createApiApp = ({
               retry_after_ms: 500,
             };
           }
+          const ttsProvider = providers.get(example.language)!;
           const result = await getOrCreateTtsAsset(
             db,
             env,
@@ -2566,6 +2584,7 @@ export const createApiApp = ({
                   exerciseId,
                   statementId: item.statement_id,
                   text: example.patient_text,
+                  language: example.language,
                   requestId,
                 });
                 logEvent("info", "tts.prefetch_batch.queue_enqueued", {
@@ -2604,12 +2623,10 @@ export const createApiApp = ({
         exercise_id: exerciseId,
         statement_ids: statementIds,
         text_lengths: textLengths,
-        provider: {
-          kind: ttsProvider.kind,
-          model: ttsProvider.model,
-          voice: ttsProvider.voice,
-          format: ttsProvider.format,
-        },
+        providers: Array.from(
+          providers.values(),
+          ({ kind, model, voice, format }) => ({ kind, model, voice, format }),
+        ),
       });
       return c.json({ error: "TTS generation failed." }, 500);
     }

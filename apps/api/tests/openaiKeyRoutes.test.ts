@@ -391,9 +391,9 @@ test("server-provided key availability is truthful without returning the credent
     assert.equal((await removed.json()).hasOpenAiKey, true);
     assert.equal(env.openaiApiKey, serverKey);
     const current = resolveEnv({ ENV: "test" });
-    assert.equal(current.openaiTtsModel, "gpt-realtime-2.1-mini");
+    assert.equal(current.openaiTtsModel, "gpt-live-1.2");
     assert.equal(current.openaiTtsFormat, "wav");
-    assert.equal(current.openaiTtsVoice, "marin");
+    assert.equal(current.openaiTtsVoice, "gleam");
   } finally {
     await cleanup();
   }

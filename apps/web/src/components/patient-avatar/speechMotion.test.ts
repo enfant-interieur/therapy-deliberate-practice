@@ -1,3 +1,4 @@
+import { recordedPhrases } from "../../pages/rehearsal/recordedPhrases";
 import { readFileSync } from "node:fs";
 import { rehearsalClip } from "./rehearsalClip";
 import { afterEach, expect, it, vi } from "vitest";
@@ -156,7 +157,7 @@ it("uses the selected rehearsal clip's animation without a second read or a deco
   const read = vi.spyOn(clip, "arrayBuffer");
   const source = toBlobUrl("rehearsal", clip);
   const audio = player(source);
-  Object.assign(audio, { duration: 10.82 });
+  Object.assign(audio, { duration: recordedPhrases.violet.en.at(-1) });
   const onState = vi.fn();
   const wave = vi.fn();
   const track = followNarration(audio, source, vi.fn(), wave, {

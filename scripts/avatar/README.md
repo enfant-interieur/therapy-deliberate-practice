@@ -51,34 +51,42 @@ object URLs until the learner leaves also lets WebKit finish any pending
 range reads. A retry replaces only the failed clip. Drafts clear on exit
 or account change. No recording, evaluation or credit transaction occurs.
 
-The dialogue source archive includes the opening and follow-up WAVs and
-captions. From the repository root, choose a fresh output directory and
-set `DIALOGUE` to the extracted folder with `opening` and `follow-up`.
-The exporter applies the individual gains and two short pauses, encodes both
-sets of MP3s and verifies the animation metadata and sentence timing.
+The 24 public clips use GPT-Live 1.2. Brise and Sillage are the natural
+French voices. The six English voices in `record-dialogue.mjs` have different
+native accents. Each actor keeps the same voice for both turns in a language.
+Recordings are made offline. The browser never starts a Live session for
+these examples. Existing clips replay without any provider cost.
+
+### Record and encode the dialogue
+
+Run from the repository root with Node, ffmpeg and the project dependencies.
+Set `DIALOGUE` and `OUTPUT` to private scratch folders outside Git. The
+recording command uses the backend's configured `OPENAI_API_KEY` and incurs
+voice usage. Give one or more clip names for a selective retake. Use a fresh
+folder to replace an accepted take. Existing WAVs are skipped on restart.
+
+```sh
+node --import tsx scripts/avatar/record-dialogue.mjs "$DIALOGUE" opening/violet-fr
+node --import tsx scripts/avatar/record-dialogue.mjs "$DIALOGUE" --all
+node scripts/avatar/encode-dialogue.mjs "$DIALOGUE" "$OUTPUT" --measure
+```
+
+The renderer requires the final transcript to match the words in
+`demo-cast.mjs`. Listen for dropped syllables, wrong accents, and
+changes in delivery between turns. The encoder applies constant gain
+using measured loudness and peak level. The measurement pass prints
+the opening and follow-up phrase ends in seconds. Check the actual
+sentence breaks and update `recordedPhrases.ts` with these values.
+Retake a line if it has no clear pause between sentences. Then run
 
 ```sh
 node scripts/avatar/encode-dialogue.mjs "$DIALOGUE" "$OUTPUT"
 ```
 
-The follow-up names end in `-2.mp3`. To repack the second set of existing
-MP3s, run `node --import tsx scripts/avatar/pack-rehearsal.mjs --follow-up`.
-Recheck levels, cut positions and marks when replacing source audio.
-
-The English and French openings in `demo-cast.mjs` match the synthetic WAV
-files in the art archive's `examples` directory. To rebuild the twelve MP3
-files, set `EXAMPLES` to that directory and run this from the project root.
-
-```sh
-for name in violet malik elise kenji nadia rafael; do
-  for lang in en fr; do
-    ffmpeg -y -i "$EXAMPLES/$name-$lang.wav" -map_metadata -1 \
-      -codec:a libmp3lame -ar 24000 -ac 1 -b:a 80k \
-      "apps/web/public/rehearsal/$name-$lang.mp3"
-  done
-done
-node --import tsx scripts/avatar/pack-rehearsal.mjs
-```
+Copy the 24 checked MP3s to `apps/web/public/rehearsal` together with
+the updated timings. Follow-up filenames end in `-2.mp3`. The packer
+can also retag existing clips via `node --import tsx scripts/avatar/pack-rehearsal.mjs`
+and a second run with `--follow-up`.
 
 The packer measures the encoded audio with the same analyzer used for
 practice. It writes one [ID3v2.4 private frame](https://id3.org/id3v2.4.0-frames)

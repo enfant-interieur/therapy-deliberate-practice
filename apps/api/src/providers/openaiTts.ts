@@ -1,4 +1,5 @@
 import OpenAI from "openai";
+import { synthesizeLiveSpeech } from "./liveSpeech";
 import { synthesizeRealtimeSpeech } from "./realtimeSpeech";
 import { getOpenAIClient } from "./openaiClient";
 import { createProviderError, getErrorRequestId } from "./providerErrors";
@@ -31,6 +32,11 @@ export const synthesizeWithOpenAI = async (
   },
   client?: OpenAI,
 ): Promise<OpenAiTtsResult> => {
+  if (input.model.startsWith("gpt-live-")) {
+    if (input.format !== "wav")
+      throw createProviderError("live_speech_requires_wav");
+    return synthesizeLiveSpeech(input);
+  }
   if (input.model.startsWith("gpt-realtime-")) {
     if (input.format !== "wav")
       throw createProviderError("realtime_speech_requires_wav");
